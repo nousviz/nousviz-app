@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nousviz/nousviz-app/blob/main/sdk/nousviz_sdk/schemas/semantics.schema.json",
+  "title": "semantics.yaml",
+  "description": "What a plugin's tables, columns and terms mean. Extra top-level sections are allowed.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer"
+    },
+    "plugin": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "tables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "properties": {
+          "db": {
+            "enum": [
+              "postgres",
+              "clickhouse",
+              "mysql"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grain": {
+            "type": "string"
+          },
+          "semantic_type": {
+            "enum": [
+              "fact",
+              "dimension",
+              "reference",
+              "derived",
+              "operational",
+              "bridge",
+              "snapshot"
+            ]
+          },
+          "agent_notes": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "dimension": {
+                      "type": "string"
+                    },
+                    "sensitive": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              ]
+            }
+          },
+          "tests": {
+            "type": "object",
+            "properties": {
+              "not_negative": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                }
+              },
+              "unique": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                },
+                "minItems": 1
+              },
+              "sum_equals": {
+                "type": "object",
+                "required": [
+                  "total",
+                  "parts"
+                ],
+                "properties": {
+                  "total": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "minItems": 1
+                  },
+                  "tolerance": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "between": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "columns": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "dimension": {
+                "type": "string"
+              },
+              "sensitive": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "metric_keys": {
+      "type": "object"
+    },
+    "entities": {},
+    "vocabulary": {},
+    "time": {},
+    "rules": {},
+    "glossary": {},
+    "sensitive": {},
+    "not_in_this_data": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true
+}

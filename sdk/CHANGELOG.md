@@ -2,6 +2,33 @@
 
 The `nousviz-sdk` package is versioned in lockstep with NousViz core for v1.0. See the [main CHANGELOG](../CHANGELOG.md) for the full release story.
 
+## [Unreleased]
+
+### Added
+
+- **`nousviz_sdk.semantics` (P233)**: how a plugin explains its data.
+  - JSON Schemas for `evals/questions.yaml`, `metrics.yaml`, `semantics.yaml`,
+    `insights.yaml`, a `datasets:` entry and the inventory output, in
+    `nousviz_sdk/schemas/`.
+  - `validate`, `score` (the 100-point semantic score, moved here from
+    nousviz-plugin-authoring), `gaps`, `inventory`, `drift`.
+  - `run_data_tests`, `collect_sample_values`, `run_insights`: read-only, on
+    a connection the plugin supplies.
+  - `semantics.comments`: Postgres and ClickHouse comment builders and the
+    generated `datasets:` block.
+  - CLI: `python -m nousviz_sdk.semantics score|check|inventory|build-comments`.
+- **`nousviz_sdk.testing`**: `assert_semantics_complete`,
+  `assert_no_stale_descriptions`, `assert_insights_safe`,
+  `assert_questions_valid`, `assert_metrics_valid`.
+
+### Changed
+
+- The score's golden-questions area is now 5 points for 8 valid questions
+  and 5 for their key points (was 10 for 8 questions with a verdict or key
+  points). Metrics are read from `metrics.yaml`; `semantics.yaml` →
+  `metrics:` still works, with a deprecation warning.
+- Columns named `key` or `index` are counted as columns.
+
 ## [1.0.0] — 2026-05-18
 
 First public release of the Plugin SDK.

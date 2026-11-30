@@ -26,3 +26,6 @@ Repository = "https://github.com/nousviz/nousviz-app"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["nousviz_sdk*"]
+
+[tool.setuptools.package-data]
+nousviz_sdk = ["schemas/*.json"]
