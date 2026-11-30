@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ## [Unreleased]
 
+### Fixed
+
+- **The docs and `nousviz mcp-setup` no longer point at an MCP server that
+  isn't in the repository (B349).** `apps/mcp/` was never part of this
+  repo. README, CONTRIBUTING and `core/README.md` now say MCP will ship as
+  a bundled utility plugin served over HTTP at `/api/mcp` (MC-701).
+  `nousviz mcp-setup` prints how to connect an agent (address and API key)
+  and no longer writes a Claude Desktop config that named a missing server
+  and passed ClickHouse credentials to it. `nousviz setup` no longer
+  installs the unused `mcp` Python package.
+
 ### Changed
 
 - **UI fonts are served by NousViz itself; nothing loads from Google Fonts

@@ -50,9 +50,8 @@ Visit http://localhost:5173
 - `apps/api/` — FastAPI backend
 - `apps/web/` — React/Vite frontend
 - `apps/worker/` — background sync jobs and alert runner
-- `apps/mcp/` — MCP server for AI agent connectivity
 - `core/` — shared libraries (encryption, connections)
-- `plugins/` — plugin system (see Plugin Development below)
+- `plugins/` — plugin system (see Plugin Development below); bundled utilities such as webhooks live in `plugins/utilities/`, and the MCP server for AI agents will ship there as a utility plugin
 - `sdk/` — plugin development SDK
 - `storage/` — database migrations and schema
 
