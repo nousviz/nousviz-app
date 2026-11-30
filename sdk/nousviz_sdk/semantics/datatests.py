@@ -52,15 +52,21 @@ def _first(rows: Iterable[Any]) -> Any:
     return None
 
 
-def data_test_queries(table: str, tests: dict[str, Any]) -> list[dict[str, str]]:
+def data_test_queries(table: str, tests: dict[str, Any], from_sql: str | None = None) -> list[dict[str, str]]:
     """One query per test, each counting the rows that break it (0 = pass).
     A test naming anything but plain identifiers gets ``sql: ""`` and an
-    ``error``, and is never run."""
-    out: list[dict[str, str]] = []
+    ``error``, and is never run.
 
-    def add(name: str, cols: list[Any], sql: str) -> None:
-        ok = _IDENT.match(table or "") and all(isinstance(c, str) and _IDENT.match(c) for c in cols)
-        out.append({"test": name, "table": table, "sql": sql if ok else "",
+    ``from_sql`` is what to read from when the bare table name is not
+    enough, for example a ClickHouse table in the plugin's own database
+    (``my_db.my_table FINAL``). The caller builds and quotes it; the test
+    is still reported under ``table``."""
+    out: list[dict[str, str]] = []
+    name, table = table, from_sql or table
+
+    def add(test: str, cols: list[Any], sql: str) -> None:
+        ok = _IDENT.match(name or "") and all(isinstance(c, str) and _IDENT.match(c) for c in cols)
+        out.append({"test": test, "table": name, "sql": sql if ok else "",
                     "error": "" if ok else "names must be plain identifiers"})
 
     for col in tests.get("not_negative") or []:
@@ -83,13 +89,16 @@ def data_test_queries(table: str, tests: dict[str, Any]) -> list[dict[str, str]]
     return out
 
 
-def run_data_tests(plugin: str | Path | PluginFiles, run: Runner, db: str | None = None) -> list[dict[str, Any]]:
+def run_data_tests(plugin: str | Path | PluginFiles, run: Runner, db: str | None = None,
+                   from_sql: Callable[[str], str | None] | None = None) -> list[dict[str, Any]]:
     """Run every table's ``tests:`` from semantics.yaml. Never raises.
 
     Returns one entry per test: ``{table, test, passed, failing_rows, error}``.
     ``passed`` is None when the test could not run. A failing test is a
     warning for the sync log and the data guide, never a reason to stop a
-    sync. ``db`` limits the run to tables of one database."""
+    sync. ``db`` limits the run to tables of one database. ``from_sql``
+    maps a table name to what to read from (see ``data_test_queries``); a
+    table it raises on is reported as not run."""
     results: list[dict[str, Any]] = []
     for table, t in _files(plugin).sem_tables().items():
         if db and t.get("db") != db:
@@ -97,7 +106,17 @@ def run_data_tests(plugin: str | Path | PluginFiles, run: Runner, db: str | None
         tests = t.get("tests")
         if not isinstance(tests, dict):
             continue
-        for q in data_test_queries(table, tests):
+        source, located = None, ""
+        if from_sql is not None and _IDENT.match(table):
+            try:
+                source = from_sql(table)
+            except Exception as e:  # noqa: BLE001 — a table that can't be found is a result, not a crash
+                located = type(e).__name__
+        for q in data_test_queries(table, tests, source):
+            if located:
+                results.append({"table": table, "test": q["test"], "passed": None, "failing_rows": None,
+                                "error": q["error"] or located})
+                continue
             entry: dict[str, Any] = {"table": table, "test": q["test"], "passed": None,
                                      "failing_rows": None, "error": q["error"]}
             if q["sql"]:

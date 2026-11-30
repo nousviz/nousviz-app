@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/DataGuide";
 
 type PluginCategory = "all" | "analytics" | "marketing" | "finance" | "monitoring" | "content" | "integration" | "premium";
 
@@ -188,6 +189,10 @@ function PluginCard({
 }) {
   const isPremium = plugin.visibility === "public_premium" || plugin.visibility === "fully_private";
   const isCommunity = plugin.source === "community";
+  // P233 G: the score of the version installed here, computed on this
+  // install. One shared request for all cards; absent for plugins that
+  // aren't installed or that this user can't access.
+  const semantic = useSemanticSummaries()[plugin.id];
 
   return (
     <div
@@ -246,12 +251,16 @@ function PluginCard({
       )}
 
       {/* Footer */}
-      <div className="flex items-center justify-between pt-3 border-t border-border" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 pt-3 border-t border-border" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-muted-foreground">
           {plugin.dashboards && plugin.dashboards.length > 0 && (
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1 whitespace-nowrap">
               <BarChart3 className="w-3 h-3" /> {plugin.dashboards.length} dashboard{plugin.dashboards.length !== 1 ? "s" : ""}
             </span>
+          )}
+          {/* Not for a plugin that holds no data: there is nothing to score. */}
+          {plugin.installed && semantic && (semantic.tables > 0 || semantic.score > 0) && (
+            <SemanticScoreChip score={semantic.score} scoredWith={semantic.scored_with} />
           )}
         </div>
         {plugin.installed ? (

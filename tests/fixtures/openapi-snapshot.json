@@ -8460,6 +8460,194 @@
         }
       }
     },
+    "/api/catalog": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Semantic score and counts for every installed plugin",
+        "description": "How well each installed plugin explains its data.\n\nOne entry per installed plugin the caller can access: the semantic\nscore out of 100 with its areas, and how many tables, described\ncolumns, metrics and golden questions the plugin has. A plugin with\nnone of the description files is listed with a score of 0.\n\nThe score is computed on this install, from the plugin version\ninstalled here, by the SDK this core ships (`scored_with`). Nothing\nis sent anywhere. Use `/api/catalog/plugins/{plugin_id}` for the\ndescriptions, metrics and questions themselves.",
+        "operationId": "catalog.summary",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the datasets.read permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/plugins/{plugin_id}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Everything one plugin says about its data",
+        "description": "What an installed plugin says about its data, read from its files.\n\nTables with their descriptions, grain, freshness and described\ncolumns; certified metrics with their SQL; golden questions with\nverdicts, the data each uses and what a good answer covers; what the\ndata does not hold; the semantic score by area and what to add next.\n\nThe plugin's files are the only source: core keeps this in memory and\nrebuilds it when a file changes, so an update shows at once. Reads\nfiles only; no query is run.",
+        "operationId": "catalog.plugin.guide",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plugin Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPluginGuide"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the datasets.read permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Plugin not installed, or the caller can't access it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/plugins/{plugin_id}/test": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Run a plugin's read-only data tests now",
+        "description": "Run the plugin's data tests and compare its described columns with\nthe live ones. Runs only when called.\n\nEach test in `semantics.yaml` (`not_negative`, `unique`, `sum_equals`,\n`between`) is one read-only count of the rows that break it, with a\ntimeout, on the engine that holds the table. Nothing is changed and\nnothing is stored. A test that could not run has `passed: null` and\nthe reason in `error`.",
+        "operationId": "catalog.plugin.test",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plugin Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogChecksResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the query.run permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Plugin not installed, or the caller can't access it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog/tables": {
       "get": {
         "tags": [
@@ -17505,6 +17693,75 @@
         "title": "AvatarResponse",
         "description": "POST/DELETE /api/auth/me/avatar \u2014 current avatar URL.\n\nDELETE returns avatar_url=null; POST returns the new URL."
       },
+      "CatalogChecksResponse": {
+        "properties": {
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "ran_at": {
+            "type": "string",
+            "title": "Ran At"
+          },
+          "engines": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Engines",
+            "description": "`ok`, or why an engine could not be reached."
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogDataTestResult"
+            },
+            "type": "array",
+            "title": "Tests"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "not_run": {
+            "type": "integer",
+            "title": "Not Run"
+          },
+          "drift": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Drift",
+            "description": "`undescribed`, `missing_in_database` (as table.column) and `missing_tables`."
+          },
+          "not_checked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Checked",
+            "description": "Tables on an engine that could not be reached."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plugin_id",
+          "ran_at",
+          "tests",
+          "passed",
+          "failed",
+          "not_run"
+        ],
+        "title": "CatalogChecksResponse",
+        "description": "POST /api/catalog/plugins/{plugin_id}/test \u2014 \"Test now\"."
+      },
       "CatalogColumn": {
         "properties": {
           "name": {
@@ -17536,6 +17793,54 @@
               }
             ],
             "title": "Default"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "What the column holds, from the plugin's semantics.yaml (P233)."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit",
+            "description": "The column's unit, e.g. `usd`, `count`, `pct`."
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension",
+            "description": "Shared dimension the column joins on, e.g. `date`, `country_iso2`."
+          },
+          "sensitive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitive",
+            "description": "True when the plugin marks the column sensitive."
           }
         },
         "additionalProperties": true,
@@ -17546,6 +17851,69 @@
         ],
         "title": "CatalogColumn",
         "description": "Column metadata from information_schema."
+      },
+      "CatalogDataTestResult": {
+        "properties": {
+          "table": {
+            "type": "string",
+            "title": "Table"
+          },
+          "test": {
+            "type": "string",
+            "title": "Test"
+          },
+          "db": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Db"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed",
+            "description": "Null when the test could not run."
+          },
+          "failing_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failing Rows"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "table",
+          "test"
+        ],
+        "title": "CatalogDataTestResult"
       },
       "CatalogPluginGroup": {
         "properties": {
@@ -17569,6 +17937,223 @@
         ],
         "title": "CatalogPluginGroup",
         "description": "All discovered tables for one plugin \u2014 used by /catalog/tables."
+      },
+      "CatalogPluginGuide": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          },
+          "scored_with": {
+            "type": "string",
+            "title": "Scored With"
+          },
+          "plugin": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Plugin"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "answer_standard": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Answer Standard"
+          },
+          "datasets": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Datasets",
+            "description": "Tables with label, description, grain, freshness, data tests and described columns."
+          },
+          "metrics": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Metrics"
+          },
+          "questions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Questions",
+            "description": "Golden questions with verdict, data used, key points and what is missing."
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Coverage"
+          },
+          "context": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Context"
+          },
+          "score": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Score",
+            "description": "Total, areas and scored items."
+          },
+          "gaps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Gaps",
+            "description": "What to add, largest gain first."
+          },
+          "problems": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Set when the plugin's files could not be read."
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "scored_with",
+          "plugin"
+        ],
+        "title": "CatalogPluginGuide",
+        "description": "GET /api/catalog/plugins/{plugin_id} \u2014 the output of\n`nousviz_sdk.semantics.inventory()` for the installed plugin\n(schema: `sdk/nousviz_sdk/schemas/inventory.schema.json`)."
+      },
+      "CatalogPluginSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Plugin slug."
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The plugin version installed here."
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score",
+            "description": "Semantic score out of 100, from the plugin's files."
+          },
+          "areas": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Areas",
+            "description": "Score by area as `[got, max]`: Tables, Columns, Metrics, Context, Testing."
+          },
+          "scored_with": {
+            "type": "string",
+            "title": "Scored With",
+            "description": "The SDK version that computed the score."
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier",
+            "description": "Golden-question tier the plugin claims (A, B or C)."
+          },
+          "tables": {
+            "type": "integer",
+            "title": "Tables"
+          },
+          "columns": {
+            "type": "integer",
+            "title": "Columns"
+          },
+          "columns_described": {
+            "type": "integer",
+            "title": "Columns Described"
+          },
+          "metrics": {
+            "type": "integer",
+            "title": "Metrics"
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Coverage",
+            "description": "Golden questions per verdict."
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors",
+            "description": "Problems of level `error` in the plugin's files.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "version",
+          "score",
+          "scored_with",
+          "tables",
+          "columns",
+          "columns_described",
+          "metrics",
+          "questions"
+        ],
+        "title": "CatalogPluginSummary",
+        "description": "One installed plugin's semantic score and counts."
       },
       "CatalogPluginTablesResponse": {
         "properties": {
@@ -17595,6 +18180,29 @@
         ],
         "title": "CatalogPluginTablesResponse",
         "description": "GET /api/catalog/plugins/{plugin_id}/tables.\n\nReturns empty `tables` (not 404) when the plugin has no discovered\ntables, so the frontend can render an empty state."
+      },
+      "CatalogSummaryResponse": {
+        "properties": {
+          "scored_with": {
+            "type": "string",
+            "title": "Scored With",
+            "description": "The SDK version this install scores with."
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogPluginSummary"
+            },
+            "type": "array",
+            "title": "Plugins"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scored_with",
+          "plugins"
+        ],
+        "title": "CatalogSummaryResponse",
+        "description": "GET /api/catalog \u2014 every installed plugin the caller can access."
       },
       "CatalogTable": {
         "properties": {
@@ -17628,6 +18236,79 @@
               }
             ],
             "title": "Row Count Estimate"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "Display name, from the plugin's files (P233)."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "What the table holds and how to read it."
+          },
+          "grain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grain",
+            "description": "What one row is."
+          },
+          "semantic_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Type",
+            "description": "`fact`, `dimension`, \u2026"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness",
+            "description": "`updates`, `lag`, `partial_latest`."
+          },
+          "freshness_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Note",
+            "description": "The freshness in words."
           },
           "columns": {
             "items": {

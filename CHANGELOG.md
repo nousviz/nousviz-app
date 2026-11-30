@@ -29,6 +29,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Added
 
+- **NousViz reads what each plugin says about its data, and shows it
+  (P233, part 3).** Core keeps a semantic index in memory: for every
+  installed plugin, the tables and columns with their descriptions, the
+  certified metrics, the golden questions with verdicts, and the 100-point
+  semantic score, all read from the plugin's own files through
+  `nousviz_sdk.semantics`. Nothing is copied into the database, and an
+  entry is rebuilt when a file changes, so a plugin update shows at once.
+  - **Data guide**: a tab on every plugin, and Datasets → Data guide.
+    *Using the data* lists what you can ask (by verdict), key numbers,
+    tables with freshness and columns, and what the data leaves out.
+    *Building the plugin* shows the score by area, what to add next and
+    problems in the files.
+  - **Test now** (on the Data guide): runs the plugin's read-only data
+    tests and compares its described columns with the live ones, on
+    Postgres and ClickHouse. Runs only when pressed; stores nothing.
+  - The **semantic score** of the installed version shows on its
+    marketplace card and on the Datasets page, to everyone who can see the
+    plugin. A private plugin's score stays on the installs that have it.
+  - API: `GET /api/catalog` (score and counts per plugin),
+    `GET /api/catalog/plugins/{plugin_id}` (everything one plugin says
+    about its data) and `POST /api/catalog/plugins/{plugin_id}/test`. The
+    existing table endpoints now return each table's label, description,
+    grain and freshness, and each column's description and unit. Responses
+    carry `scored_with`, the SDK version that computed the score.
+  - A plugin with none of the description files scores 0 and has no
+    questions. Nothing fails.
+
 - **The SDK defines how a plugin explains its data (P233, part 1).**
   `nousviz_sdk.semantics` holds the file formats as JSON Schemas (golden
   questions, certified metrics, table and column meanings, freshness, data

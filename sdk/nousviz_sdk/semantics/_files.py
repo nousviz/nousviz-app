@@ -230,6 +230,22 @@ FILES = {
 }
 
 
+def source_files(plugin_root: str | Path) -> list[Path]:
+    """Every file ``load`` reads for a plugin, whether or not it exists yet:
+    the five description files, each module's manifest and the up
+    migrations. A caller that caches ``inventory()`` (core's semantic index)
+    watches these and rebuilds when one changes, appears or goes away."""
+    root = Path(plugin_root).resolve()
+    out = [root / rel for rel in FILES.values()]
+    out += sorted((root / "modules").glob("*/module.yaml"))
+    folders = [root / "storage" / "migrations"] + sorted((root / "modules").glob("*/storage/migrations"))
+    for mig in folders:
+        if mig.exists():
+            out.append(mig)
+            out += [f for f in sorted(mig.rglob("*.sql")) if not f.name.endswith("_down.sql")]
+    return out
+
+
 def load(plugin_root: str | Path) -> PluginFiles:
     """Parse a plugin's description files. Never raises on a missing or
     broken file: see ``PluginFiles.present`` and ``parse_errors``."""

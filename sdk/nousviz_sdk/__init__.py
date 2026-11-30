@@ -77,7 +77,7 @@ from .oauth import OAuthCallbackResult, start_flow as start_oauth_flow
 # Schemas), validate / score / gaps / inventory / drift, data tests, sample
 # values, comment builders and a CLI; testing.assert_semantics_complete and
 # friends. Version unchanged here: it moves with the SDK's next release.
-__version__ = "0.7.0"
+__version__ = "1.0.0"
 __all__ = [
     "get_pg_conn",
     "dict_cursor",

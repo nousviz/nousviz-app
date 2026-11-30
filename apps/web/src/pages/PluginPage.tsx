@@ -10,6 +10,7 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import DashboardRenderer from "@/widgets/DashboardRenderer";
 import PluginAlerts from "@/widgets/PluginAlerts";
 import PluginModulesTab from "@/components/plugins/PluginModulesTab";
+import { DataGuide } from "@/components/datasets/DataGuide";
 import PluginActions, { type PluginAction } from "@/components/plugins/PluginActions";
 import SetupChecklist, { type SetupChecklistData } from "@/components/plugins/SetupChecklist";
 import SyncStatusCard from "@/components/plugins/SyncStatusCard";
@@ -761,6 +762,14 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
     }
   }
 
+  // P233 G: every plugin gets a Data guide tab (what its data means, the
+  // questions it answers, its semantic score), before Settings. A plugin
+  // that ships its own dashboard or tab named "data-guide" keeps it.
+  if (!tabs.some((t) => t.slug === "data-guide")) {
+    const settingsIdx = tabs.findIndex((t) => t.slug === "settings");
+    tabs.splice(settingsIdx >= 0 ? settingsIdx : tabs.length, 0, { slug: "data-guide", label: "Data guide" });
+  }
+
   // B143 (v0.9.2.3): if the plugin declares a setup_checklist and any item
   // is unsatisfied, default landing tab is Settings — not the first dashboard,
   // which would render empty for an unconfigured data plugin and look broken.
@@ -995,6 +1004,9 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
             backwards-compat; tab label renders as "About" (P111). */}
         {!dashboards.some((d) => d.name === "overview") && (
           <Route path="overview" element={<PluginAboutTab manifest={manifest} />} />
+        )}
+        {!dashboards.some((d) => d.name === "data-guide") && (
+          <Route path="data-guide" element={<DataGuide pluginId={pluginId} />} />
         )}
         <Route path="modules" element={<PluginModulesTab pluginId={pluginId} />} />
         <Route path="settings" element={<PluginSettingsTab pluginId={pluginId} />} />

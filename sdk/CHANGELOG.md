@@ -30,8 +30,18 @@ The `nousviz-sdk` package is versioned in lockstep with NousViz core for v1.0. S
   read; `freshness:` may be set on a table in `semantics.yaml` and is
   carried into the generated `datasets:` block.
 
+- `semantics.source_files(plugin_dir)`: every file `load` reads, so a
+  caller that caches `inventory()` (core's semantic index) knows what to
+  watch.
+- `run_data_tests(..., from_sql=)` and `data_test_queries(..., from_sql)`:
+  the caller can say what to read a table from, for example a ClickHouse
+  table in the plugin's own database (`db.table FINAL`).
+
 ### Changed
 
+- `nousviz_sdk.__version__` is `1.0.0`, matching the package version (it
+  still said `0.7.0`). `score()` and `inventory()` report it as
+  `scored_with`.
 - The score's golden-questions area is now 5 points for 8 valid questions
   and 5 for their key points (was 10 for 8 questions with a verdict or key
   points). Metrics are read from `metrics.yaml`; `semantics.yaml` →

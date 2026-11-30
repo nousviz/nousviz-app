@@ -44,6 +44,7 @@ from ._files import (
     created_columns,
     load,
     resolve_data,
+    source_files,
 )
 from ._schema import NAMES as SCHEMA_NAMES
 from ._schema import SCHEMA_DIR, schema
@@ -56,5 +57,5 @@ __all__ = [
     "UNIT_TEXT", "VERDICTS", "PluginFiles",
     "collect_sample_values", "comments", "created_columns", "datatests", "dbapi_runner", "drift",
     "freshness_note", "gaps", "inventory", "load", "resolve_data", "run_data_tests", "run_insights",
-    "schema", "score", "valid_questions", "validate",
+    "schema", "score", "source_files", "valid_questions", "validate",
 ]

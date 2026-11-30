@@ -1,12 +1,13 @@
 import { apiFetch } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Database, Search, Clock, Package, ExternalLink } from "lucide-react";
+import { Database, Search, Clock, Package, ExternalLink, BookOpen } from "lucide-react";
 import { formatNumber, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { classifyFreshness, FreshnessStatus } from "@/lib/freshness";
 import { DataTable } from "@/components/ui/DataTable";
 import { MobileCard, MobileCardRow } from "@/components/ui/MobileCard";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/DataGuide";
 
 interface Dataset {
   name: string;
@@ -56,6 +57,7 @@ export default function DatasetsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [loading, setLoading] = useState(true);
+  const semantic = useSemanticSummaries();   // P233 G: score per plugin, on this install
 
   // B165: filter state lives in URL params so back-button + deep-links work.
   const search = searchParams.get("search") ?? "";
@@ -256,6 +258,11 @@ export default function DatasetsPage() {
                       {pluginName}
                     </Link>
                     <span className="text-xs text-muted-foreground">{groups[pluginName].length} table{groups[pluginName].length !== 1 ? "s" : ""}</span>
+                    {semantic[slug] && <SemanticScoreChip score={semantic[slug].score} scoredWith={semantic[slug].scored_with} />}
+                    {/* P233 G: what this plugin's data means and what you can ask of it */}
+                    <Link to={`/datasets/${slug}`} className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline font-body">
+                      <BookOpen className="w-3 h-3" /> Data guide
+                    </Link>
                   </div>
                   {/* Mobile (<sm): stacked cards. B288.1 (v0.9.11.26.1):
                       replaces the squeezed sticky-both table view with
