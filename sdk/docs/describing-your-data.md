@@ -195,3 +195,20 @@ them from the installed plugin through this SDK: the data catalog, the data
 guide and agents all see the same descriptions, questions and score, and an
 update to the plugin updates them on that install. Nothing is copied
 elsewhere, and a private plugin's score stays on the installs that have it.
+
+Where an installed plugin's descriptions show:
+
+| Where | What |
+|---|---|
+| **Data guide** (a tab on every plugin, and Datasets → Data guide) | *Using the data*: what you can ask, grouped by verdict; key numbers; tables with freshness and columns; what the data leaves out. *Building the plugin*: the score by area, what to add next, problems in the files, and **Test now**. |
+| Marketplace card and Datasets page | The semantic score of the installed version. |
+| `GET /api/catalog` | Score and counts for every installed plugin the caller can access. |
+| `GET /api/catalog/plugins/{plugin}` | The whole `inventory()` for one plugin. This is what agents read. |
+| `GET /api/catalog/plugins/{plugin}/tables` | The live tables, with your descriptions and units on each column. |
+| `POST /api/catalog/plugins/{plugin}/test` | **Test now**: runs your `tests:` read-only and compares your described columns with the live ones. Runs only when asked, and stores nothing. |
+
+Each install scores the plugin version it has, with the SDK its NousViz
+ships. The API returns that SDK version as `scored_with`, so two scores are
+only compared when they were computed by the same rules. A plugin with none
+of the files is listed with a score of 0 and no questions; it runs as
+before.

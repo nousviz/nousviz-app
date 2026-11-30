@@ -22,6 +22,7 @@ import ConnectionTableRowsPage from "./pages/ConnectionTableRowsPage";
 import DataPage from "./pages/DataPage";
 import DatasetsPage from "./pages/DatasetsPage";
 import DatasetDetailPage from "./pages/DatasetDetailPage";
+import DataGuidePage from "./pages/DataGuidePage";
 import SharesPage from "./pages/SharesPage";
 import AlertsPage from "./pages/AlertsPage";
 import AnnotationsPage from "./pages/AnnotationsPage";
@@ -107,6 +108,9 @@ export default function App() {
           <Route path="connections/:id/tables/:schema/:table" element={<ConnectionTableRowsPage />} />
           <Route path="settings/connections" element={<Navigate to="/connections" replace />} />
           <Route path="datasets" element={<DatasetsPage />} />
+          {/* P233 G: the data guide for one plugin — questions, key numbers,
+              tables, and the semantic score. Also a tab on the plugin page. */}
+          <Route path="datasets/:plugin" element={<DataGuidePage />} />
           {/* B170 (v0.9.5.2): row-browsing for a single (plugin, table)
               moved from a top-level /data-port page to a drilldown leaf. */}
           <Route path="datasets/:plugin/:table" element={<DatasetDetailPage />} />

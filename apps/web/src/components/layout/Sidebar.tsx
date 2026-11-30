@@ -335,6 +335,8 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
           {plugin.navigation.length > 1 && (
             <DashboardSubGroup entries={plugin.navigation.slice(1)} />
           )}
+          {/* P233 G: what the plugin's data means and its semantic score */}
+          <SubNavItem to={`/plugin/${plugin.id}/data-guide`} label="Data guide" />
           <SubNavItem to={`/plugin/${plugin.id}/settings`} label="Settings" />
         </div>
       )}

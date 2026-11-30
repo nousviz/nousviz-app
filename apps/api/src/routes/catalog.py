@@ -24,11 +24,14 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from .. import catalog
+from .. import catalog, semantic_index
 from ..rbac import requires, register_route, requires_plugin_access, user_can_access_plugin
 from ..models import ErrorDetail, RBACErrorDetail
 from ..models.catalog import (
+    CatalogChecksResponse,
+    CatalogPluginGuide,
     CatalogPluginTablesResponse,
+    CatalogSummaryResponse,
     CatalogTable,
     CatalogTableRowsResponse,
     CatalogTablesGroupedResponse,
@@ -42,7 +45,121 @@ register_route("GET", "/api/catalog/plugins/{plugin_id}/tables", "datasets.read"
 register_route("GET", "/api/catalog/plugins/{plugin_id}/tables/{table_name}", "datasets.read")
 register_route("GET", "/api/catalog/plugins/{plugin_id}/tables/{table_name}/rows", "datasets.read")
 
+# P233 section G: what each plugin says about its data.
+register_route("GET", "/api/catalog", "datasets.read")
+register_route("GET", "/api/catalog/plugins/{plugin_id}", "datasets.read")
+register_route("POST", "/api/catalog/plugins/{plugin_id}/test", "query.run")
+
 logger = logging.getLogger("nousviz.routes.catalog")
+
+
+# ── P233 section G: the semantic index ───────────────────────────────
+
+
+@router.get(
+    "",
+    operation_id="catalog.summary",
+    response_model=CatalogSummaryResponse,
+    summary="Semantic score and counts for every installed plugin",
+    responses={
+        401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the datasets.read permission."},
+    },
+)
+async def catalog_summary(
+    request: Request,
+    _: None = Depends(requires("datasets.read")),
+) -> dict:
+    """How well each installed plugin explains its data.
+
+    One entry per installed plugin the caller can access: the semantic
+    score out of 100 with its areas, and how many tables, described
+    columns, metrics and golden questions the plugin has. A plugin with
+    none of the description files is listed with a score of 0.
+
+    The score is computed on this install, from the plugin version
+    installed here, by the SDK this core ships (`scored_with`). Nothing
+    is sent anywhere. Use `/api/catalog/plugins/{plugin_id}` for the
+    descriptions, metrics and questions themselves.
+    """
+    from .auth import get_me
+
+    user = get_me(request)
+    plugins = []
+    for slug in semantic_index.installed_slugs():
+        if not user_can_access_plugin(user.get("id"), user.get("role"), slug):
+            continue
+        entry = semantic_index.summary(slug)
+        if entry:
+            plugins.append(entry)
+    scored_with = next((p["scored_with"] for p in plugins if p["scored_with"] != "unknown"), "unknown")
+    return {"scored_with": scored_with, "plugins": plugins}
+
+
+@router.get(
+    "/plugins/{plugin_id}",
+    operation_id="catalog.plugin.guide",
+    response_model=CatalogPluginGuide,
+    summary="Everything one plugin says about its data",
+    responses={
+        401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the datasets.read permission."},
+        404: {"model": ErrorDetail, "description": "Plugin not installed, or the caller can't access it."},
+    },
+)
+async def get_plugin_guide(
+    plugin_id: str,
+    request: Request,
+    _: None = Depends(requires("datasets.read")),
+    _gate: None = Depends(requires_plugin_access()),
+) -> dict:
+    """What an installed plugin says about its data, read from its files.
+
+    Tables with their descriptions, grain, freshness and described
+    columns; certified metrics with their SQL; golden questions with
+    verdicts, the data each uses and what a good answer covers; what the
+    data does not hold; the semantic score by area and what to add next.
+
+    The plugin's files are the only source: core keeps this in memory and
+    rebuilds it when a file changes, so an update shows at once. Reads
+    files only; no query is run.
+    """
+    entry = semantic_index.get(plugin_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"Plugin {plugin_id!r} is not installed.")
+    return entry
+
+
+@router.post(
+    "/plugins/{plugin_id}/test",
+    operation_id="catalog.plugin.test",
+    response_model=CatalogChecksResponse,
+    summary="Run a plugin's read-only data tests now",
+    responses={
+        401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the query.run permission."},
+        404: {"model": ErrorDetail, "description": "Plugin not installed, or the caller can't access it."},
+    },
+)
+def test_plugin_data(
+    plugin_id: str,
+    request: Request,
+    _: None = Depends(requires("query.run")),
+    _gate: None = Depends(requires_plugin_access()),
+) -> dict:
+    """Run the plugin's data tests and compare its described columns with
+    the live ones. Runs only when called.
+
+    Each test in `semantics.yaml` (`not_negative`, `unique`, `sum_equals`,
+    `between`) is one read-only count of the rows that break it, with a
+    timeout, on the engine that holds the table. Nothing is changed and
+    nothing is stored. A test that could not run has `passed: null` and
+    the reason in `error`.
+    """
+    result = semantic_index.run_checks(plugin_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Plugin {plugin_id!r} is not installed.")
+    return result
 
 
 @router.get(
@@ -95,7 +212,7 @@ async def list_all_tables(
         "plugins": [
             {
                 "id": plugin_id,
-                "tables": [t.to_dict() for t in tables],
+                "tables": [semantic_index.describe_table(plugin_id, t.to_dict()) for t in tables],
             }
             for plugin_id, tables in sorted(grouped.items())
             if user_can_access_plugin(
@@ -132,7 +249,7 @@ async def list_plugin_tables(
     tables = catalog.list_tables_for_plugin(plugin_id)
     return {
         "plugin_id": plugin_id,
-        "tables": [t.to_dict() for t in tables],
+        "tables": [semantic_index.describe_table(plugin_id, t.to_dict()) for t in tables],
         "manifest_drift": catalog.detect_manifest_drift(plugin_id),
     }
 
@@ -167,7 +284,7 @@ async def get_plugin_table(
                 "declare this table, or the table doesn't exist in the database."
             ),
         )
-    return table.to_dict()
+    return semantic_index.describe_table(plugin_id, table.to_dict())
 
 
 # B262 (v0.9.11.5): caps for server-side row filtering. Mirror the
