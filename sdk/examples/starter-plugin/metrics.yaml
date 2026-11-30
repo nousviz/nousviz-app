@@ -1,0 +1,34 @@
+# metrics.yaml — certified KPIs.
+#
+# One named SQL expression per KPI, over one table. Agents, dashboards and
+# alerts reuse these and don't write their own, so everyone gets the same
+# number. `python -m nousviz_sdk.semantics check .` fails when an
+# expression names a column its table doesn't have.
+#
+#   certified: true   you stand behind it        false: a draft (e.g. proposed by an agent)
+#   grain:            the columns it may be grouped by
+#   same_as:          "<other-plugin>/<metric id>" when another plugin defines the same KPI
+#   differs:          how yours isn't quite the same
+
+version: 1
+metrics:
+  - id: active_share
+    label: Active share
+    description: The share of items whose status is active.
+    sql: "count(*) FILTER (WHERE status = 'active')::float / NULLIF(count(*), 0)"
+    table: starter_items
+    db: postgres
+    unit: ratio
+    caveat: Archived items are in the denominator.
+    certified: true
+
+  - id: new_items
+    label: New items
+    description: Items first seen in the period.
+    sql: "SUM(items_new)"
+    table: starter_analytics
+    db: postgres
+    grain: [day]
+    unit: count
+    caveat: Today is partial until the last sync of the day.
+    certified: true

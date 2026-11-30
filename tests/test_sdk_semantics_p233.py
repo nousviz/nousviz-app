@@ -461,3 +461,74 @@ def test_clickhouse_comments_change_only_what_differs_and_never_raise(tmp_path):
 
     assert comments.apply_clickhouse_comments(root, broken, ran.append, "shop")["statements"] == 0
     assert "error" in comments.apply_clickhouse_comments(root, broken, ran.append, "shop; DROP")
+
+
+# ── Part 2: modules, freshness in semantics.yaml, and the starter plugin ────
+
+STARTER = REPO_ROOT / "sdk" / "examples" / "starter-plugin"
+
+
+def test_a_modules_tables_and_migrations_are_read(tmp_path):
+    root = make_plugin(tmp_path / "p", questions=EIGHT)
+    mod = root / "modules" / "extra"
+    (mod / "storage" / "migrations").mkdir(parents=True)
+    (mod / "module.yaml").write_text(yaml.safe_dump({"name": "extra", "databases": {"postgres": {"tables": ["shop_extra"]}}}))
+    (mod / "storage" / "migrations" / "001_extra.sql").write_text("CREATE TABLE shop_extra (day DATE, visits INT);")
+    files = semantics.load(root)
+    assert "shop_extra" in files.declared_tables() and files.created["shop_extra"] == ["day", "visits"]
+    with pytest.raises(AssertionError, match="shop_extra.visits"):
+        testing.assert_semantics_complete(root)
+    assert semantics.score(root)["areas"]["Tables"][0] < 35      # declared, but no datasets: entry yet
+
+
+def test_freshness_on_a_semantics_table_reaches_the_generated_datasets_and_the_inventory(tmp_path):
+    sem = json.loads(json.dumps(SEMANTICS))
+    sem["tables"]["shop_state"]["freshness"] = {"updates": "on_sync", "partial_latest": "day"}
+    man = json.loads(json.dumps(MANIFEST))
+    man["datasets"] = [d for d in man["datasets"] if d["name"] != "shop_state"]
+    root = make_plugin(tmp_path / "p", semantics_doc=sem, manifest=man, questions=EIGHT)
+    assert errors(root) == []
+    state = next(d for d in comments.datasets_block(root) if d["name"] == "shop_state")
+    assert state["freshness"] == {"updates": "on_sync", "partial_latest": "day"}
+    inv = next(d for d in semantics.inventory(root)["datasets"] if d["name"] == "shop_state")
+    assert inv["freshness_note"] == "updates on sync; this day is partial"
+    sem["tables"]["shop_state"]["freshness"] = {"partial_latest": "fortnight"}
+    assert errors(make_plugin(tmp_path / "bad", semantics_doc=sem, questions=EIGHT))
+
+
+def test_the_starter_plugin_passes_its_own_checks_and_scores_at_least_80():
+    assert semantics.validate(STARTER) == []
+    result = semantics.score(STARTER)
+    assert result["total"] >= 80, result["items"]
+    for check in (testing.assert_semantics_complete, testing.assert_no_stale_descriptions,
+                  testing.assert_insights_safe, testing.assert_questions_valid, testing.assert_metrics_valid):
+        check(STARTER)
+    inv = semantics.inventory(STARTER)
+    assert {q["verdict"] for q in inv["questions"]} == set(semantics.VERDICTS)     # every verdict shown
+    assert len(inv["questions"]) >= semantics.QUESTIONS_FOR_FULL_MARKS
+    assert _schema.check(inv, semantics.schema("inventory")) == []
+
+
+def test_the_starters_generated_datasets_block_is_up_to_date():
+    manifest = (STARTER / "plugin.yaml").read_text()
+    assert comments.replace_datasets_section(manifest, comments.datasets_yaml(STARTER)) == manifest
+
+
+def test_a_copy_of_the_starter_fails_when_a_new_column_is_not_described(tmp_path):
+    import shutil
+
+    copy = tmp_path / "my-plugin"
+    shutil.copytree(STARTER, copy)
+    testing.assert_semantics_complete(copy)
+    (copy / "storage" / "migrations" / "002_owner.sql").write_text("ALTER TABLE starter_items ADD COLUMN owner TEXT;")
+    with pytest.raises(AssertionError, match="starter_items.owner"):
+        testing.assert_semantics_complete(copy)
+    assert any(g["todo"] == "describe starter_items.owner" for g in semantics.gaps(copy))
+
+
+def test_the_starters_seed_data_is_synthetic_and_never_loaded_by_a_migration():
+    seed = (STARTER / "evals" / "seed" / "seed.sql").read_text()
+    assert "Example item" in seed and "@" not in seed
+    assert "evals" not in " ".join(semantics.created_columns(STARTER))
+    assert set(semantics.created_columns(STARTER)) == {"starter_items", "starter_events", "starter_analytics"}
+

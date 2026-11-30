@@ -142,6 +142,28 @@
               }
             },
             "additionalProperties": false
+          },
+          "freshness": {
+            "type": "object",
+            "properties": {
+              "updates": {
+                "type": "string",
+                "description": "daily, hourly, on_sync, ..."
+              },
+              "lag": {
+                "type": "string",
+                "pattern": "^[0-9]+[mhdw]$",
+                "description": "How late data may arrive, e.g. 2d."
+              },
+              "partial_latest": {
+                "enum": [
+                  "day",
+                  "month",
+                  "none"
+                ]
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": true

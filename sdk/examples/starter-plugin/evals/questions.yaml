@@ -1,0 +1,109 @@
+# evals/questions.yaml — golden questions. WRITE THESE FIRST.
+#
+# Before any table or sync code, list the questions your users will ask of
+# this plugin's data. Then build and describe the data until they can be
+# answered. Agents, the data guide and the semantic score all read this file.
+#
+# Each question has a verdict on what THIS plugin's data can answer today:
+#   answerable  the data is here
+#   partly      some of it is here; `missing` says what isn't
+#   other_data  it needs data this plugin doesn't hold; `missing` says which
+#   planned     the plugin should answer it, but the data isn't built yet
+#               (where every question starts)
+#
+# Required: id, question, verdict, data. Everything about the answer is
+# optional, and the score rewards it:
+#   key_points      what a good answer must cover (never the numbers)
+#   metric          the metrics.yaml id(s) the answer should use
+#   expected_shape  what the answer looks like, not its value
+#   audience        who asks it
+#
+# `data` lists table.column entries. A bare name after one is another column
+# of the same table: [starter_items.status, created_at].
+#
+# NEVER put real figures, customer names or expected answers here.
+# Check the file:  python -m nousviz_sdk.semantics check .
+
+version: 1
+evals:
+  tier: B   # A: same data shape at every install · B: structure known, values differ · C: open-ended
+
+questions:
+  - id: q-01
+    question: How many items do we have, and how many are active?
+    audience: operator
+    verdict: answerable
+    metric: [active_share]
+    data: [starter_items.status]
+    expected_shape: two counts and a percentage between 0 and 100
+    key_points:
+      - Gives the total and the active count, not only a percentage.
+      - Says that archived items are counted in the total.
+
+  - id: q-02
+    question: How many items were added each day over the last 30 days?
+    audience: operator
+    verdict: answerable
+    metric: [new_items]
+    data: [starter_analytics.day, items_new]
+    expected_shape: one row per day
+    key_points:
+      - Treats today as partial.
+      - Names the days with no new items, and doesn't skip them.
+
+  - id: q-03
+    question: Which items changed status this week?
+    audience: operator
+    verdict: partly
+    data: [starter_items.status, updated_at]
+    missing: >-
+      Only the current status and when the row last changed are stored, not the status before or what
+      changed.
+    key_points:
+      - Lists items updated this week with their current status.
+      - Says it can't tell a status change from any other edit.
+
+  - id: q-04
+    question: When did the last sync run, and how many rows did it bring?
+    audience: operator
+    verdict: answerable
+    data: [starter_events.event_type, created_at, detail]
+    key_points:
+      - Uses the newest event of type sync.
+      - Says so plainly when no sync has run yet.
+
+  - id: q-05
+    question: Are there items that have been inactive for more than 90 days?
+    audience: operator
+    verdict: answerable
+    data: [starter_items.status, updated_at]
+    key_points:
+      - Counts from the last update, and says that is the only date available.
+
+  - id: q-06
+    question: Which of our customers own the archived items?
+    audience: account manager
+    verdict: other_data
+    data: []
+    missing: Items carry no customer. Customer data lives in the CRM, which this plugin doesn't read.
+    key_points:
+      - Says this plugin can't answer it, and where the data lives.
+
+  - id: q-07
+    question: How long does an item stay active before it is archived, on average?
+    audience: analyst
+    verdict: planned
+    data: [starter_item_history.status, changed_at]
+    missing: A status history table (planned). Today only the current status is stored.
+    key_points:
+      - Reports a median as well as an average.
+
+  - id: q-08
+    question: Is the item count growing or shrinking month over month?
+    audience: analyst
+    verdict: answerable
+    metric: [new_items]
+    data: [starter_analytics.day, items_total, items_new]
+    expected_shape: one row per month with a change against the month before
+    key_points:
+      - Compares full months only and treats the current month as partial.

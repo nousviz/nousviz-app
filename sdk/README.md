@@ -216,7 +216,9 @@ can be answered:
 | `insights.yaml` | Queries core runs |
 
 Every file is optional. The formats are published as JSON Schemas in
-[`nousviz_sdk/schemas/`](nousviz_sdk/schemas/).
+[`nousviz_sdk/schemas/`](nousviz_sdk/schemas/). The full guide is
+[docs/describing-your-data.md](docs/describing-your-data.md), and the
+[starter plugin](examples/starter-plugin/) ships every file filled in.
 
 ```bash
 python -m nousviz_sdk.semantics check .        # every problem, with a fix

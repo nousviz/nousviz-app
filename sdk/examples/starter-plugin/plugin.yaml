@@ -175,6 +175,47 @@ databases:
 # The core sidebar reads these dynamically from all installed plugins.
 # Do not hardcode plugin nav in Sidebar.tsx.
 
+# ── Datasets: what each table means ───────────────────────────────────────────
+#
+# The data catalog, agents and alerts read each table's label, description,
+# grain and freshness from here. This section is GENERATED from semantics.yaml,
+# so the two can't drift. Edit semantics.yaml, then run:
+#
+#   python -m nousviz_sdk.semantics build-comments . --update-manifest
+#
+# See semantics.yaml (meanings), metrics.yaml (KPIs) and evals/questions.yaml
+# (the questions your users ask: write those first).
+
+# ── Datasets (generated from semantics.yaml — do not edit) ──
+datasets:
+- name: starter_items
+  label: Items
+  description: Every item synced from the external source, with its current status.
+  grain: one row per item
+  semantic_type: dimension
+  db: postgres
+- name: starter_events
+  label: Sync events
+  description: What the plugin did and when, such as each sync run. Not business data.
+  grain: one row per event
+  semantic_type: operational
+  db: postgres
+- name: starter_analytics
+  label: Daily item counts
+  description: |-
+    The number of items on each day and how many were new that day (analytics module).
+
+    One row per day. items_new adds up across days; items_total is a level, so never add it across days: take the latest day's value. Today's row is partial until the last sync of the day.
+  grain: one row per day
+  semantic_type: fact
+  db: postgres
+  freshness:
+    updates: on_sync
+    lag: 1d
+    partial_latest: day
+# ── End of generated datasets ──
+
+
 navigation:
   - label: Starter Plugin         # Text shown in the sidebar.
     path: /plugin/starter-plugin  # /plugin/{name} — singular, matches GenericPluginPage route.

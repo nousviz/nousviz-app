@@ -21,6 +21,15 @@ The `nousviz-sdk` package is versioned in lockstep with NousViz core for v1.0. S
   `assert_no_stale_descriptions`, `assert_insights_safe`,
   `assert_questions_valid`, `assert_metrics_valid`.
 
+- **Starter plugin (P233 part 2)**: ships `evals/questions.yaml` (8 golden
+  questions covering every verdict), `semantics.yaml`, `metrics.yaml`,
+  synthetic `evals/seed/`, a generated `datasets:` block and
+  `tests/test_semantics.py`. It scores 100 as shipped.
+- **`docs/describing-your-data.md`**: the guide, golden questions first.
+- Tables and migrations of a plugin's **modules** (`modules/<name>/`) are
+  read; `freshness:` may be set on a table in `semantics.yaml` and is
+  carried into the generated `datasets:` block.
+
 ### Changed
 
 - The score's golden-questions area is now 5 points for 8 valid questions

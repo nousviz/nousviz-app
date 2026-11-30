@@ -38,14 +38,39 @@ After install:
 
 ## Data
 
-This plugin creates two tables in NousViz's Postgres database:
+This plugin creates three tables in NousViz's Postgres database:
 
 | Table | Description |
 |-------|-------------|
 | `starter_items` | Items synced from the external source |
 | `starter_events` | Sync audit log |
+| `starter_analytics` | Daily item counts (analytics module) |
 
 Data is updated every 6 hours. Run **Sync Now** for an immediate update.
+
+## Describing your data
+
+Agents and the data catalog can only use this plugin's data as well as the
+plugin explains it. The template ships the files that do that, filled in for
+its own tables. Start with the first one:
+
+| File | What to put in it |
+|------|-------------------|
+| `evals/questions.yaml` | The questions your users will ask, each with a verdict. **Write these first.** |
+| `semantics.yaml` | What every table and column means, plus rules, glossary and data tests |
+| `metrics.yaml` | Your KPIs, one SQL expression each |
+| `plugin.yaml` → `datasets:` | Generated from `semantics.yaml`: don't edit by hand |
+| `evals/seed/` | Made-up rows for trying the questions. Never real data. |
+| `tests/test_semantics.py` | Fails when a new column isn't described |
+
+```bash
+python -m nousviz_sdk.semantics check .     # every problem, with a fix
+python -m nousviz_sdk.semantics score .     # out of 100; this template scores 100
+python -m nousviz_sdk.semantics build-comments . --update-manifest
+pytest tests/
+```
+
+Full guide: `sdk/docs/describing-your-data.md` in the NousViz repository.
 
 ## Limitations
 
