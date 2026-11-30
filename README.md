@@ -19,7 +19,7 @@ Each data source is a self-contained plugin that:
 - Defines its own datasets and schemas
 - Syncs data on a schedule
 - Provides dashboard widgets and alerts
-- Exposes data via MCP for AI agents
+- Describes its data (tables, columns, KPIs) so AI agents can use it; agents will connect through the MCP utility plugin (planned)
 
 The core platform runs entirely on PostgreSQL — no additional databases required to get started. Analytics plugins can bring their own storage dependencies (e.g. ClickHouse) and declare them in their manifest.
 
@@ -61,7 +61,7 @@ External APIs → Plugins (sync scripts) → Storage → Dashboards / Alerts / M
 | Frontend | React + Vite + Tailwind | Dashboard UI, plugin marketplace |
 | API | Python (FastAPI) | REST API, query proxy |
 | Worker | Python | Background sync jobs, alerts |
-| MCP | FastMCP | AI agent connectivity |
+| MCP | MCP utility plugin (planned; HTTP at `/api/mcp`) | AI agent connectivity, enabled by the admin |
 | Core DB | PostgreSQL | Configs, credentials, dashboards, alerts, annotations |
 | Plugin DB | Plugin-declared | Each plugin declares its own storage (Postgres tables, ClickHouse, etc.) |
 

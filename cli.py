@@ -8,7 +8,7 @@ Usage:
     nousviz status             Show system health and connection status
     nousviz sync [plugin]      Trigger a data sync (default: all plugins)
     nousviz setup              First-time setup (schema, deps, .env)
-    nousviz mcp-setup          Configure NousViz as an MCP server for Claude
+    nousviz mcp-setup          Show how to connect an AI agent over MCP (URL and key)
     nousviz dev                Start in development mode with hot reload
     nousviz logs               Show recent logs
     nousviz version            Show version info
@@ -269,7 +269,7 @@ def cmd_setup():
     if req_file.exists():
         subprocess.run([str(VENV_PYTHON), "-m", "pip", "install", "-r", str(req_file)], capture_output=True)
     subprocess.run([str(VENV_PYTHON), "-m", "pip", "install", "clickhouse-connect", "pymysql", "pyyaml",
-                    "fastapi", "uvicorn[standard]", "python-dotenv", "mcp"], capture_output=True)
+                    "fastapi", "uvicorn[standard]", "python-dotenv"], capture_output=True)
 
     # Install frontend deps
     web_dir = ROOT / "apps" / "web"
@@ -331,46 +331,39 @@ def cmd_dev():
 
 
 def cmd_mcp_setup():
-    """Configure NousViz as an MCP server for Claude Desktop."""
+    """Show how to connect an AI agent to NousViz over MCP.
+
+    MCP is served over HTTP by the MCP utility plugin: one address for every
+    agent app (Claude, Cursor, Hermes Agent, ...). This command only prints
+    instructions. It starts no process and writes no other program's
+    configuration (B349: it used to point Claude Desktop at an `apps/mcp`
+    server that was never in this repository).
+    """
     _load_env()
+    web_port = os.environ.get("WEB_PORT", "5173")
+    shipped = (ROOT / "plugins" / "utilities" / "mcp" / "plugin.yaml").exists()
+    installed = (ROOT / "plugins" / "installed" / "mcp" / "plugin.yaml").exists()
 
-    config_path = Path.home() / ".claude" / "claude_desktop_config.json"
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Load existing config or create new
-    if config_path.exists():
-        with open(config_path) as f:
-            config = json.load(f)
+    _print("Connect an AI agent to NousViz (MCP)", "bold")
+    _print("")
+    if not shipped and not installed:
+        _print("  The MCP utility plugin is not part of this NousViz version yet.", "yellow")
+        _print("  It is planned as a bundled utility (like Webhooks). Until then,", "dim")
+        _print("  agents can use the REST API with an API key: Settings → API Keys.", "dim")
+        _print("")
+        return
+    if not installed:
+        _print("  1. Enable the MCP utility:  nousviz plugin install mcp", "yellow")
+        _print("     (or Marketplace → Utilities → MCP → Install)", "dim")
     else:
-        config = {}
-
-    config.setdefault("mcpServers", {})
-    config["mcpServers"]["nousviz"] = {
-        "command": str(VENV_PYTHON),
-        "args": ["-m", "apps.mcp.src.main"],
-        "cwd": str(ROOT),
-        "env": {
-            "CH_HOST": os.environ.get("CH_HOST", "localhost"),
-            "CH_PORT": os.environ.get("CH_PORT", "8123"),
-            "CH_DATABASE": os.environ.get("CH_DATABASE", "nousviz"),
-        },
-    }
-
-    with open(config_path, "w") as f:
-        json.dump(config, f, indent=2)
-
-    _print("MCP server configured for Claude Desktop!", "green")
-    _print(f"  Config: {config_path}", "dim")
-    _print(f"  Server: NousViz ({ROOT})", "dim")
-    _print(f"  ClickHouse: {os.environ.get('CH_HOST', 'localhost')}:{os.environ.get('CH_PORT', '8123')}", "dim")
+        _print("  1. MCP utility: installed", "green")
+    _print("  2. Create a key:  Settings → API Keys", "dim")
+    _print("  3. Give your agent this address and the key:", "dim")
+    _print(f"       http://localhost:{web_port}/api/mcp     (this machine)", "blue")
+    _print("       https://<your NousViz address>/api/mcp  (a server)", "blue")
     _print("")
-    _print("  Restart Claude Desktop to connect.", "yellow")
+    _print("  The agent sees only what the key's user is allowed to see.", "dim")
     _print("")
-    _print("  11 tools available:", "dim")
-    _print("    query, list_datasets, get_dataset_schema, get_health,", "dim")
-    _print("    list_alerts, list_annotations, get_notes,", "dim")
-    _print("    get_dashboard_data, export_data,", "dim")
-    _print("    create_annotation, trigger_sync", "dim")
 
 
 def cmd_logs():

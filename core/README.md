@@ -10,7 +10,6 @@ Shared domain models and utilities for NousViz.
 apps/api/src/routes/auth.py       imports → core/connections/manager.py
 apps/api/src/routes/sync.py       imports → core/connections/manager.py
 apps/worker/src/run_alerts.py     imports → core/connections/manager.py
-apps/mcp/src/main.py              imports → core/connections/manager.py
 plugins/*/src/sync.py             imports → core/connections/manager.py (via nousviz_sdk)
 ```
 
@@ -18,7 +17,7 @@ plugins/*/src/sync.py             imports → core/connections/manager.py (via n
 
 | Component | Module | Consumers |
 |-----------|--------|-----------|
-| Annotation domain models | `core/annotations/models.py` | API, worker, MCP |
+| Annotation domain models | `core/annotations/models.py` | API, worker |
 | Credential encryption | `core/connections/encryption.py` | API, worker, sync scripts |
 | Credential manager | `core/connections/manager.py` | API, worker, sync scripts |
 
@@ -48,7 +47,7 @@ core/
 
 Only add a module to `core/` if **all three** conditions are true:
 
-1. It is used by two or more of: `apps/api`, `apps/worker`, `apps/mcp`, plugin sync scripts
+1. It is used by two or more of: `apps/api`, `apps/worker`, plugin sync scripts
 2. It has no dependency on FastAPI, uvicorn, React, or any other app-layer framework
 3. It models a domain concept that is genuinely shared (not just convenient to import)
 
