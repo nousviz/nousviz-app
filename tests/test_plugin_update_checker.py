@@ -155,7 +155,7 @@ def test_detect_source_class_git_via_top_level_repository():
         (td_path / "plugins" / "installed" / "third-party").mkdir(parents=True)
         (td_path / "plugins" / "installed" / "third-party" / "plugin.yaml").write_text(
             "name: third-party\nversion: 0.1.0\n"
-            "repository: git@github.com:JoeHatch/foo.git\n"
+            "repository: git@github.com:example-org/foo.git\n"
         )
 
         with patch.object(puc, "INSTALLED_DIR", td_path / "plugins" / "installed"), \
@@ -164,7 +164,7 @@ def test_detect_source_class_git_via_top_level_repository():
             sc, url = puc.detect_source_class("third-party")
 
     assert sc == "git"
-    assert url == "git@github.com:JoeHatch/foo.git"
+    assert url == "git@github.com:example-org/foo.git"
 
 
 def test_detect_source_class_git_via_nested_publisher_repository():
