@@ -76,9 +76,19 @@ from .oauth import OAuthCallbackResult, start_flow as start_oauth_flow
 # P233: nousviz_sdk.semantics — the plugin data-description format (JSON
 # Schemas), validate / score / gaps / inventory / drift, data tests, sample
 # values, comment builders and a CLI; testing.assert_semantics_complete and
-# friends. Version unchanged here: it moves with the SDK's next release.
-__version__ = "1.0.0"
+# friends.
+# P233 → 1.2.0: the first SDK release with nousviz_sdk.semantics, and the
+# first that can ship on its own (tag sdk-vX.Y.Z) between core releases.
+__version__ = "1.2.0"
+
+# The oldest NousViz core this SDK works with. Core compares it with its
+# own version when it loads plugins and says so, in the log and in
+# /api/health, when core is older; plugins still load. Raise it only when
+# the SDK starts to need something a newer core provides.
+REQUIRES_CORE = ">=1.1.0"
+
 __all__ = [
+    "REQUIRES_CORE",
     "get_pg_conn",
     "dict_cursor",
     "DictCursor",

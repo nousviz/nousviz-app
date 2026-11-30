@@ -468,6 +468,12 @@ def load_plugin_routes(app: FastAPI) -> list[str]:
     loaded = []
     plugins = discover_plugins()
 
+    # P233: the SDK names the oldest core it works with (REQUIRES_CORE).
+    # If this core is older, say so once, here, in the log and in
+    # /api/health; the plugins below still load. Never raises.
+    from . import sdk_compat
+    sdk_compat.check_at_plugin_load(log=logger)
+
     for plugin in plugins:
         slug = plugin["slug"]
         routes_file = plugin["routes_file"]

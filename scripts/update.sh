@@ -65,7 +65,8 @@ echo "Fetching latest..."
 git fetch origin --tags 2>/dev/null
 
 if [ -z "$TARGET_VERSION" ]; then
-    TARGET_VERSION=$(git tag --sort=-version:refname | head -1)
+    # Core releases are tagged vX.Y.Z; sdk-v* tags are SDK-only releases (P233).
+    TARGET_VERSION=$(git tag -l 'v[0-9]*' --sort=-version:refname | head -1)
 fi
 
 if [ -z "$TARGET_VERSION" ]; then

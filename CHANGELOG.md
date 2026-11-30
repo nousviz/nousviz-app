@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   and no longer writes a Claude Desktop config that named a missing server
   and passed ClickHouse credentials to it. `nousviz setup` no longer
   installs the unused `mcp` Python package.
+- **A release no longer fails at PyPI when the SDK's version hasn't
+  changed (P233 part 4).** Every release since 1.0.0 tried to upload
+  `nousviz-sdk` 1.0.0 again and PyPI refused it, so the PyPI step failed
+  each time. A version PyPI already has is now skipped.
 
 ### Changed
 
@@ -26,6 +30,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   render the same offline. The CSP in `infra/nginx*.conf` no longer allows
   the Google hosts. Table cells use tabular figures so number columns line
   up. A test fails if a Google Fonts host comes back.
+- **PyPI publishing uses Trusted Publishing (P233 part 4).** The release
+  workflow no longer reads a `PYPI_API_TOKEN` secret: PyPI accepts the
+  workflow's own identity. Each PyPI project (`nousviz-sdk`,
+  `nousviz-client`) must list `release.yml` in `nousviz/nousviz-app`,
+  environment `pypi`, as a trusted publisher. The packages are built in one
+  job and uploaded by another that runs no build.
+- **`nousviz-sdk` is version 1.2.0**, the first release since 1.0.0 and the
+  first with `nousviz_sdk.semantics`. See `sdk/CHANGELOG.md`.
+- **Update checks look at core release tags only.** `install.sh`,
+  `scripts/update.sh` and the "update available" check ignore `sdk-v*`
+  tags.
 
 ### Added
 
@@ -84,6 +99,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   widgets get `window.NousViz.widgets.withStepUp(fetchFn)`, which shows the
   host's password prompt and retries once. Plugins without these fields
   behave as before. No database migration.
+- **The SDK can be released on its own (P233 part 4).** A tag `sdk-vX.Y.Z`
+  publishes only `nousviz-sdk` to PyPI and creates a GitHub release from
+  `sdk/CHANGELOG.md`, with no core release. The tag must match the version
+  in `sdk/pyproject.toml` and `nousviz_sdk.__version__`, and the changelog
+  must have that version's section; both are checked before anything is
+  published. Running the Release workflow by hand builds and checks the
+  packages and publishes nothing.
+- **The SDK names the oldest core it works with
+  (`nousviz_sdk.REQUIRES_CORE`, P233 part 4).** Core compares it with its
+  own version when it loads plugins. If core is older, the plugins still
+  load, a warning in the log names both versions and the fix, and
+  `/api/health` carries it as `runtime.sdk.core_problem` next to
+  `runtime.sdk.requires_core`.
 
 ### Security
 

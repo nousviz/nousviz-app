@@ -252,6 +252,16 @@ async def health():
         }
         if not SDK_AVAILABLE:
             runtime["sdk"]["import_error"] = (SDK_IMPORT_ERROR or "")[:200]
+        else:
+            # P233: the oldest core this SDK works with, and what to do
+            # when this core is older (set at plugin load).
+            import nousviz_sdk as _sdk_mod
+            from .. import sdk_compat as _sdk_compat
+            requires_core = getattr(_sdk_mod, "REQUIRES_CORE", None)
+            if requires_core:
+                runtime["sdk"]["requires_core"] = requires_core
+            if _sdk_compat.CORE_PROBLEM:
+                runtime["sdk"]["core_problem"] = _sdk_compat.CORE_PROBLEM
     except Exception:
         pass
 
@@ -341,6 +351,18 @@ async def health():
 
 _update_cache: dict = {"result": {}, "checked_at": 0}
 
+
+def _latest_core_tag(names: list) -> str | None:
+    """The first core release tag (``v1.2.0``) in GitHub's tag list, which
+    comes newest first. The repository also carries SDK-only release tags
+    (``sdk-v1.2.0``, P233); those are not core updates."""
+    import re as _re
+    for name in names:
+        if isinstance(name, str) and _re.match(r"^v\d+\.\d+", name):
+            return name
+    return None
+
+
 def _check_update_cached() -> dict:
     import time as _t
     import urllib.request
@@ -352,12 +374,11 @@ def _check_update_cached() -> dict:
     try:
         current = (Path(__file__).resolve().parents[4] / "VERSION").read_text().strip()
         req = urllib.request.Request(
-            "https://api.github.com/repos/nousviz/nousviz-app/tags?per_page=1",
+            "https://api.github.com/repos/nousviz/nousviz-app/tags?per_page=30",
             headers={"Accept": "application/vnd.github.v3+json"},
         )
         res = urllib.request.urlopen(req, timeout=5)
-        tags = _j.loads(res.read())
-        latest = tags[0]["name"] if tags else None
+        latest = _latest_core_tag([t.get("name", "") for t in _j.loads(res.read())])
         if not latest:
             result = {"available": False, "current": current}
         else:
