@@ -13,7 +13,7 @@
 # every deploy.
 #
 # Usage:
-#   NOUSVIZ_SMOKE_VIEWER_EMAIL=joe+tests@statsdrone.com \
+#   NOUSVIZ_SMOKE_VIEWER_EMAIL=viewer+tests@example.com \
 #   NOUSVIZ_SMOKE_VIEWER_PASSWORD=... \
 #   ./scripts/smoke-test-viewer.sh [base_url] [plugin_slug] [dashboard_name]
 #
@@ -55,7 +55,7 @@ credentials — the smoke creates a fresh session each run, which adds churn to
 their session list.
 
 Suggested setup:
-  - Create a viewer account named e.g. joe+smoketest@yourcompany.com
+  - Create a viewer account named e.g. viewer+smoketest@yourcompany.com
   - Store the password in a secret manager / .envrc / ~/.config/nousviz/deploy.env
   - Source it before running this script.
 

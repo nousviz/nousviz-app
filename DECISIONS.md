@@ -155,7 +155,7 @@ A free-form grid (drag-to-resize, inline heading and text edits) allows both to 
 
 **Supersedes** the decision below. The core moves from the Sustainable Use License to MIT. The SDK, examples, bundled utility plugins and community plugins were already MIT and stay MIT. One licence for the whole public repository.
 
-**Why:** Operator decision (Joe, 11 Sep 2026): the community edition is open source under an OSI-approved licence. Commercial protection for the managed edition comes from the private `enterprise/` add-on, which is not in this repository and not in any public build, not from restrictions in the core licence.
+**Why:** Operator decision (11 Sep 2026): the community edition is open source under an OSI-approved licence. Commercial protection for the managed edition comes from the private `enterprise/` add-on, which is not in this repository and not in any public build, not from restrictions in the core licence.
 
 **Consequence:** the former restriction on offering NousViz as a hosted service is gone. Anyone may host it.
 
