@@ -18,6 +18,22 @@ For the runtime API your plugin code calls (`get_pg_conn`, `BaseSyncScript`, `pr
 
 ---
 
+## Explain your data
+
+Agents and the data catalog can only use your plugin's data as well as the
+plugin explains it. Write the questions your users will ask
+(`evals/questions.yaml`), describe your tables and columns
+(`semantics.yaml`) and define your KPIs (`metrics.yaml`). The SDK checks
+and scores them:
+
+```bash
+python -m nousviz_sdk.semantics check .
+python -m nousviz_sdk.semantics score .
+```
+
+The guide is [`sdk/docs/describing-your-data.md`](../sdk/docs/describing-your-data.md);
+the starter plugin ships every file filled in.
+
 ## Declaring permissions (B247, v0.9.10.6+)
 
 Plugins with HTTP routes should declare a `permissions:` block in `plugin.yaml`. This binds each route to a per-plugin RBAC permission of the form `plugin.<slug>.<level>` so operators can grant or revoke access in `/system/permissions` without editing your code.

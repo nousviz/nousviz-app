@@ -55,29 +55,47 @@ def _is_constraint(word: str) -> bool:
     return bare.upper() in _NOT_A_COLUMN
 
 
+def _top_level_parts(body: str) -> list[str]:
+    """A CREATE TABLE body split on the commas outside parentheses and
+    quotes, so one definition per part whether the statement is written on
+    one line or many."""
+    parts, depth, quote, start = [], 0, "", 0
+    for i, ch in enumerate(body):
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(body[start:i])
+            start = i + 1
+    parts.append(body[start:])
+    return [p.strip() for p in parts if p.strip()]
+
+
 def created_columns(root: Path) -> dict[str, list[str]]:
     """{table: [columns in creation order]} from CREATE TABLE and ALTER TABLE
-    … ADD COLUMN in the up migrations (any engine, any depth under
-    storage/migrations/)."""
+    … ADD COLUMN in the up migrations: any engine, any depth under
+    storage/migrations/, the plugin's own first and then each module's
+    (modules/<name>/storage/migrations/)."""
     out: dict[str, list[str]] = {}
-    mig = Path(root) / "storage" / "migrations"
-    if not mig.exists():
-        return out
-    for f in sorted(mig.rglob("*.sql")):
+    root = Path(root)
+    folders = [root / "storage" / "migrations"] + sorted((root / "modules").glob("*/storage/migrations"))
+    for f in [f for mig in folders if mig.exists() for f in sorted(mig.rglob("*.sql"))]:
         if f.name.endswith("_down.sql"):
             continue
         sql = re.sub(r"--[^\n]*", "", f.read_text(errors="replace"))
         for m in _CREATE.finditer(sql):
             cols = out.setdefault(m.group(1).split(".")[-1], [])
-            depth = 0
-            for line in m.group(2).split("\n"):
-                words = line.strip().split()
-                if depth == 0 and words and re.match(r"^[`\"]?\w+[`\"]?$", words[0]) \
-                        and not _is_constraint(words[0]):
+            for piece in _top_level_parts(m.group(2)):
+                words = piece.split()
+                if words and re.match(r"^[`\"]?\w+[`\"]?$", words[0]) and not _is_constraint(words[0]):
                     name = words[0].strip('`"')
                     if name not in cols:
                         cols.append(name)
-                depth += line.count("(") - line.count(")")
         for m in _ADD.finditer(sql):
             cols = out.setdefault(m.group(1).split(".")[-1], [])
             if m.group(2) not in cols:
@@ -102,6 +120,7 @@ class PluginFiles:
     metrics_file: dict[str, Any] = field(default_factory=dict)
     insights: dict[str, Any] = field(default_factory=dict)
     evals: dict[str, Any] = field(default_factory=dict)
+    modules: dict[str, dict[str, Any]] = field(default_factory=dict)   # modules/<name>/module.yaml
     created: dict[str, list[str]] = field(default_factory=dict)
     present: set[str] = field(default_factory=set)
     parse_errors: dict[str, str] = field(default_factory=dict)
@@ -112,13 +131,16 @@ class PluginFiles:
         return str(self.manifest.get("name") or self.root.name)
 
     def declared_tables(self) -> list[str]:
-        """Tables under ``databases:`` in plugin.yaml, on every engine."""
+        """Tables under ``databases:`` in plugin.yaml and in each module's
+        module.yaml, on every engine."""
         out: list[str] = []
-        for spec in (self.manifest.get("databases") or {}).values():
-            for t in (spec or {}).get("tables") or [] if isinstance(spec, dict) else []:
-                name = t if isinstance(t, str) else (t or {}).get("name")
-                if name and name not in out:
-                    out.append(name)
+        for doc in [self.manifest, *self.modules.values()]:
+            dbs = doc.get("databases") if isinstance(doc, dict) else None
+            for spec in (dbs or {}).values() if isinstance(dbs, dict) else []:
+                for t in (spec or {}).get("tables") or [] if isinstance(spec, dict) else []:
+                    name = t if isinstance(t, str) else (t or {}).get("name")
+                    if name and name not in out:
+                        out.append(name)
         return out
 
     def datasets(self) -> dict[str, dict[str, Any]]:
@@ -229,6 +251,14 @@ def load(plugin_root: str | Path) -> PluginFiles:
             files.parse_errors[rel] = f"top level must be a mapping, got {type(data).__name__}"
             continue
         setattr(files, attr, data or {})
+    for path in sorted((root / "modules").glob("*/module.yaml")):
+        try:
+            doc = yaml.safe_load(path.read_text())
+        except yaml.YAMLError as e:
+            files.parse_errors[path.relative_to(root).as_posix()] = " ".join(str(e).split())[:300]
+            continue
+        if isinstance(doc, dict):
+            files.modules[path.parent.name] = doc
     files.created = created_columns(root)
     return files
 

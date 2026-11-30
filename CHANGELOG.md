@@ -37,8 +37,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   `python -m nousviz_sdk.semantics score|check|inventory|build-comments`.
   Plugin tests get `assert_semantics_complete`, `assert_questions_valid`
   and three more in `nousviz_sdk.testing`. Every file stays optional; a
-  plugin without them installs and runs as before. The starter plugin, the
-  core data guide and SDK-only releases follow in later parts.
+  plugin without them installs and runs as before.
+- **The starter plugin explains its own data, and there is a guide (P233,
+  part 2).** `sdk/examples/starter-plugin/` now ships golden questions,
+  `semantics.yaml`, `metrics.yaml`, made-up seed data and a test that fails
+  when a new column isn't described; it scores 100. The guide is
+  `sdk/docs/describing-your-data.md`. The core data guide and SDK-only
+  releases follow in later parts.
 - **Plugin routes can require re-authentication, and plugins can declare a
   `reveal_secrets` permission (B348).** In a `plugin.yaml` `permissions:`
   route rule, `step_up: true` makes core run its step-up check (B236)

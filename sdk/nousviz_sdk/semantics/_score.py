@@ -190,7 +190,7 @@ def inventory(plugin_root: str | Path | PluginFiles) -> dict[str, Any]:
             if entry.get("sensitive") or col in sensitive or f"{name}.{col}" in sensitive:
                 c["sensitive"] = True
             cols.append(c)
-        fresh = d.get("freshness") if isinstance(d.get("freshness"), dict) else None
+        fresh = next((x.get("freshness") for x in (d, t) if isinstance(x.get("freshness"), dict)), None)
         datasets.append({
             "name": name,
             "label": str(d.get("label") or t.get("label") or name),
