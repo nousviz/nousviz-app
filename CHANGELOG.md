@@ -29,6 +29,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Added
 
+- **The SDK defines how a plugin explains its data (P233, part 1).**
+  `nousviz_sdk.semantics` holds the file formats as JSON Schemas (golden
+  questions, certified metrics, table and column meanings, freshness, data
+  tests), the checks, the 100-point semantic score and an `inventory()` of
+  everything a plugin says about its data, with a command line:
+  `python -m nousviz_sdk.semantics score|check|inventory|build-comments`.
+  Plugin tests get `assert_semantics_complete`, `assert_questions_valid`
+  and three more in `nousviz_sdk.testing`. Every file stays optional; a
+  plugin without them installs and runs as before. The starter plugin, the
+  core data guide and SDK-only releases follow in later parts.
 - **Plugin routes can require re-authentication, and plugins can declare a
   `reveal_secrets` permission (B348).** In a `plugin.yaml` `permissions:`
   route rule, `step_up: true` makes core run its step-up check (B236)

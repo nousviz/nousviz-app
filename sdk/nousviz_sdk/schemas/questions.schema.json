@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nousviz/nousviz-app/blob/main/sdk/nousviz_sdk/schemas/questions.schema.json",
+  "title": "evals/questions.yaml",
+  "description": "Golden questions: what users ask of a plugin's data, with a verdict on what the data can answer. No expected figures are ever stored.",
+  "type": "object",
+  "required": [
+    "version",
+    "questions"
+  ],
+  "properties": {
+    "version": {
+      "enum": [
+        1
+      ]
+    },
+    "evals": {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "enum": [
+            "A",
+            "B",
+            "C"
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "answer_standard": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What every answer must deliver, whatever the question."
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "verdict",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Who asks it: one audience or several."
+          },
+          "verdict": {
+            "enum": [
+              "answerable",
+              "partly",
+              "other_data",
+              "planned"
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "table.column entries the answer reads. A bare name is a table, or a column of the entry before it. A column may end in * to mean every column with that prefix."
+          },
+          "missing": {
+            "type": "string"
+          },
+          "key_points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tool": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "reference_sql": {
+            "type": "string"
+          },
+          "expected_shape": {
+            "type": "string"
+          },
+          "sanity_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          },
+          "learning_only": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

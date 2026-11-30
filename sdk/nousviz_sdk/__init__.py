@@ -31,6 +31,7 @@ from . import settings
 from . import hooks
 from . import auth
 from . import oauth
+from . import semantics
 from . import logging as _logging  # noqa: F401  # re-export — avoid shadowing stdlib logging
 from .hooks import HookContext, HookResult
 from .settings import get_setting, set_setting, get_connection_field
@@ -72,6 +73,10 @@ from .oauth import OAuthCallbackResult, start_flow as start_oauth_flow
 # B342 → 0.7.0: credentials.get_credentials (several keys, one round trip);
 # get_credential reads only the key asked for (API: one row decrypted;
 # subprocess: fetched on first use, run-scoped broker token).
+# P233: nousviz_sdk.semantics — the plugin data-description format (JSON
+# Schemas), validate / score / gaps / inventory / drift, data tests, sample
+# values, comment builders and a CLI; testing.assert_semantics_complete and
+# friends. Version unchanged here: it moves with the SDK's next release.
 __version__ = "0.7.0"
 __all__ = [
     "get_pg_conn",
@@ -99,4 +104,5 @@ __all__ = [
     "oauth",
     "OAuthCallbackResult",
     "start_oauth_flow",
+    "semantics",
 ]

@@ -198,6 +198,64 @@ What this does NOT do:
 
 ---
 
+## Describing your data (P233)
+
+Agents, the data catalog and people new to a plugin can only use its data as
+well as the plugin explains it. `nousviz_sdk.semantics` is the one definition
+of how a plugin does that: the file formats, the checks and a 100-point score.
+
+Start from the questions your users ask, then describe the data until they
+can be answered:
+
+| File | What it holds |
+|---|---|
+| `evals/questions.yaml` | Golden questions, each with a verdict: `answerable`, `partly`, `other_data` or `planned` |
+| `plugin.yaml` | `databases:` and `datasets:` (tables, with optional `freshness:`) |
+| `semantics.yaml` | Tables, columns (description, unit, `dimension:`), rules, glossary, data `tests:` |
+| `metrics.yaml` | Certified KPIs: one SQL expression each, over one table |
+| `insights.yaml` | Queries core runs |
+
+Every file is optional. The formats are published as JSON Schemas in
+[`nousviz_sdk/schemas/`](nousviz_sdk/schemas/).
+
+```bash
+python -m nousviz_sdk.semantics check .        # every problem, with a fix
+python -m nousviz_sdk.semantics score . --min 80
+python -m nousviz_sdk.semantics inventory .    # everything, as JSON
+python -m nousviz_sdk.semantics build-comments . --out storage/migrations/00N_comments.sql
+```
+
+```python
+from nousviz_sdk import semantics
+
+semantics.validate(root)      # [{level, file, path, message, fix}, ...]
+semantics.score(root)         # {"total": 87, "areas": {...}, "items": [...]}
+semantics.gaps(root)          # what to add, largest gain first
+semantics.inventory(root)     # datasets, columns, metrics, questions, score
+semantics.drift(root, live_columns)   # files vs the columns a database has
+```
+
+In your plugin's tests:
+
+```python
+from pathlib import Path
+from nousviz_sdk import testing
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def test_data_is_described():  testing.assert_semantics_complete(ROOT)
+def test_golden_questions():   testing.assert_questions_valid(ROOT)
+def test_metrics():            testing.assert_metrics_valid(ROOT)
+```
+
+Those functions read files only. Three helpers run on a connection you
+supply, read-only, and never raise: `semantics.run_data_tests` (the `tests:`
+in semantics.yaml), `semantics.collect_sample_values` (up to 20 values of
+each categorical column, skipping sensitive ones) and `semantics.run_insights`.
+
+Never put real figures, customer names or expected answers in these files.
+`key_points` say what a good answer covers, not its numbers.
+
 ## Logging structured events (v0.9.2 / B140)
 
 `nousviz_sdk.logging.log_event(level, message, detail=...)` lets your

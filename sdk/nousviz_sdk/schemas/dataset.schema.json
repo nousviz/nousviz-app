@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nousviz/nousviz-app/blob/main/sdk/nousviz_sdk/schemas/dataset.schema.json",
+  "title": "plugin.yaml datasets: entry",
+  "type": "object",
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "grain": {
+      "type": "string"
+    },
+    "semantic_type": {
+      "type": "string"
+    },
+    "db": {
+      "type": "string"
+    },
+    "freshness": {
+      "type": "object",
+      "properties": {
+        "updates": {
+          "type": "string",
+          "description": "daily, hourly, on_sync, ..."
+        },
+        "lag": {
+          "type": "string",
+          "pattern": "^[0-9]+[mhdw]$",
+          "description": "How late data may arrive, e.g. 2d."
+        },
+        "partial_latest": {
+          "enum": [
+            "day",
+            "month",
+            "none"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nousviz/nousviz-app/blob/main/sdk/nousviz_sdk/schemas/metrics.schema.json",
+  "title": "metrics.yaml",
+  "description": "Certified KPIs: one named SQL expression each, over one declared table.",
+  "type": "object",
+  "required": [
+    "version",
+    "metrics"
+  ],
+  "properties": {
+    "version": {
+      "enum": [
+        1
+      ]
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description",
+          "sql",
+          "table"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sql": {
+            "type": "string",
+            "minLength": 1
+          },
+          "table": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "db": {
+            "enum": [
+              "postgres",
+              "clickhouse",
+              "mysql"
+            ]
+          },
+          "grain": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+            }
+          },
+          "unit": {
+            "type": "string"
+          },
+          "caveat": {
+            "type": "string"
+          },
+          "certified": {
+            "type": "boolean"
+          },
+          "same_as": {
+            "type": "string"
+          },
+          "differs": {
+            "type": "string"
+          },
+          "example": {
+            "type": "string"
+          },
+          "typical_range": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

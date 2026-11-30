@@ -144,3 +144,66 @@ __all__ = [
     "reset_sdk_state",
     "fake_db_credentials",
 ]
+
+
+# ── P233: how a plugin explains its data ────────────────────────────────────
+# Drop these into a plugin's tests/test_semantics.py:
+#
+#     from pathlib import Path
+#     from nousviz_sdk import testing
+#
+#     ROOT = Path(__file__).resolve().parents[1]
+#
+#     def test_data_is_described():   testing.assert_semantics_complete(ROOT)
+#     def test_nothing_stale():       testing.assert_no_stale_descriptions(ROOT)
+#     def test_insights_are_safe():   testing.assert_insights_safe(ROOT)
+#     def test_golden_questions():    testing.assert_questions_valid(ROOT)
+#     def test_metrics():             testing.assert_metrics_valid(ROOT)
+
+def _fail(title: str, lines: list[str]) -> None:
+    if lines:
+        shown = lines[:25] + ([f"… and {len(lines) - 25} more"] if len(lines) > 25 else [])
+        raise AssertionError(f"{title}:\n  " + "\n  ".join(shown))
+
+
+def _problems(plugin_root: Any, files: tuple[str, ...], level: str | None, needle: str = "") -> list[str]:
+    from .semantics import validate
+
+    return [f"{p['file']}: {p['path']}: {p['message']}" + (f" → {p['fix']}" if p["fix"] else "")
+            for p in validate(plugin_root)
+            if p["file"] in files and (level is None or p["level"] == level) and needle in p["message"]]
+
+
+def assert_semantics_complete(plugin_root: Any) -> None:
+    """Every table and column a migration creates is described in
+    semantics.yaml, and the file has no format errors."""
+    _fail("semantics.yaml is incomplete",
+          _problems(plugin_root, ("semantics.yaml", "plugin.yaml"), "error")
+          + _problems(plugin_root, ("semantics.yaml",), "warning", "not described"))
+
+
+def assert_no_stale_descriptions(plugin_root: Any) -> None:
+    """No column is described that no migration creates."""
+    _fail("semantics.yaml describes columns that don't exist",
+          _problems(plugin_root, ("semantics.yaml",), "warning", "no migration creates it"))
+
+
+def assert_insights_safe(plugin_root: Any) -> None:
+    """Every insights.yaml query is well formed and sets fallback_empty."""
+    _fail("insights.yaml", _problems(plugin_root, ("insights.yaml",), None))
+
+
+def assert_questions_valid(plugin_root: Any) -> None:
+    """evals/questions.yaml is well formed: unique ids, known verdicts,
+    ``missing`` where the verdict needs it, and every ``data`` entry naming
+    a table and column that exist."""
+    from .semantics import load
+
+    if "evals/questions.yaml" not in load(plugin_root).present:
+        raise AssertionError("no evals/questions.yaml: write the questions your users ask first")
+    _fail("evals/questions.yaml", _problems(plugin_root, ("evals/questions.yaml",), "error"))
+
+
+def assert_metrics_valid(plugin_root: Any) -> None:
+    """metrics.yaml is well formed and every expression names real columns."""
+    _fail("metrics.yaml", _problems(plugin_root, ("metrics.yaml",), "error"))
