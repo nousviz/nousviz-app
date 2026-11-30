@@ -54,7 +54,8 @@ fi
 
 # Pin to the newest release tag — main may carry unreleased work, and a
 # previous pinned install leaves HEAD detached, where `git pull` would fail.
-LATEST_TAG=$(git tag --sort=-v:refname | head -1)
+# Core releases are tagged vX.Y.Z; sdk-v* tags are SDK-only releases (P233).
+LATEST_TAG=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)
 if [ -n "$LATEST_TAG" ]; then
     echo "Checking out release $LATEST_TAG..."
     git checkout --quiet "$LATEST_TAG"

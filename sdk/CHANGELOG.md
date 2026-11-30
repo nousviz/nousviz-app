@@ -1,8 +1,13 @@
 # nousviz-sdk Changelog
 
-The `nousviz-sdk` package is versioned in lockstep with NousViz core for v1.0. See the [main CHANGELOG](../CHANGELOG.md) for the full release story.
+The `nousviz-sdk` package has its own version and its own releases. A tag `sdk-vX.Y.Z` publishes only the SDK to PyPI, so it can ship between core releases; a core release publishes the SDK version it contains, unless PyPI already has it. `nousviz_sdk.REQUIRES_CORE` names the oldest core a given SDK works with. See the [main CHANGELOG](../CHANGELOG.md) for core.
 
 ## [Unreleased]
+
+## [1.2.0] — 2026-11-30
+
+The first release since 1.0.0. There was no 1.1.0: the SDK's number did not
+move with core v1.1.0.
 
 ### Added
 
@@ -36,11 +41,17 @@ The `nousviz-sdk` package is versioned in lockstep with NousViz core for v1.0. S
 - `run_data_tests(..., from_sql=)` and `data_test_queries(..., from_sql)`:
   the caller can say what to read a table from, for example a ClickHouse
   table in the plugin's own database (`db.table FINAL`).
+- **`nousviz_sdk.REQUIRES_CORE`** (`">=1.1.0"`): the oldest NousViz core
+  this SDK works with. Core checks it when it loads plugins. If core is
+  older, the plugins still load, and the log and `/api/health` say which
+  version is needed.
+- **SDK-only releases.** A tag `sdk-vX.Y.Z` publishes this package to PyPI
+  without a core release.
 
 ### Changed
 
-- `nousviz_sdk.__version__` is `1.0.0`, matching the package version (it
-  still said `0.7.0`). `score()` and `inventory()` report it as
+- `nousviz_sdk.__version__` matches the package version (it still said
+  `0.7.0` in 1.0.0). `score()` and `inventory()` report it as
   `scored_with`.
 - The score's golden-questions area is now 5 points for 8 valid questions
   and 5 for their key points (was 10 for 8 questions with a verdict or key

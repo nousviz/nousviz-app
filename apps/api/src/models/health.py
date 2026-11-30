@@ -70,7 +70,12 @@ class HealthResponse(BaseModel):
     )
     runtime: dict[str, Any] = Field(
         default_factory=dict,
-        description="Runtime check blocks. Currently contains 'sdk' with shape {status, version, import_error?}.",
+        description=(
+            "Runtime check blocks. Currently contains 'sdk' with shape "
+            "{status, version, import_error?, requires_core?, core_problem?}. "
+            "'requires_core' is the oldest core the installed SDK works with; "
+            "'core_problem' is set when this core is older."
+        ),
     )
     stats: StatsBlock
     ssl: Optional[SSLBlock] = Field(

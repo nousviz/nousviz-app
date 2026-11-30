@@ -42,7 +42,7 @@ cd /path/to/nousviz
 pip install -e ./sdk
 ```
 
-Plugins can declare `nousviz-sdk>=1.0,<2.0` in their own `requirements.txt` — the SDK is published to PyPI on every tagged release of NousViz.
+Plugins can declare `nousviz-sdk>=1.0,<2.0` in their own `requirements.txt`. The SDK is published to PyPI as `nousviz-sdk`: with each NousViz release, and on its own between them (tag `sdk-vX.Y.Z`). `nousviz_sdk.REQUIRES_CORE` names the oldest NousViz core an SDK version works with; core says so at plugin load if it is older.
 
 ---
 

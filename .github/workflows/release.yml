@@ -1,24 +1,45 @@
 name: Release
 
-# Tag-driven release pipeline. Fires on `git push --tags v*`.
+# Tag-driven release pipeline.
 #
-# Builds:
+# Core release: tag `vX.Y.Z`.
 #   1. Source tarball + SHA-256 checksum attached to the GitHub Release
-#   2. nousviz-sdk + nousviz-client wheels published to PyPI
+#   2. nousviz-sdk + nousviz-client published to PyPI. A version that is
+#      already on PyPI is skipped, so a core release whose SDK version has
+#      not changed does not fail.
 #   3. @nousviz/client published to npm
 #
+# SDK-only release: tag `sdk-vX.Y.Z` (P233).
+#   1. nousviz-sdk published to PyPI. X.Y.Z must equal the version in
+#      sdk/pyproject.toml and nousviz_sdk.__version__, and must not be on
+#      PyPI yet.
+#   2. A GitHub Release `sdk-vX.Y.Z` with the notes from sdk/CHANGELOG.md.
+#      It is not marked "latest": that stays with the core release.
+#   No core tarball, no client packages.
+#
+# Run by hand (Actions → Release → Run workflow): builds and checks the
+# Python packages and publishes nothing. Use it to test this file.
+#
+# PyPI uses Trusted Publishing, so there is no PyPI token. Each PyPI project
+# (nousviz-sdk and nousviz-client) lists this workflow as a trusted
+# publisher under Manage → Publishing:
+#   owner: nousviz · repository: nousviz-app · workflow: release.yml ·
+#   environment: pypi
+#
 # Secrets required (configure in repo Settings → Secrets):
-#   - PYPI_API_TOKEN     — scoped PyPI token for nousviz-sdk + nousviz-client
 #   - NPM_TOKEN          — npm publish token for @nousviz/client
 
 on:
   push:
     tags:
       - 'v*'
+      - 'sdk-v*'
+  workflow_dispatch:
 
 jobs:
   build:
     name: Build artefacts + GitHub Release
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     permissions:
       contents: write  # required by softprops/action-gh-release to create the release
@@ -104,17 +125,26 @@ jobs:
           draft: false
           prerelease: ${{ steps.prerelease.outputs.value }}
 
-  publish-pypi:
-    name: Publish nousviz-sdk + nousviz-client to PyPI
-    needs: build
+  python-dists:
+    name: Build nousviz-sdk + nousviz-client
     runs-on: ubuntu-latest
-    if: "!contains(github.ref_name, '-rc') && !contains(github.ref_name, '-alpha') && !contains(github.ref_name, '-beta')"
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      # An sdk-v* tag is checked before anything is built or published:
+      # PyPI never takes a version twice.
+      - name: Check the SDK version and release notes (sdk-v* tags)
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'sdk-v')
+        run: |
+          VERSION="${GITHUB_REF_NAME#sdk-v}"
+          python3 scripts/ci/sdk_release.py check-version "$VERSION"
+          mkdir -p sdk-release-notes
+          python3 scripts/ci/sdk_release.py changelog "$VERSION" > sdk-release-notes/notes.md
+          cat sdk-release-notes/notes.md
 
       - name: Install build tooling
         run: pip install --upgrade build twine
@@ -124,22 +154,119 @@ jobs:
         run: python -m build
 
       - name: Build nousviz-client wheel + sdist
+        if: "!startsWith(github.ref_name, 'sdk-v')"
         working-directory: packages/client-py
         run: python -m build
 
+      - name: Check the packages
+        run: |
+          twine check --strict sdk/dist/*
+          if [ -d packages/client-py/dist ]; then twine check packages/client-py/dist/*; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-dist
+          path: sdk/dist/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: "!startsWith(github.ref_name, 'sdk-v')"
+        with:
+          name: client-dist
+          path: packages/client-py/dist/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'sdk-v')
+        with:
+          name: sdk-release-notes
+          path: sdk-release-notes/
+          if-no-files-found: error
+
+  # One job per PyPI project: the publish action supports one upload per job.
+  # `build` is skipped for an sdk-v* tag, so the conditions below name the
+  # results they need instead of relying on the default "every needed job
+  # succeeded" (a skipped job would skip these too).
+  publish-sdk:
+    name: Publish nousviz-sdk to PyPI
+    needs: [build, python-dists]
+    if: >-
+      !cancelled()
+      && github.event_name == 'push'
+      && needs.python-dists.result == 'success'
+      && (needs.build.result == 'success' || (needs.build.result == 'skipped' && startsWith(github.ref_name, 'sdk-v')))
+      && !contains(github.ref_name, '-rc') && !contains(github.ref_name, '-alpha') && !contains(github.ref_name, '-beta')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/nousviz-sdk
+    permissions:
+      id-token: write  # Trusted Publishing: PyPI accepts this workflow's identity, no token
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist
+          path: dist/
+
       - name: Publish nousviz-sdk to PyPI
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        working-directory: sdk
-        run: twine upload --non-interactive dist/*
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Core release: the SDK version may already be on PyPI; skip it.
+          # SDK release: the version must be new; an existing one is an error.
+          skip-existing: ${{ startsWith(github.ref_name, 'v') }}
+
+  publish-client:
+    name: Publish nousviz-client to PyPI
+    needs: [build, python-dists]
+    if: "github.event_name == 'push' && startsWith(github.ref_name, 'v') && !contains(github.ref_name, '-rc') && !contains(github.ref_name, '-alpha') && !contains(github.ref_name, '-beta')"
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/nousviz-client
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: dist/
 
       - name: Publish nousviz-client to PyPI
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        working-directory: packages/client-py
-        run: twine upload --non-interactive dist/*
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  sdk-release:
+    name: GitHub Release for the SDK
+    needs: publish-sdk
+    if: >-
+      !cancelled()
+      && github.event_name == 'push'
+      && startsWith(github.ref_name, 'sdk-v')
+      && needs.publish-sdk.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # required by softprops/action-gh-release to create the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist
+          path: dist/
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-release-notes
+          path: sdk-release-notes/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: sdk-release-notes/notes.md
+          files: dist/*
+          draft: false
+          prerelease: false
+          make_latest: 'false'  # "latest" stays with the core release
 
   publish-npm:
     name: Publish @nousviz/client to npm
