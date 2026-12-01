@@ -25,6 +25,7 @@ plugin_modules
 plugin_registry
 plugin_settings
 plugin_update_status
+process_heartbeats
 publishers
 rbac_config_audit
 rbac_custom_roles
