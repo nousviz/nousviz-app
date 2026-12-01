@@ -153,7 +153,21 @@ echo "Restarting services..."
 pm2 reload api --update-env 2>/dev/null && ok "API restarted" || warn "API restart failed"
 pm2 reload alerts --update-env 2>/dev/null || true
 pm2 reload health-monitor --update-env 2>/dev/null || true
+# B350: the scheduler and the jobs worker run core code too. Until v1.2.0
+# an update left them on the old code (deploy-local.sh already reloads
+# every process). A sync that is running when the worker restarts is
+# marked failed ("Worker died mid-run"), as on any worker restart, and
+# runs again at its next scheduled time.
+pm2 reload scheduler --update-env 2>/dev/null || warn "scheduler not restarted (pm2 status)"
+pm2 reload jobs-worker --update-env 2>/dev/null || warn "jobs-worker not restarted (pm2 status)"
 sudo nginx -t 2>/dev/null && sudo systemctl reload nginx 2>/dev/null && ok "Nginx reloaded" || warn "Nginx reload skipped"
+
+# B350: say so when pm2 is not set to start at boot. Without the systemd
+# unit a server restart stops every sync and alert.
+if command -v systemctl &>/dev/null && ! systemctl is-enabled "pm2-$(id -un)" &>/dev/null; then
+    warn "pm2 does not start at boot: syncs will stop at the next server restart."
+    echo "    Run: pm2 startup   (then the sudo command it prints)   and: pm2 save"
+fi
 
 # ── Verify ─────────────────────────────────────────────────────────────
 echo ""

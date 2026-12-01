@@ -54,6 +54,7 @@ import yaml  # noqa: E402
 
 from apps.api.src.db import get_pg_conn  # noqa: E402
 from apps.api.src.log_events import log_job_event  # noqa: E402
+from apps.api.src.services import background_status as _background  # noqa: E402  (B350)
 
 # croniter is required. Pinned in apps/api/requirements.txt to >=2.0,<3.0.
 try:
@@ -536,6 +537,10 @@ def main():
 
     while _running:
         loop_start = time.monotonic()
+        # B350: say that the scheduler is running, once per poll, also on
+        # an install with no scheduled plugin (where the registry has no
+        # row to touch). Never raises.
+        _background.beat(_background.SCHEDULER)
         try:
             installed = _list_installed_plugins()
             for slug in installed:

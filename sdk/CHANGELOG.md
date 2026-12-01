@@ -4,6 +4,26 @@ The `nousviz-sdk` package has its own version and its own releases. A tag `sdk-v
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-11-30
+
+Ships with core v1.2.0. Works on core v1.1.0 too, where the new function
+answers "unknown".
+
+### Added
+
+- **`nousviz_sdk.jobs.runner_status()` (B350)**: whether core's scheduler
+  and jobs worker are running, and how many runs are queued. A run queued
+  while they are stopped (for example after a server restart that did not
+  bring them back) waits without any error, so a plugin with its own sync
+  button can now say so, in the same way core's Sync card does.
+  - Returns `ok`, `scheduler_alive`, `worker_alive`, `last_seen`, `queued`
+    and `oldest_queued_seconds`.
+  - A flag is `None` when it is not known: a core older than v1.2.0, a
+    process that has never reported, or a database that could not be read.
+    Only `False` means "not running".
+  - Never raises. Cached for 30 seconds.
+  - A plugin that relies on core's Sync card needs nothing.
+
 ## [1.2.0] — 2026-11-30
 
 The first release since 1.0.0. There was no 1.1.0: the SDK's number did not

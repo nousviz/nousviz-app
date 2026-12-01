@@ -256,12 +256,66 @@ sudo nginx -t && sudo systemctl reload nginx
 | `CORS_ORIGINS` | Your domain (if using a custom domain) | `nano .env` then `pm2 restart api` |
 | `POSTGRES_PASSWORD` | A strong password | Settings → Database after first login |
 
-### Make pm2 survive reboots
+### After a server restart
+
+Syncs and alerts are not run by the web app. They are run by separate background processes that pm2 keeps alive:
+
+| Process | What it does | If it is not running |
+|---|---|---|
+| `scheduler` | Queues each plugin's sync at its scheduled time | No scheduled sync starts |
+| `jobs-worker` | Runs the queued syncs | "Sync now" stays queued and never starts |
+| `alerts` | Checks alert rules every hour | No alert is sent |
+
+A server restart is the normal way these stop. The app itself can stay online while they are down, so nothing looks broken; data just stops updating. From v1.2.0 the product says so itself:
+
+- **A banner on every page** within 5 minutes: "Background jobs are not running, so nothing is syncing and no alerts are sent." Administrators see the commands below; other users are asked to tell an administrator.
+- **A milder banner when only the alert runner has stopped** (no run for 2 hours): syncs still run, but no alert is sent.
+- **System → Health** shows "Background jobs", "Alert runner" and "Start at boot (pm2)".
+- **A plugin's Sync card and "Sync now"** say that the run is queued but will not start.
+- **System → Jobs** marks queued runs as waiting for a worker.
+
+**Check what is running:**
+
+```bash
+pm2 status
+```
+
+`api`, `scheduler` and `jobs-worker` must be `online`. `alerts`, `health-monitor`, `snapshot-resources` and `retention-cleanup` run on a timer and show `stopped` between runs; that is normal.
+
+**Restore the processes** when `scheduler` or `jobs-worker` is missing from the list:
+
+```bash
+pm2 resurrect                       # brings back the list saved by `pm2 save`
+# if that restores nothing:
+cd /path/to/nousviz-app && pm2 start ecosystem.config.js && pm2 save
+```
+
+Nothing is lost while they were down. Runs cut off by the restart are marked failed ("Worker died mid-run"), each overdue schedule runs once, and anything queued by "Sync now" starts by itself. A plugin that only looks back a fixed number of days may need a longer manual sync after a long outage.
+
+**Make it permanent.** `pm2 save` stores the process list, but pm2 itself only starts at boot after this has been run once:
 
 ```bash
 pm2 startup   # prints a sudo command — paste it and run it
 pm2 save
 ```
+
+`scripts/setup.sh` runs it for you when it runs as root or `sudo` needs no password, and says so at the end. Otherwise it prints the command with a warning. To check later:
+
+```bash
+systemctl is-enabled pm2-$(whoami)   # must print: enabled
+```
+
+Then prove it once: restart the server and run `pm2 status`.
+
+**Watch it from outside.** A server cannot report its own outage when the alert runner is one of the processes that stopped. Point an uptime monitor at:
+
+```
+GET https://your-domain/api/health/background/ok
+```
+
+It needs no sign-in and returns only `{"ok": true}` (200) or `{"ok": false}` (503) when the scheduler or the jobs worker has stopped. No answer at all means the whole server is down. The detail (which process, since when, how many runs are queued) is on `GET /api/health/background` for signed-in users.
+
+**After an update**, `scripts/update.sh` restarts `scheduler` and `jobs-worker` along with the API, so they run the new code. If you update another way, run `pm2 reload ecosystem.config.js --update-env && pm2 save`.
 
 ### Scheduled jobs run under PM2 (not system crontab)
 
@@ -282,11 +336,20 @@ Or in the browser: Settings → Scheduled Jobs. The widget shows each job, its s
 2. `pm2 reload ecosystem.config.js --update-env` — graceful reload, picks up the new schedule.
 3. `pm2 save` — persists the new state so it survives a server reboot.
 
+**Which time zone a plugin schedule uses.** A plugin's cron schedule (`sync.schedule` in its `plugin.yaml`, or an override) is read in the Postgres server's time zone (`SHOW timezone;`), not in UTC. `30 6 * * *` on a server set to America/Toronto runs at 06:30 Toronto time.
+
 **To change a plugin sync schedule** without editing the ecosystem config: override it in the plugin's settings. Settings → Plugin → (plugin name) → Settings — the `sync_schedule` field accepts any cron expression, takes effect immediately. Reverts to the plugin manifest default when cleared.
 
 **The install-crontab code block in Settings → Scheduled Jobs only appears on bare-metal deploys** (no PM2 detected). PM2-managed installs see a "Scheduled jobs run under PM2" note instead — because pasting the crontab block on a PM2 deploy would install duplicate jobs running alongside PM2's.
 
 ### Common server issues
+
+**Syncs stopped / data is days old**
+- The background processes are not running, most often after a server restart. See [After a server restart](#after-a-server-restart): `pm2 status`, then `pm2 resurrect`.
+- If `pm2 status` shows `scheduler` and `jobs-worker` online, open System → Jobs and look at the failing runs instead.
+
+**"Sync now" stays queued**
+- No `jobs-worker` is running, so nothing picks the run up. The run is not lost: it starts by itself when the worker is back. `pm2 status`, then `pm2 resurrect`.
 
 **API returns 502 via nginx**
 - Check `pm2 status` — `api` process must be `online`

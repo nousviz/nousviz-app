@@ -155,6 +155,9 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
   function handleLogout() {
     apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     localStorage.removeItem(TOKEN_KEY);
+    // B350: a dismissed "background jobs are not running" banner comes
+    // back at the next sign-in while the problem lasts.
+    try { sessionStorage.removeItem("nousviz_background_jobs_dismissed"); } catch { /* storage unavailable */ }
     window.location.href = "/";
   }
 

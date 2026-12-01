@@ -57,6 +57,11 @@ class SyncResponse(BaseModel):
     # P107: present when the plugin's execution_mode is async
     run_id: int | None = None
     enqueued: bool = False
+    # B350: whether a jobs worker is running to pick the run up. None when
+    # it cannot be determined (older database, or the check failed).
+    worker_alive: bool | None = None
+    # B350: set when the run is queued but no worker is running.
+    warning: str | None = None
 
 
 def _load_sync_config(plugin_id: str) -> dict:
@@ -225,6 +230,11 @@ async def trigger_sync(
     request never blocks on subprocess execution. The unified Sync card
     on the plugin Settings tab polls /sync/status for live progress.
 
+    B350 (v1.2.0): the response says whether a jobs worker is running
+    (`worker_alive`). When none is, `warning` explains that the run is
+    queued but will not start until the worker is back; the run stays
+    queued and starts by itself then.
+
     Returns 409 Conflict when an active run already exists (status in
     queued/running/cancelling). Body shape on 409:
         {"detail": {"run_id": <existing>, "status": <status>,
@@ -282,10 +292,19 @@ async def trigger_sync(
     if run_id is None:
         raise HTTPException(500, "Failed to enqueue sync run")
     logger.info(f"Enqueued sync for {plugin_id} (run_id={run_id}, mode={req.mode})")
+    # B350: the run is queued either way, so it starts by itself when the
+    # worker returns. Say so when there is no worker, instead of a plain
+    # "queued" that waits for ever.
+    from ..services.background_status import NOT_RUNNING_WARNING, worker_alive_or_none
+    worker_alive = worker_alive_or_none()
+    if worker_alive is False:
+        logger.warning(f"Sync queued for {plugin_id} (run_id={run_id}) but no jobs worker is running")
     return SyncResponse(
         status="queued",
         enqueued=True,
         run_id=run_id,
+        worker_alive=worker_alive,
+        warning=NOT_RUNNING_WARNING if worker_alive is False else None,
     )
 
 

@@ -71,10 +71,13 @@ class HealthResponse(BaseModel):
     runtime: dict[str, Any] = Field(
         default_factory=dict,
         description=(
-            "Runtime check blocks. Currently contains 'sdk' with shape "
+            "Runtime check blocks. Contains 'sdk' with shape "
             "{status, version, import_error?, requires_core?, core_problem?}. "
             "'requires_core' is the oldest core the installed SDK works with; "
-            "'core_problem' is set when this core is older."
+            "'core_problem' is set when this core is older. "
+            "Also 'background' with shape {ok} (B350): false when the scheduler "
+            "or the jobs worker is not running. This endpoint needs no sign-in, "
+            "so the detail is on GET /api/health/background."
         ),
     )
     stats: StatsBlock
@@ -105,6 +108,14 @@ class HealthConfigResponse(BaseModel):
         default=0,
         description="P215: enabled alert rules that notify by email while SMTP is not configured (0 when it is).",
     )
+    background_jobs_ok: Optional[bool] = Field(
+        default=None,
+        description="B350: false when the scheduler or the jobs worker has stopped reporting, so nothing syncs. Null when not known.",
+    )
+    pm2_boot_enabled: Optional[bool] = Field(
+        default=None,
+        description="B350: false when pm2 is not set to start at boot (`pm2 startup` was not run), so a server restart stops every background process. Null when the API is not run by pm2 or this is not a systemd machine.",
+    )
     update_available: bool = Field(..., description="True iff a newer release is available on GitHub.")
     update_latest: Optional[str] = Field(default=None, description="Latest release tag if known.")
     update_current: Optional[str] = Field(default=None, description="Currently-running version.")
@@ -127,6 +138,62 @@ class ConnectionHealthResponse(BaseModel):
         default_factory=list,
         description="May be empty when no plugin reports an issue.",
     )
+
+
+# ── /health/background (B350) ────────────────────────────────────────
+
+
+class BackgroundProcess(BaseModel):
+    """One background process, as last reported in process_heartbeats."""
+    process: str = Field(..., description="'scheduler' | 'jobs-worker' | 'alerts'.")
+    alive: bool = Field(..., description="True iff it reported within threshold_seconds.")
+    reported: bool = Field(default=True, description="False when the process has never written a heartbeat (it runs code from before v1.2.0, or has never run).")
+    last_seen_at: Optional[str] = Field(default=None, description="ISO time of the last report. Null when it has never reported.")
+    age_seconds: Optional[int] = Field(default=None, description="Seconds since last_seen_at.")
+    started_at: Optional[str] = Field(default=None, description="ISO time the reporting process started.")
+    instance: Optional[str] = Field(
+        default=None,
+        description="host:pid of the reporting process. Only for callers with the system.logs permission.",
+    )
+    threshold_seconds: int
+
+
+class BackgroundStatusResponse(BaseModel):
+    """GET /api/health/background — are the scheduler, the jobs worker and
+    the alert runner running, and is anything waiting for them?"""
+    ok: bool = Field(..., description="False when the scheduler or the jobs worker has stopped reporting: nothing syncs.")
+    known: bool = Field(
+        ...,
+        description="False when this database has no process_heartbeats table yet. Treat every flag as unknown and show no warning.",
+    )
+    scheduler_alive: bool
+    worker_alive: bool
+    alerts_alive: bool
+    alerts_down: bool = Field(
+        default=False,
+        description="True when the alert runner reported once and has not run for 2 hours: no alert is sent. Does not change `ok`.",
+    )
+    alerts_stopped_at: Optional[str] = Field(default=None, description="ISO time the alert runner last ran, when alerts_down.")
+    alerts_stopped_for_seconds: Optional[int] = None
+    down: list[str] = Field(default_factory=list, description="Required processes that reported once and have stopped.")
+    not_reporting: list[str] = Field(
+        default_factory=list,
+        description="Required processes that have never reported. Not counted in `ok`: restart them so they run this version.",
+    )
+    stopped_at: Optional[str] = Field(
+        default=None,
+        description="ISO time the processes in `down` were last seen. Null when ok, or when one of them has never reported.",
+    )
+    stopped_for_seconds: Optional[int] = None
+    queued: int = Field(..., description="Runs waiting in the queue.")
+    oldest_queued_seconds: Optional[int] = Field(default=None, description="How long the oldest queued run has waited. Null when none is queued.")
+    processes: list[BackgroundProcess]
+    checked_at: str = Field(..., description="When this answer was computed. It is cached for 30 seconds.")
+
+
+class BackgroundOkResponse(BaseModel):
+    """GET /api/health/background/ok — for an outside uptime monitor."""
+    ok: bool
 
 
 # ── /health/log + /health/record + SSL setup ─────────────────────────

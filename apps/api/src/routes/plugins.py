@@ -4232,6 +4232,17 @@ async def get_sync_schedule(
     except Exception as exc:
         logger.warning("get_sync_schedule registry read failed for %s: %s", plugin_id, exc)
 
+    # B350: the scheduler's own heartbeat is the source from v1.2.0. It is
+    # also right for a plugin with no registry row yet. On a database
+    # without the heartbeat table the registry answer above stands.
+    try:
+        from ..services.background_status import background_status
+        bg = background_status()
+        if bg["known"] and "scheduler" not in bg["not_reporting"]:
+            scheduler_alive = bool(bg["scheduler_alive"])
+    except Exception as exc:
+        logger.warning("get_sync_schedule background status unavailable: %s", exc)
+
     effective_cron = override_cron or manifest_cron
 
     return {

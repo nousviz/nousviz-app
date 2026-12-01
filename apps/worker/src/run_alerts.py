@@ -375,6 +375,16 @@ def main():
 
     pg = get_pg()
 
+    # B350: say that the alert runner ran, before anything can return
+    # early (an install with no alerts still reports). Not for a dry run
+    # or a single-alert run started by hand. Never raises.
+    if not args.dry_run and not args.alert_id and not args.plugin_id:
+        try:
+            from apps.api.src.services import background_status as _background
+            _background.beat(_background.ALERTS, conn=pg)
+        except Exception as exc:
+            logger.warning(f"heartbeat not written: {exc}")
+
     alerts = load_alerts(pg)
     if not alerts:
         logger.info("No alerts configured")

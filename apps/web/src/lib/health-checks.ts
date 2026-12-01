@@ -55,6 +55,10 @@ export interface ConfigData {
   smtp_last_send_failed?: boolean;
   /** P215: enabled alerts that notify by email while SMTP is not configured. */
   email_alerts_undeliverable?: number;
+  /** B350: false when the scheduler or the jobs worker has stopped. */
+  background_jobs_ok?: boolean | null;
+  /** B350: false when pm2 is not set to start at boot. */
+  pm2_boot_enabled?: boolean | null;
   update_available?: boolean;
   update_latest?: string;
   update_current?: string;
@@ -344,6 +348,42 @@ export function evaluateChecks(
       action = { label: "Set up", href: "/settings/email" };
     }
     checks.push({ id: "smtp", label: "Email (SMTP)", group: "configuration", status, detail, action });
+  }
+
+  // B350: background jobs (scheduler + jobs worker). Shown only when known.
+  if (config?.background_jobs_ok === true) {
+    checks.push({ id: "background_jobs", label: "Background jobs", group: "services", status: "pass", detail: "Running" });
+  } else if (config?.background_jobs_ok === false) {
+    checks.push({
+      id: "background_jobs",
+      label: "Background jobs",
+      group: "services",
+      status: "fail",
+      detail: "Not running — nothing is syncing",
+      action: { label: "What to do", href: "/docs/getting-started" },
+      expanded: [
+        { label: "Check", value: "pm2 status" },
+        { label: "Restore", value: "pm2 resurrect" },
+      ],
+    });
+  }
+
+  // B350: will they come back after a server restart?
+  if (config?.pm2_boot_enabled === true) {
+    checks.push({ id: "pm2_boot", label: "Start at boot (pm2)", group: "services", status: "pass", detail: "Enabled" });
+  } else if (config?.pm2_boot_enabled === false) {
+    checks.push({
+      id: "pm2_boot",
+      label: "Start at boot (pm2)",
+      group: "services",
+      status: "warn",
+      detail: "pm2 does not start at boot — syncs will stop at the next server restart",
+      action: { label: "What to do", href: "/docs/getting-started" },
+      expanded: [
+        { label: "Run", value: "pm2 startup (then the command it prints)" },
+        { label: "Then", value: "pm2 save" },
+      ],
+    });
   }
 
   // Active shares — info indicator (not a warning — shares are intentional)

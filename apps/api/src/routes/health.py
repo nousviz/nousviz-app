@@ -15,6 +15,8 @@ from pydantic import BaseModel
 from ..db import get_pg_conn
 from ..models import ErrorDetail, RBACErrorDetail
 from ..models.health import (
+    BackgroundOkResponse,
+    BackgroundStatusResponse,
     ConnectionHealthResponse,
     HealthConfigResponse,
     HealthLogResponse,
@@ -38,6 +40,9 @@ router = APIRouter(tags=["health"])
 # are in PUBLIC_ROUTES (load balancer needs them).
 from ..rbac import requires, register_route
 register_route("GET", "/api/health/connections", "system.logs")
+# B350: any signed-in user. The handler checks sign-in itself, because the
+# middleware treats every /api/health/* path as public.
+register_route("GET", "/api/health/background", "users.read_self")
 register_route("GET", "/api/health/log", "system.logs")
 register_route("POST", "/api/health/record", "system.logs")
 register_route("POST", "/api/admin/ssl/setup", "system.admin")
@@ -265,6 +270,18 @@ async def health():
     except Exception:
         pass
 
+    # B350: one flag only. This endpoint needs no sign-in, so process
+    # names, times and queue counts stay on GET /api/health/background.
+    # It does not change `status`: /api/health is what load balancers
+    # read, and the API itself is healthy.
+    try:
+        from ..services.background_status import background_status
+        bg = background_status()
+        if bg["known"]:
+            runtime["background"] = {"ok": bool(bg["ok"])}
+    except Exception:
+        pass
+
     # ── Utility plugin services ──────────────────────────────────────
     # Check health of installed utility plugins that declare a health_check hook
     try:
@@ -450,6 +467,18 @@ async def config_status():
     except Exception:
         smtp_last_send_failed = False
 
+    # B350: two booleans, no detail (this endpoint needs no sign-in).
+    background_jobs_ok = None
+    pm2_boot = None
+    try:
+        from ..services import background_status as _background
+        bg = _background.background_status()
+        if bg["known"]:
+            background_jobs_ok = bool(bg["ok"])
+        pm2_boot = _background.pm2_boot_enabled()
+    except Exception:
+        pass
+
     return {
         "encryption_key_set": bool(encryption_key),
         "auth_required": auth_required,
@@ -462,6 +491,8 @@ async def config_status():
         "smtp_configured": bool(smtp_host),
         "smtp_last_send_failed": smtp_last_send_failed,
         "email_alerts_undeliverable": email_alerts_undeliverable,
+        "background_jobs_ok": background_jobs_ok,
+        "pm2_boot_enabled": pm2_boot,
         "update_available": update.get("available", False),
         "update_latest": update.get("latest"),
         "update_current": update.get("current"),
@@ -492,6 +523,113 @@ async def connection_health(_: None = Depends(requires("system.logs"))):
     """
     issues = []
     return {"issues": issues}
+
+
+# ── Background processes (B350) ──────────────────────────────────────
+
+
+def _signed_in_role(request: Request) -> tuple[bool, str | None]:
+    """(signed in, role) for a route under the public /api/health prefix.
+
+    The auth middleware lets every /api/health/* path through, and
+    `requires()` allows any path the middleware calls public, so neither
+    can protect this route. The check is made here instead.
+    """
+    from ..middleware.auth import get_authenticated_identity
+
+    auth_required = os.environ.get("AUTH_REQUIRED", "false").lower() in ("true", "1", "yes")
+    role: str | None = None
+    try:
+        from .auth import get_me
+        role = (get_me(request) or {}).get("role")
+    except Exception:
+        role = None
+    if role is not None:
+        return True, role
+    if not auth_required:
+        return True, None
+    return bool(get_authenticated_identity(request)), None
+
+
+@router.get(
+    "/health/background/ok",
+    operation_id="health.background.ok",
+    response_model=BackgroundOkResponse,
+    summary="Are background jobs running? (for an outside monitor)",
+    responses={
+        503: {"model": BackgroundOkResponse, "description": "The scheduler or the jobs worker is not running, or the database cannot be read."},
+    },
+)
+async def background_ok():
+    """One flag, for an uptime monitor outside the server.
+
+    Needs no sign-in, so it says nothing else: no process names, no
+    times and no counts. `{"ok": true}` with 200, or `{"ok": false}` with
+    503 when the scheduler or the jobs worker has stopped reporting.
+
+    A server cannot report its own outage when its alert runner is one of
+    the processes that stopped. A monitor pointed here catches that case
+    (503) and the case where the whole server is down (no answer).
+
+    The answer is cached for 30 seconds.
+    """
+    from fastapi.responses import JSONResponse
+    from ..services.background_status import background_status
+
+    try:
+        status = background_status()
+    except Exception as exc:
+        logger.warning("background status unavailable: %s", exc)
+        return JSONResponse(status_code=503, content={"ok": False})
+    # A database without the table (migration not applied yet) is unknown,
+    # not down: no alarm.
+    if not status["known"] or status["ok"]:
+        return {"ok": True}
+    return JSONResponse(status_code=503, content={"ok": False})
+
+
+@router.get(
+    "/health/background",
+    operation_id="health.background",
+    response_model=BackgroundStatusResponse,
+    summary="Status of the scheduler, the jobs worker and the alert runner",
+    responses={
+        401: {"model": ErrorDetail, "description": "Not signed in."},
+        503: {"model": ErrorDetail, "description": "The database cannot be read."},
+    },
+)
+async def background(request: Request):
+    """Whether the background processes are running, and what is queued.
+
+    Any signed-in user may read it: the app shows every user a banner
+    when nothing is syncing, because anyone can be the first to notice.
+    `instance` (host:pid) is included only for callers with the
+    `system.logs` permission.
+
+    `ok` is false when the scheduler or the jobs worker has not reported
+    within its threshold (5 minutes and 90 seconds). The alert runner is
+    listed but does not decide `ok`; `alerts_down` says when it has
+    stopped (no run for 2 hours).
+
+    The answer is cached for 30 seconds.
+    """
+    from ..rbac.permissions import role_has_permission
+    from ..services.background_status import background_status
+
+    signed_in, role = _signed_in_role(request)
+    if not signed_in:
+        raise HTTPException(401, "Authentication required.")
+    try:
+        status = background_status()
+    except Exception as exc:
+        logger.warning("background status unavailable: %s", exc)
+        raise HTTPException(503, "Background status is unavailable.")
+    if role is not None and role_has_permission(role, "system.logs"):
+        return status
+    return {
+        **status,
+        "processes": [{**p, "instance": None} for p in status["processes"]],
+    }
 
 
 @router.get(
@@ -641,6 +779,46 @@ async def record_health(
             if not smtp_set:
                 level = "warning"
 
+            # B350: background jobs, and whether they come back after a
+            # restart. Both go to the health alert email on a change.
+            background_failed = False
+            try:
+                from ..services import background_status as _background
+                bg = _background.background_status(fresh=True)
+                if bg["known"]:
+                    if bg["ok"]:
+                        checks.append({"id": "background_jobs", "status": "pass", "label": "Background jobs", "detail": "Running"})
+                    else:
+                        checks.append({
+                            "id": "background_jobs", "status": "fail", "label": "Background jobs",
+                            "detail": (
+                                f"Not running ({', '.join(bg['down'])}): nothing is syncing. "
+                                "On the server run `pm2 status`, then `pm2 resurrect`."
+                            ),
+                        })
+                        background_failed = True
+                if bg["known"] and bg["alerts_down"]:
+                    checks.append({
+                        "id": "alert_runner", "status": "warn", "label": "Alert runner",
+                        "detail": "Not running: no alerts are sent. On the server run `pm2 status`, then `pm2 resurrect`.",
+                    })
+                    if level == "healthy":
+                        level = "warning"
+                elif bg["known"] and bg["alerts_alive"]:
+                    checks.append({"id": "alert_runner", "status": "pass", "label": "Alert runner", "detail": "Running"})
+                boot = _background.pm2_boot_enabled()
+                if boot is True:
+                    checks.append({"id": "pm2_boot", "status": "pass", "label": "Start at boot (pm2)", "detail": "Enabled"})
+                elif boot is False:
+                    checks.append({
+                        "id": "pm2_boot", "status": "warn", "label": "Start at boot (pm2)",
+                        "detail": "pm2 does not start at boot: syncs will stop at the next server restart. Run `pm2 startup`, then the command it prints, then `pm2 save`.",
+                    })
+                    if level == "healthy":
+                        level = "warning"
+            except Exception as exc:
+                logger.warning("background checks skipped: %s", exc)
+
             # Utility plugin checks (ClickHouse, MySQL, etc.)
             try:
                 import subprocess as _sp
@@ -694,6 +872,10 @@ async def record_health(
 
             from pathlib import Path as _Path
             version = (_Path(__file__).resolve().parents[4] / "VERSION").read_text().strip()
+
+            # B350: a later check must not turn this back into a warning.
+            if background_failed:
+                level = "error"
 
             cur.execute(
                 "INSERT INTO health_log (level, checks, postgres_ok, tables, version) VALUES (%s, %s, %s, %s, %s)",

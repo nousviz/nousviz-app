@@ -31,6 +31,16 @@ env access.
 
 Heartbeat writes are throttled to at most once per 2 seconds to prevent
 plugins that call heartbeat in a tight loop from flooding the DB.
+
+`runner_status()` (SDK 1.3.0, core v1.2.0) answers a different question:
+is anything running that will pick a queued run up? A plugin with its own
+"Sync" button calls it before or after it queues a run:
+
+    from nousviz_sdk.jobs import runner_status
+
+    status = runner_status()
+    if status["worker_alive"] is False:
+        message = "Queued, but background jobs are not running on the server."
 """
 
 from __future__ import annotations
@@ -161,3 +171,99 @@ def check_cancelled() -> bool:
     except Exception as e:
         logger.warning(f"check_cancelled failed for run {run_id}: {e}")
         return False
+
+
+# ── Are background jobs running? (B350) ──────────────────────────────
+
+# Seconds without a report before a process counts as not running. The
+# same limits core uses (apps/api/src/services/background_status.py).
+_SCHEDULER_ALIVE_SEC = 300
+_WORKER_ALIVE_SEC = 90
+_RUNNER_STATUS_TTL_SEC = 30.0
+
+_runner_status_cache: dict = {"at": 0.0, "value": None}
+
+
+def _unknown_runner_status() -> dict:
+    return {
+        "ok": None,
+        "scheduler_alive": None,
+        "worker_alive": None,
+        "last_seen": {"scheduler": None, "jobs-worker": None},
+        "queued": None,
+        "oldest_queued_seconds": None,
+    }
+
+
+def runner_status(*, fresh: bool = False) -> dict:
+    """Whether core's scheduler and jobs worker are running.
+
+    A run queued while they are stopped waits until they are back, and
+    nothing fails. A plugin that queues runs from its own button should
+    say so, in the same way core's Sync card does. Returns:
+
+        {
+          "ok": True | False | None,
+          "scheduler_alive": True | False | None,
+          "worker_alive": True | False | None,
+          "last_seen": {"scheduler": iso | None, "jobs-worker": iso | None},
+          "queued": int | None,                 # runs waiting, all plugins
+          "oldest_queued_seconds": int | None,  # None when nothing is queued
+        }
+
+    A flag is None when it is not known: the core is older than v1.2.0
+    (no `process_heartbeats` table), the process has never reported, or
+    the database could not be read. Treat None as "say nothing"; only
+    False means "not running". `ok` is False when either flag is False.
+
+    Never raises. The answer is cached for 30 seconds; pass `fresh=True`
+    to read again.
+    """
+    now = time.monotonic()
+    cached = _runner_status_cache["value"]
+    if not fresh and cached is not None and now - _runner_status_cache["at"] < _RUNNER_STATUS_TTL_SEC:
+        return dict(cached)
+
+    result = _unknown_runner_status()
+    try:
+        from . import get_pg_conn
+        with get_pg_conn() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT to_regclass('public.process_heartbeats') IS NOT NULL")
+            has_table = bool(cur.fetchone()[0])
+            if has_table:
+                cur.execute(
+                    """
+                    SELECT process, last_seen_at,
+                           EXTRACT(EPOCH FROM (now() - last_seen_at))::bigint
+                    FROM process_heartbeats
+                    WHERE process IN ('scheduler', 'jobs-worker')
+                    """
+                )
+                limits = {"scheduler": _SCHEDULER_ALIVE_SEC, "jobs-worker": _WORKER_ALIVE_SEC}
+                flags = {"scheduler": "scheduler_alive", "jobs-worker": "worker_alive"}
+                for process, last_seen_at, age in cur.fetchall():
+                    result[flags[process]] = int(age) < limits[process]
+                    result["last_seen"][process] = (
+                        last_seen_at.isoformat() if last_seen_at is not None else None
+                    )
+            cur.execute(
+                """
+                SELECT count(*),
+                       EXTRACT(EPOCH FROM (now() - min(started_at)))::bigint
+                FROM job_runs WHERE status = 'queued'
+                """
+            )
+            queued, oldest = cur.fetchone()
+            result["queued"] = int(queued or 0)
+            result["oldest_queued_seconds"] = int(oldest) if queued and oldest is not None else None
+        known = [v for v in (result["scheduler_alive"], result["worker_alive"]) if v is not None]
+        if known:
+            result["ok"] = all(known)
+    except Exception as e:
+        logger.warning(f"runner_status unavailable: {e}")
+        return _unknown_runner_status()
+
+    _runner_status_cache["value"] = dict(result)
+    _runner_status_cache["at"] = time.monotonic()
+    return result

@@ -123,6 +123,9 @@ PUBLIC_ROUTES: FrozenSet[Tuple[str, str]] = frozenset({
     # Healthcheck — load balancer / monitoring; cannot require auth
     ("GET", "/api/health"),
     ("GET", "/api/health/config"),
+    # B350: one ok/not-ok flag for an outside uptime monitor. The signed-in
+    # detail is GET /api/health/background, which checks sign-in itself.
+    ("GET", "/api/health/background/ok"),
 
     # Auth flow — login itself cannot require auth
     ("GET", "/api/auth/status"),
