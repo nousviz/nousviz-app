@@ -39,6 +39,8 @@ class NowItem:
     heartbeat_at: Optional[str]
     heartbeat_age_sec: Optional[int]
     worker_alive: bool
+    # B350: a queued run with no jobs worker running to pick it up.
+    waiting_for_worker: bool = False
 
 
 # B277 v0.9.11.16.4: a worker is considered alive if it heartbeated within
@@ -103,6 +105,10 @@ def get_now_runs() -> list[NowItem]:
     or scheduler crash.
     """
     out: list[NowItem] = []
+    # B350: is any jobs worker running? None when it cannot be determined,
+    # in which case no queued run is flagged.
+    from .background_status import worker_alive_or_none
+    process_worker_alive = worker_alive_or_none()
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute(
@@ -160,6 +166,7 @@ def get_now_runs() -> list[NowItem]:
                 heartbeat_at=_ts_iso(heartbeat_at),
                 heartbeat_age_sec=hb_age_int,
                 worker_alive=worker_alive,
+                waiting_for_worker=(status == "queued" and process_worker_alive is False),
             ))
     return out
 

@@ -66,6 +66,8 @@ interface NowItem {
   heartbeat_at?: string | null;
   heartbeat_age_sec?: number | null;
   worker_alive?: boolean;
+  // B350: a queued run with no jobs worker running to pick it up.
+  waiting_for_worker?: boolean;
 }
 
 interface RecentItem {
@@ -496,6 +498,8 @@ export default function JobsDashboard() {
   const stuckCount = sectionRows.stuck.length;
   const runningCount = rollup.reduce((s, p) => s + p.running.length, 0);
   const queuedCount = rollup.reduce((s, p) => s + p.queued.length, 0);
+  // B350: the API flags queued runs when no jobs worker is running.
+  const noWorker = (data?.now ?? []).some((n) => n.waiting_for_worker === true);
   // v0.9.11.22.6: scheduled-but-not-yet-enqueued plugins firing within
   // the next hour. Distinct from `queued` which only counts rows
   // already in the worker pickup queue. Operator feedback: KPI strip
@@ -570,7 +574,11 @@ export default function JobsDashboard() {
           label="Queued"
           value={queuedCount.toString()}
           tone={queuedCount > 0 ? "text-warning-foreground" : "text-foreground"}
-          tooltip="Jobs already inserted into the worker queue, awaiting pickup. Usually 0 — workers poll every 2s. >0 means the queue is backing up."
+          tooltip={
+            noWorker
+              ? "No jobs worker is running, so queued jobs will not start. On the server: pm2 status, then pm2 resurrect if jobs-worker is missing."
+              : "Jobs already inserted into the worker queue, awaiting pickup. Usually 0 — workers poll every 2s. >0 means the queue is backing up."
+          }
         />
         <KpiCard
           icon={<Zap className={cn("w-4 h-4", nextUpCount > 0 ? "text-info-foreground" : "text-muted-foreground")} />}
@@ -636,7 +644,11 @@ export default function JobsDashboard() {
       <Section
         id="queued"
         title="Queued"
-        subtitle="Waiting for a worker to pick up"
+        subtitle={
+          noWorker
+            ? "Waiting for a worker — none is running, so these will not start until it is back"
+            : "Waiting for a worker to pick up"
+        }
         icon={<Hourglass className="w-4 h-4 text-warning-foreground" />}
         rows={sectionRows.queued}
         emptyText="No jobs queued."

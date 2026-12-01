@@ -68,6 +68,7 @@ from apps.api.src.plugin_loader import (  # noqa: E402
 )
 from apps.api.src.log_events import log_job_event  # noqa: E402  (P114 v0.8.4)
 from apps.api.src.plugin_sync import resolve_sync_script  # noqa: E402  (B201)
+from apps.api.src.services import background_status as _background  # noqa: E402  (B350)
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -358,6 +359,39 @@ def _write_heartbeat(run_id: int) -> None:
         logger.warning(f"heartbeat update failed for run {run_id}: {e}")
 
 
+def _beat_process() -> None:
+    """B350: record that this worker process is alive, at most once every
+    30 seconds. Called from the idle poll loop and from the loop that waits
+    on a sync subprocess, so an idle worker and a busy one both report.
+    Never raises."""
+    _background.beat(
+        _background.JOBS_WORKER,
+        min_interval_sec=_background.BEAT_INTERVAL_SEC,
+    )
+
+
+class _beating:
+    """B350: keep the process heartbeat fresh while the main thread is
+    blocked in a call that cannot poll (a hook subprocess, up to
+    HOOK_TIMEOUT_SEC). Without it a long hook would read as "worker not
+    running"."""
+
+    def __enter__(self):
+        import threading
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True, name="b350-beat")
+        self._thread.start()
+        return self
+
+    def _loop(self) -> None:
+        while not self._stop.wait(_background.BEAT_INTERVAL_SEC):
+            _beat_process()
+
+    def __exit__(self, *_exc):
+        self._stop.set()
+        return False
+
+
 def _parse_plugin_id(job_id: str) -> Optional[str]:
     """Extract plugin_id from a job_id like 'sync:my-plugin'."""
     if not job_id.startswith("sync:"):
@@ -517,15 +551,17 @@ def _run_hook_job(job: dict) -> None:
 
     try:
         try:
-            proc = subprocess.run(
-                cmd,
-                cwd=str(plugin_dir),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=HOOK_TIMEOUT_SEC,
-                pass_fds=broker_fds,
-            )
+            # B350: this call blocks for up to HOOK_TIMEOUT_SEC.
+            with _beating():
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(plugin_dir),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=HOOK_TIMEOUT_SEC,
+                    pass_fds=broker_fds,
+                )
         finally:
             _close_fds(broker_fds)  # exactly once, whatever happened
     except subprocess.TimeoutExpired:
@@ -846,6 +882,9 @@ def _run_job(job: dict) -> None:
             _write_heartbeat(run_id)
             last_heartbeat_at = time.monotonic()
 
+        # B350: the process heartbeat, separate from the run's own.
+        _beat_process()
+
         time.sleep(1.0)
 
 
@@ -912,6 +951,10 @@ def main() -> None:
     try:
         import random
         while True:
+            # B350: say that the worker is running, idle or busy
+            # (throttled to once every 30 seconds).
+            _beat_process()
+
             # Periodic orphan sweep — runs even when the queue is busy.
             if time.monotonic() - last_orphan_sweep_at >= ORPHAN_SWEEP_INTERVAL_SEC:
                 _sweep_orphans(source_label="periodic")

@@ -2331,6 +2331,80 @@
         }
       }
     },
+    "/api/health/background/ok": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Are background jobs running? (for an outside monitor)",
+        "description": "One flag, for an uptime monitor outside the server.\n\nNeeds no sign-in, so it says nothing else: no process names, no\ntimes and no counts. `{\"ok\": true}` with 200, or `{\"ok\": false}` with\n503 when the scheduler or the jobs worker has stopped reporting.\n\nA server cannot report its own outage when its alert runner is one of\nthe processes that stopped. A monitor pointed here catches that case\n(503) and the case where the whole server is down (no answer).\n\nThe answer is cached for 30 seconds.",
+        "operationId": "health.background.ok",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundOkResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The scheduler or the jobs worker is not running, or the database cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundOkResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/background": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Status of the scheduler, the jobs worker and the alert runner",
+        "description": "Whether the background processes are running, and what is queued.\n\nAny signed-in user may read it: the app shows every user a banner\nwhen nothing is syncing, because anyone can be the first to notice.\n`instance` (host:pid) is included only for callers with the\n`system.logs` permission.\n\n`ok` is false when the scheduler or the jobs worker has not reported\nwithin its threshold (5 minutes and 90 seconds). The alert runner is\nlisted but does not decide `ok`.\n\nThe answer is cached for 30 seconds.",
+        "operationId": "health.background",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health/log": {
       "get": {
         "tags": [
@@ -2555,7 +2629,7 @@
           "sync"
         ],
         "summary": "Trigger Sync",
-        "description": "Trigger a plugin sync manually.\n\nB205 (v0.9.6): always async. Manifest `execution_mode` is honored for\nscheduled runs (the scheduler dispatches them) but ignored here \u2014\nmanual triggers always enqueue and return immediately so the HTTP\nrequest never blocks on subprocess execution. The unified Sync card\non the plugin Settings tab polls /sync/status for live progress.\n\nReturns 409 Conflict when an active run already exists (status in\nqueued/running/cancelling). Body shape on 409:\n    {\"detail\": {\"run_id\": <existing>, \"status\": <status>,\n                \"already_running\": true}}\nFrontend swaps to the live progress view in this case rather than\nenqueueing a duplicate.",
+        "description": "Trigger a plugin sync manually.\n\nB205 (v0.9.6): always async. Manifest `execution_mode` is honored for\nscheduled runs (the scheduler dispatches them) but ignored here \u2014\nmanual triggers always enqueue and return immediately so the HTTP\nrequest never blocks on subprocess execution. The unified Sync card\non the plugin Settings tab polls /sync/status for live progress.\n\nB350 (v1.2.0): the response says whether a jobs worker is running\n(`worker_alive`). When none is, `warning` explains that the run is\nqueued but will not start until the worker is back; the run stays\nqueued and starts by itself then.\n\nReturns 409 Conflict when an active run already exists (status in\nqueued/running/cancelling). Body shape on 409:\n    {\"detail\": {\"run_id\": <existing>, \"status\": <status>,\n                \"already_running\": true}}\nFrontend swaps to the live progress view in this case rather than\nenqueueing a duplicate.",
         "operationId": "plugins.sync",
         "parameters": [
           {
@@ -17693,6 +17767,207 @@
         "title": "AvatarResponse",
         "description": "POST/DELETE /api/auth/me/avatar \u2014 current avatar URL.\n\nDELETE returns avatar_url=null; POST returns the new URL."
       },
+      "BackgroundOkResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "title": "BackgroundOkResponse",
+        "description": "GET /api/health/background/ok \u2014 for an outside uptime monitor."
+      },
+      "BackgroundProcess": {
+        "properties": {
+          "process": {
+            "type": "string",
+            "title": "Process",
+            "description": "'scheduler' | 'jobs-worker' | 'alerts'."
+          },
+          "alive": {
+            "type": "boolean",
+            "title": "Alive",
+            "description": "True iff it reported within threshold_seconds."
+          },
+          "reported": {
+            "type": "boolean",
+            "title": "Reported",
+            "description": "False when the process has never written a heartbeat (it runs code from before v1.2.0, or has never run).",
+            "default": true
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At",
+            "description": "ISO time of the last report. Null when it has never reported."
+          },
+          "age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Seconds",
+            "description": "Seconds since last_seen_at."
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At",
+            "description": "ISO time the reporting process started."
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance",
+            "description": "host:pid of the reporting process. Only for callers with the system.logs permission."
+          },
+          "threshold_seconds": {
+            "type": "integer",
+            "title": "Threshold Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "process",
+          "alive",
+          "threshold_seconds"
+        ],
+        "title": "BackgroundProcess",
+        "description": "One background process, as last reported in process_heartbeats."
+      },
+      "BackgroundStatusResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "False when the scheduler or the jobs worker has stopped reporting: nothing syncs."
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known",
+            "description": "False when this database has no process_heartbeats table yet. Treat every flag as unknown and show no warning."
+          },
+          "scheduler_alive": {
+            "type": "boolean",
+            "title": "Scheduler Alive"
+          },
+          "worker_alive": {
+            "type": "boolean",
+            "title": "Worker Alive"
+          },
+          "alerts_alive": {
+            "type": "boolean",
+            "title": "Alerts Alive"
+          },
+          "down": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Down",
+            "description": "Required processes that reported once and have stopped."
+          },
+          "not_reporting": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Reporting",
+            "description": "Required processes that have never reported. Not counted in `ok`: restart them so they run this version."
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At",
+            "description": "ISO time the processes in `down` were last seen. Null when ok, or when one of them has never reported."
+          },
+          "stopped_for_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped For Seconds"
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued",
+            "description": "Runs waiting in the queue."
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds",
+            "description": "How long the oldest queued run has waited. Null when none is queued."
+          },
+          "processes": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundProcess"
+            },
+            "type": "array",
+            "title": "Processes"
+          },
+          "checked_at": {
+            "type": "string",
+            "title": "Checked At",
+            "description": "When this answer was computed. It is cached for 30 seconds."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "known",
+          "scheduler_alive",
+          "worker_alive",
+          "alerts_alive",
+          "queued",
+          "processes",
+          "checked_at"
+        ],
+        "title": "BackgroundStatusResponse",
+        "description": "GET /api/health/background \u2014 are the scheduler, the jobs worker and\nthe alert runner running, and is anything waiting for them?"
+      },
       "CatalogChecksResponse": {
         "properties": {
           "plugin_id": {
@@ -21196,6 +21471,30 @@
             "description": "P215: enabled alert rules that notify by email while SMTP is not configured (0 when it is).",
             "default": 0
           },
+          "background_jobs_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background Jobs Ok",
+            "description": "B350: false when the scheduler or the jobs worker has stopped reporting, so nothing syncs. Null when not known."
+          },
+          "pm2_boot_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pm2 Boot Enabled",
+            "description": "B350: false when pm2 is not set to start at boot (`pm2 startup` was not run), so a server restart stops every background process. Null when the API is not run by pm2 or this is not a systemd machine."
+          },
           "update_available": {
             "type": "boolean",
             "title": "Update Available",
@@ -21391,7 +21690,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Runtime",
-            "description": "Runtime check blocks. Currently contains 'sdk' with shape {status, version, import_error?, requires_core?, core_problem?}. 'requires_core' is the oldest core the installed SDK works with; 'core_problem' is set when this core is older."
+            "description": "Runtime check blocks. Contains 'sdk' with shape {status, version, import_error?, requires_core?, core_problem?}. 'requires_core' is the oldest core the installed SDK works with; 'core_problem' is set when this core is older. Also 'background' with shape {ok} (B350): false when the scheduler or the jobs worker is not running. This endpoint needs no sign-in, so the detail is on GET /api/health/background."
           },
           "stats": {
             "$ref": "#/components/schemas/StatsBlock"
@@ -22562,6 +22861,12 @@
             "type": "boolean",
             "title": "Worker Alive",
             "description": "True iff the worker heartbeated within the last 90s. Force-cancel is gated on this being false for running rows.",
+            "default": false
+          },
+          "waiting_for_worker": {
+            "type": "boolean",
+            "title": "Waiting For Worker",
+            "description": "B350: true for a queued run when no jobs worker is running, so it will not start until the worker is back.",
             "default": false
           }
         },
@@ -26707,6 +27012,28 @@
             "type": "boolean",
             "title": "Enqueued",
             "default": false
+          },
+          "worker_alive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Alive"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
           }
         },
         "type": "object",
@@ -27024,7 +27351,7 @@
           "scheduler_alive": {
             "type": "boolean",
             "title": "Scheduler Alive",
-            "description": "True iff the scheduler row was updated within the last 5 minutes."
+            "description": "True iff the scheduler reported within the last 5 minutes (its heartbeat; the registry row on a database from before v1.2.0)."
           }
         },
         "type": "object",

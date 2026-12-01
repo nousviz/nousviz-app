@@ -79,7 +79,10 @@ from .oauth import OAuthCallbackResult, start_flow as start_oauth_flow
 # friends.
 # P233 → 1.2.0: the first SDK release with nousviz_sdk.semantics, and the
 # first that can ship on its own (tag sdk-vX.Y.Z) between core releases.
-__version__ = "1.2.0"
+# B350 → 1.3.0: jobs.runner_status(), whether core's scheduler and jobs
+# worker are running. Unknown (None) on a core older than v1.2.0, so
+# REQUIRES_CORE does not move.
+__version__ = "1.3.0"
 
 # The oldest NousViz core this SDK works with. Core compares it with its
 # own version when it loads plugins and says so, in the log and in

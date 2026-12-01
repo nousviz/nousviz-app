@@ -166,6 +166,10 @@ class JobsDashboardNowItem(BaseModel):
         default=False,
         description="True iff the worker heartbeated within the last 90s. Force-cancel is gated on this being false for running rows.",
     )
+    waiting_for_worker: bool = Field(
+        default=False,
+        description="B350: true for a queued run when no jobs worker is running, so it will not start until the worker is back.",
+    )
 
 
 class JobsDashboardRecentItem(BaseModel):

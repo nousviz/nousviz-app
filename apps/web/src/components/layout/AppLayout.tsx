@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import RestartRequiredBanner from "./RestartRequiredBanner";
+import BackgroundJobsBanner from "./BackgroundJobsBanner";
 import ImpersonationBanner from "./ImpersonationBanner";
 import ImpersonationExpiredToast from "./ImpersonationExpiredToast";
 import StepUpController from "@/components/auth/StepUpController";
@@ -49,6 +50,9 @@ export default function AppLayout() {
         sidebarCollapsed ? "md:ml-16" : "md:ml-[var(--sidebar-w)]"
       }`}>
         <RestartRequiredBanner />
+        {/* B350 (v1.2.0): the scheduler or the jobs worker is not running,
+            so nothing syncs. Every signed-in user sees it. */}
+        <BackgroundJobsBanner />
         <div className="flex-1 p-4 md:p-6 [overflow-x:clip]">
           <ErrorBoundary>
             <Outlet />

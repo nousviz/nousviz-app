@@ -17,6 +17,7 @@ See [`CHANGELOG.md`](CHANGELOG.md) for SDK release history. The SDK version is p
 | Decrypted credentials | `from nousviz_sdk import get_credential` | Reading `os.environ` directly |
 | Plugin settings (read/write) | `from nousviz_sdk.settings import get_setting, set_setting` | Direct DB queries on `plugin_settings` |
 | Sync heartbeat / cancel | `from nousviz_sdk.jobs import heartbeat, check_cancelled, get_run_id` | Raw `job_runs` UPDATEs |
+| Is anything running that will start a queued sync? | `from nousviz_sdk.jobs import runner_status` | Reading core's tables |
 | BaseSyncScript | `from nousviz_sdk.sync import BaseSyncScript` | Custom sync boilerplate |
 | Lifecycle hooks | `from nousviz_sdk.hooks import HookContext, HookResult` | — |
 | FastAPI router | `from nousviz_sdk import router_for_plugin` | `fastapi.APIRouter()` without prefix |
@@ -78,6 +79,7 @@ Plugin subprocesses connect to Postgres as a dedicated `nousviz_plugin` role (mi
 |-------------------|---------------|
 | Own plugin's declared tables | full CRUD (granted at install time) |
 | `schema_migrations`, `plugin_registry`, `plugin_modules` | SELECT only |
+| `process_heartbeats` (core v1.2.0) | SELECT only (read by `jobs.runner_status()`) |
 | `job_runs` | INSERT, SELECT, UPDATE (for heartbeats) |
 | `app_logs` | INSERT only |
 | `plugin_settings` | SELECT, INSERT, UPDATE, DELETE |

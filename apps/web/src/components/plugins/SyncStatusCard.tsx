@@ -33,6 +33,14 @@ import {
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import {
+  BACKGROUND_JOBS_DOC,
+  adminMessage,
+  backgroundJobsDown,
+  fetchBackgroundStatus,
+  userMessage,
+  type BackgroundStatus,
+} from "@/lib/background-jobs";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -207,6 +215,11 @@ export default function SyncStatusCard({
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
   const [triggerError, setTriggerError] = useState<string | null>(null);
+  // B350: the server's warning when a run was queued with no worker running.
+  const [triggerWarning, setTriggerWarning] = useState<string | null>(null);
+  // B350: are the scheduler and the jobs worker running? Null = unknown.
+  const [background, setBackground] = useState<BackgroundStatus | null>(null);
+  const isAdmin = hasPermission("system.admin");
   const [completionBanner, setCompletionBanner] = useState<{
     kind: "success" | "failure";
     message: string;
@@ -314,8 +327,23 @@ export default function SyncStatusCard({
   const lastSuccess = status?.last_success;
   const lastFailure = status?.last_failure;
 
+  // B350: read the background status on mount and whenever a run enters
+  // or leaves the queue. The API answers from a 30-second cache.
+  const currentStatus = status?.current?.status ?? null;
+  useEffect(() => {
+    let cancelled = false;
+    fetchBackgroundStatus().then((s) => {
+      if (!cancelled) setBackground(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pluginId, currentStatus]);
+  const jobsDown = backgroundJobsDown(background);
+
   const triggerSync = async () => {
     setTriggerError(null);
+    setTriggerWarning(null);
     try {
       const r = await apiFetch(`/api/plugins/${pluginId}/sync`, { method: "POST" });
       if (r.status === 409) {
@@ -327,6 +355,11 @@ export default function SyncStatusCard({
         const err = await r.json().catch(() => ({ detail: r.statusText }));
         setTriggerError(typeof err.detail === "string" ? err.detail : "Failed to trigger sync");
         return;
+      }
+      // B350: queued, but nothing is running to pick it up.
+      const body = await r.json().catch(() => null);
+      if (body && typeof body.warning === "string" && body.warning) {
+        setTriggerWarning(body.warning);
       }
       // Optimistic: immediately refresh so the card transitions to Queued.
       await refreshStatus();
@@ -385,15 +418,42 @@ export default function SyncStatusCard({
               </span>
             ) : (
               <span className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-warning-foreground border border-amber-500/20">
-                scheduler not detected
+                scheduler not running
               </span>
             )
           )}
         </div>
 
+        {/* B350: say what it means and what to do, in the same words as
+            the banner. Administrators get the steps. */}
+        {jobsDown && background && (
+          <div
+            role="alert"
+            data-testid="sync-card-background-jobs"
+            className="rounded border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-warning-foreground"
+          >
+            {isAdmin ? (
+              <>
+                <div>{adminMessage(background)}</div>
+                <div className="mt-1">
+                  On the server, run <code className="font-mono">pm2 status</code>. If{" "}
+                  <code className="font-mono">scheduler</code> or{" "}
+                  <code className="font-mono">jobs-worker</code> is missing, run{" "}
+                  <code className="font-mono">pm2 resurrect</code>.{" "}
+                  <a href={BACKGROUND_JOBS_DOC} className="underline hover:opacity-80">
+                    After a server restart
+                  </a>
+                </div>
+              </>
+            ) : (
+              <div>{userMessage(background)}</div>
+            )}
+          </div>
+        )}
+
         {/* State row */}
         {current ? (
-          <ActiveRunRow current={current} onCancel={cancelRun} />
+          <ActiveRunRow current={current} onCancel={cancelRun} jobsDown={jobsDown} />
         ) : (
           <IdleRow
             lastSuccess={lastSuccess ?? null}
@@ -404,6 +464,11 @@ export default function SyncStatusCard({
 
         {triggerError && (
           <div className="text-xs text-danger-foreground">{triggerError}</div>
+        )}
+        {triggerWarning && !triggerError && current?.status === "queued" && (
+          <div className="text-xs text-warning-foreground" data-testid="sync-queued-warning">
+            {triggerWarning}
+          </div>
         )}
 
         {/* Schedule summary — always visible */}
@@ -549,9 +614,12 @@ function IdleRow({
 function ActiveRunRow({
   current,
   onCancel,
+  jobsDown = false,
 }: {
   current: CurrentRun;
   onCancel: (runId: number) => void;
+  /** B350: no scheduler or jobs worker is running. */
+  jobsDown?: boolean;
 }) {
   const pct = progressPct(current.progress);
   const hbAge = heartbeatAge(current.heartbeat_at);
@@ -572,7 +640,9 @@ function ActiveRunRow({
 
   const stateLabel =
     current.status === "queued"
-      ? "Queued — waiting for worker"
+      ? jobsDown
+        ? "Queued — will not start until background jobs are running"
+        : "Queued — waiting for worker"
       : current.status === "cancelling"
         ? "Cancelling…"
         : current.progress.message || "Running…";

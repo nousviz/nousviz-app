@@ -8,6 +8,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **The app now says so when background jobs are not running (B350).**
+  Syncs and alerts are run by the scheduler, the jobs worker and the
+  alert runner, outside the API. After a server restart that did not
+  bring them back, the app stayed online, nothing synced, and nothing
+  said so; "Sync now" answered "queued" and the run waited for ever.
+  - Each process now reports that it is alive (new table
+    `process_heartbeats`, three rows; one small write every 30 seconds).
+  - A banner on every page, for every signed-in user. Administrators get
+    the steps (`pm2 status`, `pm2 resurrect`); other users are asked to
+    tell an administrator.
+  - "Sync now" and the Sync card say that a run is queued but will not
+    start; System → Jobs marks queued runs as waiting for a worker.
+  - `GET /api/health/background` (signed in) gives the detail.
+    `GET /api/health/background/ok` needs no sign-in and returns only
+    `{"ok": true}` or 503 `{"ok": false}`, for an outside uptime monitor.
+  - System → Health gains "Background jobs" and "Start at boot (pm2)";
+    both go to the health alert email.
+  - `scripts/setup.sh` runs the `pm2 startup` command itself when it can
+    (root, or `sudo` without a password) and otherwise prints it with a
+    plain warning. `scripts/update.sh` prints the same warning.
+  - `scripts/update.sh` now restarts `scheduler` and `jobs-worker` too.
+    Until now an update left them running the old code.
+  - `nousviz_sdk.jobs.runner_status()` (SDK 1.3.0) gives a plugin the same
+    answer for its own sync button.
+  - `docs/startup.md` has a section "After a server restart", and now
+    says that plugin schedules run in the Postgres server's time zone.
 - **The docs and `nousviz mcp-setup` no longer point at an MCP server that
   isn't in the repository (B349).** `apps/mcp/` was never part of this
   repo. README, CONTRIBUTING and `core/README.md` now say MCP will ship as

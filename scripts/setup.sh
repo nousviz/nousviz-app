@@ -731,9 +731,36 @@ if [[ "$SERVER_MODE" == true ]]; then
     # Start or reload — both are safe to run if pm2 is already running
     pm2 start "$APP_DIR/ecosystem.config.js" 2>/dev/null || pm2 reload "$APP_DIR/ecosystem.config.js"
     pm2 save
-    # Generate the startup command for the user to paste (can't run it here — needs sudo)
-    pm2 startup 2>/dev/null | grep "sudo" | head -1 > /tmp/pm2-startup-cmd.txt 2>/dev/null || true
-    ok "pm2 configured"
+    # B350: make pm2 start at boot. `pm2 save` stores the process list, but
+    # pm2 itself only starts at boot after `pm2 startup` has installed a
+    # systemd unit. Without it a server restart stops every sync and alert,
+    # and nothing fails visibly. Run the command here when we can (root, or
+    # sudo without a password); otherwise print it at the end with a
+    # warning.
+    PM2_BOOT_USER="$(id -un)"
+    PM2_BOOT_UNIT="pm2-${PM2_BOOT_USER}"
+    PM2_BOOT_OK=false
+    rm -f /tmp/pm2-startup-cmd.txt
+    if [[ "$(id -u)" -eq 0 ]]; then
+        pm2 startup systemd -u "$PM2_BOOT_USER" --hp "$HOME" >/dev/null 2>&1 || true
+    else
+        PM2_STARTUP_CMD="$(pm2 startup 2>/dev/null | grep -E '^sudo ' | head -1 || true)"
+        if [[ -n "$PM2_STARTUP_CMD" ]]; then
+            if sudo -n true 2>/dev/null; then
+                # The line pm2 prints is `sudo env PATH=... pm2 startup systemd -u <user> --hp <home>`.
+                bash -c "$PM2_STARTUP_CMD" >/dev/null 2>&1 || true
+            fi
+            echo "$PM2_STARTUP_CMD" > /tmp/pm2-startup-cmd.txt
+        fi
+    fi
+    if command -v systemctl &>/dev/null && systemctl is-enabled "$PM2_BOOT_UNIT" &>/dev/null; then
+        PM2_BOOT_OK=true
+        pm2 save >/dev/null 2>&1 || true
+        ok "pm2 configured (starts at boot: $PM2_BOOT_UNIT)"
+    else
+        ok "pm2 configured"
+        warn "pm2 does not start at boot yet — see the end of this output"
+    fi
 fi
 
 # ── Done ──────────────────────────────────────────────────────────────
@@ -746,13 +773,19 @@ if [[ "$SERVER_MODE" == true ]]; then
     echo "  Services (pm2):"
     echo "    pm2 status"
     echo ""
-    echo "  Make pm2 survive reboots:"
-    if [ -f /tmp/pm2-startup-cmd.txt ] && [ -s /tmp/pm2-startup-cmd.txt ]; then
-        echo "    $(cat /tmp/pm2-startup-cmd.txt)"
+    if [[ "${PM2_BOOT_OK:-false}" == true ]]; then
+        echo "  pm2 starts at boot (${PM2_BOOT_UNIT}). Check after a restart with: pm2 status"
     else
-        echo "    Run: pm2 startup   then paste the printed sudo command"
+        echo -e "  ${YELLOW}⚠ pm2 does not start at boot.${NC} Until you run the two commands below,"
+        echo "    every sync and alert stops at the next server restart, and"
+        echo "    nothing fails visibly:"
+        if [ -f /tmp/pm2-startup-cmd.txt ] && [ -s /tmp/pm2-startup-cmd.txt ]; then
+            echo "    $(cat /tmp/pm2-startup-cmd.txt)"
+        else
+            echo "    pm2 startup      # then paste the sudo command it prints"
+        fi
+        echo "    pm2 save"
     fi
-    echo "    pm2 save"
     echo ""
     SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "your-server-ip")
     echo "  Visit http://$SERVER_IP"

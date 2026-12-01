@@ -49,6 +49,11 @@ jobs:
         working-directory: apps/web
         run: npx vitest run src/lib/contrast-guard.test.ts
 
+      # B350: the "background jobs are not running" banner and its wording.
+      - name: Background jobs banner
+        working-directory: apps/web
+        run: npx vitest run src/lib/background-jobs.test.ts src/components/layout/BackgroundJobsBanner.test.tsx
+
   unit-tests:
     name: Unit Tests (offline — no DB)
     runs-on: ubuntu-latest

@@ -252,7 +252,7 @@ class SyncScheduleGetResponse(BaseModel):
     registry: Optional[SyncScheduleRegistry] = None
     scheduler_alive: bool = Field(
         ...,
-        description="True iff the scheduler row was updated within the last 5 minutes.",
+        description="True iff the scheduler reported within the last 5 minutes (its heartbeat; the registry row on a database from before v1.2.0).",
     )
 
 

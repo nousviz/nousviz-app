@@ -219,6 +219,31 @@ are cooperative, not waited-on-timeout.
 The current `job_runs.id`. Useful if your plugin needs to log
 events that reference back to the run row.
 
+### `nousviz_sdk.jobs.runner_status(fresh=False) -> dict`
+
+Whether core's scheduler and jobs worker are running (SDK 1.3.0, core
+v1.2.0). A run queued while they are stopped waits until they are back,
+and nothing fails. If your plugin queues runs from its own button, call
+this and say so:
+
+```python
+from nousviz_sdk.jobs import runner_status
+
+status = runner_status()
+if status["worker_alive"] is False:
+    message = "Queued, but background jobs are not running on the server."
+```
+
+Keys: `ok`, `scheduler_alive`, `worker_alive`, `last_seen`
+(`{"scheduler": iso, "jobs-worker": iso}`), `queued`,
+`oldest_queued_seconds`.
+
+A flag is `None` when it is not known: a core older than v1.2.0, a
+process that has never reported, or a database that could not be read.
+Show nothing for `None`; only `False` means "not running". The function
+never raises and caches its answer for 30 seconds. A plugin that relies
+on core's Sync card does not need it.
+
 ---
 
 ## Logging
