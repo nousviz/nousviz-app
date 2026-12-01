@@ -2,6 +2,9 @@
  * BackgroundJobsBanner — shown on every page while the scheduler or the
  * jobs worker is not running (B350, v1.2.0).
  *
+ * A second, milder wording covers the case where only the alert runner
+ * has stopped: syncs run, but no alert is sent.
+ *
  * Every signed-in user sees it, because anyone can be the first to notice
  * that data has stopped updating. Administrators get the steps to fix it;
  * everyone else is asked to tell an administrator, with no commands and
@@ -18,9 +21,12 @@ import { AlertTriangle, X } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import {
   BACKGROUND_JOBS_DOC,
+  adminAlertsMessage,
   adminMessage,
+  alertsOnlyDown,
   backgroundJobsDown,
   fetchBackgroundStatus,
+  userAlertsMessage,
   userMessage,
   type BackgroundStatus,
 } from "@/lib/background-jobs";
@@ -50,8 +56,8 @@ export default function BackgroundJobsBanner() {
       fetchBackgroundStatus().then((s) => {
         if (cancelled) return;
         setStatus(s);
-        // Once the jobs are back, a later outage must show again.
-        if (s && s.known && s.ok) {
+        // Once everything is back, a later outage must show again.
+        if (s && s.known && s.ok && !s.alerts_down) {
           try { sessionStorage.removeItem(DISMISS_KEY); } catch { /* storage unavailable */ }
           setDismissed(false);
         }
@@ -70,7 +76,12 @@ export default function BackgroundJobsBanner() {
     setDismissed(true);
   }, []);
 
-  if (!signedIn || dismissed || !status || !backgroundJobsDown(status)) return null;
+  if (!signedIn || dismissed || !status) return null;
+  // Nothing syncs (scheduler or jobs worker), or only the alert runner
+  // has stopped (syncs run, no alert is sent).
+  const jobsDown = backgroundJobsDown(status);
+  const alertsOnly = alertsOnlyDown(status);
+  if (!jobsDown && !alertsOnly) return null;
 
   const isAdmin = hasPermission("system.admin");
 
@@ -84,11 +95,18 @@ export default function BackgroundJobsBanner() {
       <div className="flex-1 min-w-0">
         {isAdmin ? (
           <>
-            <div>{adminMessage(status)}</div>
+            <div>{jobsDown ? adminMessage(status) : adminAlertsMessage(status)}</div>
             <div className="text-xs mt-1">
               On the server, run <code className="font-mono">pm2 status</code>. If{" "}
-              <code className="font-mono">scheduler</code> or{" "}
-              <code className="font-mono">jobs-worker</code> is missing, run{" "}
+              {jobsDown ? (
+                <>
+                  <code className="font-mono">scheduler</code> or{" "}
+                  <code className="font-mono">jobs-worker</code>
+                </>
+              ) : (
+                <code className="font-mono">alerts</code>
+              )}{" "}
+              is missing, run{" "}
               <code className="font-mono">pm2 resurrect</code>.{" "}
               <Link to={BACKGROUND_JOBS_DOC} className="underline hover:opacity-80">
                 After a server restart
@@ -96,7 +114,7 @@ export default function BackgroundJobsBanner() {
             </div>
           </>
         ) : (
-          <div>{userMessage(status)}</div>
+          <div>{jobsDown ? userMessage(status) : userAlertsMessage(status)}</div>
         )}
       </div>
       <button

@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - A banner on every page, for every signed-in user. Administrators get
     the steps (`pm2 status`, `pm2 resurrect`); other users are asked to
     tell an administrator.
+  - A milder banner when only the alert runner has stopped (no run for 2
+    hours): syncs still run, but no alert is sent.
   - "Sync now" and the Sync card say that a run is queued but will not
     start; System → Jobs marks queued runs as waiting for a worker.
   - `GET /api/health/background` (signed in) gives the detail.

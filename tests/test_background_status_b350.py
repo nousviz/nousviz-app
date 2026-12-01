@@ -171,6 +171,22 @@ def test_the_alert_runner_does_not_decide_ok(use_db):
     s = bg.background_status()
     assert s["alerts_alive"] is False
     assert s["ok"] is True and s["down"] == []
+    # ... but it is reported, so the app can say that no alert is sent.
+    assert s["alerts_down"] is True
+    assert s["alerts_stopped_for_seconds"] == 90000 and s["alerts_stopped_at"] is not None
+
+
+def test_an_alert_runner_that_never_ran_is_not_reported_as_stopped(use_db):
+    use_db(beats={"scheduler": 10, "jobs-worker": 10})
+    s = bg.background_status()
+    assert s["alerts_alive"] is False and s["alerts_down"] is False
+    assert s["alerts_stopped_at"] is None and s["alerts_stopped_for_seconds"] is None
+
+
+def test_a_running_alert_runner_is_not_down(use_db):
+    use_db()
+    s = bg.background_status()
+    assert s["alerts_alive"] is True and s["alerts_down"] is False
 
 
 def test_nothing_queued_has_no_oldest(use_db):

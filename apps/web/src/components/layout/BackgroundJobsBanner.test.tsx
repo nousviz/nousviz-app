@@ -114,6 +114,25 @@ describe("BackgroundJobsBanner", () => {
     expect(banner()?.querySelector("a")).toBeNull();
   });
 
+  it("names the alert runner only when that is all that stopped", async () => {
+    session.status = {
+      ...DOWN, ok: true, down: [], scheduler_alive: true, worker_alive: true,
+      alerts_down: true, alerts_stopped_at: "2026-11-30T15:00:00+00:00", alerts_stopped_for_seconds: 3 * 3600,
+    };
+    session.permissions = new Set(["system.admin"]);
+    await render();
+    let text = banner()?.textContent ?? "";
+    expect(text).toContain("The alert runner is not running, so no alerts are sent. Syncs are not affected.");
+    expect(text).toContain("If alerts is missing, run pm2 resurrect");
+    expect(text).not.toContain("jobs-worker");
+
+    session.permissions = new Set();
+    await render();
+    text = banner()?.textContent ?? "";
+    expect(text).toContain("Alerts are not being sent. The alert runner stopped 3 hours ago. Please tell your administrator.");
+    expect(text).not.toContain("pm2");
+  });
+
   it("shows nothing while everything is running", async () => {
     session.status = { ...DOWN, ok: true, down: [] };
     await render();

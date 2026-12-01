@@ -608,7 +608,8 @@ async def background(request: Request):
 
     `ok` is false when the scheduler or the jobs worker has not reported
     within its threshold (5 minutes and 90 seconds). The alert runner is
-    listed but does not decide `ok`.
+    listed but does not decide `ok`; `alerts_down` says when it has
+    stopped (no run for 2 hours).
 
     The answer is cached for 30 seconds.
     """
@@ -796,6 +797,15 @@ async def record_health(
                             ),
                         })
                         background_failed = True
+                if bg["known"] and bg["alerts_down"]:
+                    checks.append({
+                        "id": "alert_runner", "status": "warn", "label": "Alert runner",
+                        "detail": "Not running: no alerts are sent. On the server run `pm2 status`, then `pm2 resurrect`.",
+                    })
+                    if level == "healthy":
+                        level = "warning"
+                elif bg["known"] and bg["alerts_alive"]:
+                    checks.append({"id": "alert_runner", "status": "pass", "label": "Alert runner", "detail": "Running"})
                 boot = _background.pm2_boot_enabled()
                 if boot is True:
                     checks.append({"id": "pm2_boot", "status": "pass", "label": "Start at boot (pm2)", "detail": "Enabled"})

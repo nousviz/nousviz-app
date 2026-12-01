@@ -2369,7 +2369,7 @@
           "health"
         ],
         "summary": "Status of the scheduler, the jobs worker and the alert runner",
-        "description": "Whether the background processes are running, and what is queued.\n\nAny signed-in user may read it: the app shows every user a banner\nwhen nothing is syncing, because anyone can be the first to notice.\n`instance` (host:pid) is included only for callers with the\n`system.logs` permission.\n\n`ok` is false when the scheduler or the jobs worker has not reported\nwithin its threshold (5 minutes and 90 seconds). The alert runner is\nlisted but does not decide `ok`.\n\nThe answer is cached for 30 seconds.",
+        "description": "Whether the background processes are running, and what is queued.\n\nAny signed-in user may read it: the app shows every user a banner\nwhen nothing is syncing, because anyone can be the first to notice.\n`instance` (host:pid) is included only for callers with the\n`system.logs` permission.\n\n`ok` is false when the scheduler or the jobs worker has not reported\nwithin its threshold (5 minutes and 90 seconds). The alert runner is\nlisted but does not decide `ok`; `alerts_down` says when it has\nstopped (no run for 2 hours).\n\nThe answer is cached for 30 seconds.",
         "operationId": "health.background",
         "responses": {
           "200": {
@@ -17884,6 +17884,35 @@
           "alerts_alive": {
             "type": "boolean",
             "title": "Alerts Alive"
+          },
+          "alerts_down": {
+            "type": "boolean",
+            "title": "Alerts Down",
+            "description": "True when the alert runner reported once and has not run for 2 hours: no alert is sent. Does not change `ok`.",
+            "default": false
+          },
+          "alerts_stopped_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerts Stopped At",
+            "description": "ISO time the alert runner last ran, when alerts_down."
+          },
+          "alerts_stopped_for_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alerts Stopped For Seconds"
           },
           "down": {
             "items": {

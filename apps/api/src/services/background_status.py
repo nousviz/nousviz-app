@@ -218,12 +218,20 @@ def _read() -> dict:
         stopped_at = longest["last_seen_at"]
         stopped_for = longest["age_seconds"]
 
+    # The alert runner does not decide `ok` (syncing does not depend on
+    # it), but when it reported once and then stopped, no alert is sent.
+    alerts = by_name[ALERTS]
+    alerts_down = bool(alerts["reported"] and not alerts["alive"])
+
     return {
         "ok": not down,
         "known": table_present,
         "scheduler_alive": by_name[SCHEDULER]["alive"],
         "worker_alive": by_name[JOBS_WORKER]["alive"],
         "alerts_alive": by_name[ALERTS]["alive"],
+        "alerts_down": alerts_down,
+        "alerts_stopped_at": alerts["last_seen_at"] if alerts_down else None,
+        "alerts_stopped_for_seconds": alerts["age_seconds"] if alerts_down else None,
         "down": down,
         "not_reporting": not_reporting,
         "stopped_at": stopped_at,

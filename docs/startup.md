@@ -269,7 +269,8 @@ Syncs and alerts are not run by the web app. They are run by separate background
 A server restart is the normal way these stop. The app itself can stay online while they are down, so nothing looks broken; data just stops updating. From v1.2.0 the product says so itself:
 
 - **A banner on every page** within 5 minutes: "Background jobs are not running, so nothing is syncing and no alerts are sent." Administrators see the commands below; other users are asked to tell an administrator.
-- **System → Health** shows "Background jobs" and "Start at boot (pm2)".
+- **A milder banner when only the alert runner has stopped** (no run for 2 hours): syncs still run, but no alert is sent.
+- **System → Health** shows "Background jobs", "Alert runner" and "Start at boot (pm2)".
 - **A plugin's Sync card and "Sync now"** say that the run is queued but will not start.
 - **System → Jobs** marks queued runs as waiting for a worker.
 

@@ -169,6 +169,12 @@ class BackgroundStatusResponse(BaseModel):
     scheduler_alive: bool
     worker_alive: bool
     alerts_alive: bool
+    alerts_down: bool = Field(
+        default=False,
+        description="True when the alert runner reported once and has not run for 2 hours: no alert is sent. Does not change `ok`.",
+    )
+    alerts_stopped_at: Optional[str] = Field(default=None, description="ISO time the alert runner last ran, when alerts_down.")
+    alerts_stopped_for_seconds: Optional[int] = None
     down: list[str] = Field(default_factory=list, description="Required processes that reported once and have stopped.")
     not_reporting: list[str] = Field(
         default_factory=list,

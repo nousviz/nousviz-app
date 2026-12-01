@@ -18,6 +18,10 @@ export interface BackgroundStatus {
   scheduler_alive: boolean;
   worker_alive: boolean;
   alerts_alive: boolean;
+  /** The alert runner ran once and has stopped. Does not change `ok`. */
+  alerts_down?: boolean;
+  alerts_stopped_at?: string | null;
+  alerts_stopped_for_seconds?: number | null;
   down: string[];
   not_reporting: string[];
   stopped_at: string | null;
@@ -44,6 +48,11 @@ export async function fetchBackgroundStatus(): Promise<BackgroundStatus | null> 
 /** True when a warning should be shown. */
 export function backgroundJobsDown(s: BackgroundStatus | null): boolean {
   return !!s && s.known && !s.ok;
+}
+
+/** True when only the alert runner has stopped: syncs run, no alert is sent. */
+export function alertsOnlyDown(s: BackgroundStatus | null): boolean {
+  return !!s && s.known && s.ok && s.alerts_down === true;
 }
 
 /** "3 days", "7 hours", "12 minutes", "less than a minute". */
@@ -85,6 +94,22 @@ export function adminMessage(s: BackgroundStatus): string {
 export function userMessage(s: BackgroundStatus): string {
   return (
     `Data is not updating. Background jobs stopped ${durationLabel(s.stopped_for_seconds)} ago. ` +
+    "Please tell your administrator."
+  );
+}
+
+/** Only the alert runner stopped: what an administrator is told. */
+export function adminAlertsMessage(s: BackgroundStatus): string {
+  return (
+    "The alert runner is not running, so no alerts are sent. Syncs are not affected. " +
+    `Last seen: ${lastSeenLabel(s.alerts_stopped_at)}.`
+  );
+}
+
+/** Only the alert runner stopped: what everyone else is told. */
+export function userAlertsMessage(s: BackgroundStatus): string {
+  return (
+    `Alerts are not being sent. The alert runner stopped ${durationLabel(s.alerts_stopped_for_seconds)} ago. ` +
     "Please tell your administrator."
   );
 }
