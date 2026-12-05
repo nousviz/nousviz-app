@@ -7,7 +7,9 @@ name: Release
 #   2. nousviz-sdk + nousviz-client published to PyPI. A version that is
 #      already on PyPI is skipped, so a core release whose SDK version has
 #      not changed does not fail.
-#   3. @nousviz/client published to npm
+#   3. @nousviz/client staged on npm (B352). It goes live when a maintainer
+#      approves it on npmjs.com (Staged Packages) with 2FA. A version that
+#      is already on npm is skipped.
 #
 # SDK-only release: tag `sdk-vX.Y.Z` (P233).
 #   1. nousviz-sdk published to PyPI. X.Y.Z must equal the version in
@@ -26,8 +28,13 @@ name: Release
 #   owner: nousviz · repository: nousviz-app · workflow: release.yml ·
 #   environment: pypi
 #
-# Secrets required (configure in repo Settings → Secrets):
-#   - NPM_TOKEN          — npm publish token for @nousviz/client
+# npm uses Trusted Publishing too (B352), so there is no npm token.
+# @nousviz/client lists this workflow under Settings → Trusted publishing:
+#   organization: nousviz · repository: nousviz-app · workflow: release.yml ·
+#   no environment · only `npm stage publish` allowed (npm publish and
+#   npm dist-tag unticked)
+#
+# No secrets are needed.
 
 on:
   push:
@@ -269,26 +276,60 @@ jobs:
           make_latest: 'false'  # "latest" stays with the core release
 
   publish-npm:
-    name: Publish @nousviz/client to npm
+    name: Stage @nousviz/client on npm
     needs: build
     runs-on: ubuntu-latest
     if: "!contains(github.ref_name, '-rc') && !contains(github.ref_name, '-alpha') && !contains(github.ref_name, '-beta')"
+    permissions:
+      contents: read
+      id-token: write  # Trusted Publishing: npm accepts this workflow's identity, no token
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
+      # `npm stage` needs npm 11.15.0 or later (trusted publishing: 11.5.1).
+      - name: Use npm 11.15 or later
+        run: |
+          npm install -g npm@^11.15.0
+          npm --version
+
+      # npm never takes a version twice. A core release whose client
+      # version is already on npm has nothing to stage. The registry is
+      # asked without credentials: the placeholder token setup-node writes
+      # must not decide the answer.
+      - name: Skip a version npm already has
+        id: existing
+        working-directory: packages/client-ts
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://registry.npmjs.org/${NAME/\//%2F}/${VERSION}") || STATUS=000
+          case "$STATUS" in
+            200)
+              echo "${NAME} ${VERSION} is already on npm; nothing to stage."
+              echo "skip=true" >> "$GITHUB_OUTPUT" ;;
+            404)
+              echo "skip=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::The npm registry answered HTTP ${STATUS} for ${NAME}@${VERSION}"
+              exit 1 ;;
+          esac
+
       - name: Install dependencies + build
+        if: steps.existing.outputs.skip != 'true'
         working-directory: packages/client-ts
         run: |
           npm ci
           npm run build
 
-      - name: Publish to npm
+      # Staged, not published: the version waits on npmjs.com → Staged
+      # Packages until a maintainer approves it with 2FA.
+      - name: Stage on npm
+        if: steps.existing.outputs.skip != 'true'
         working-directory: packages/client-ts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --access public
+        run: npm stage publish --access public --provenance

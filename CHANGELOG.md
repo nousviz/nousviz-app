@@ -64,6 +64,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   `nousviz-client`) must list `release.yml` in `nousviz/nousviz-app`,
   environment `pypi`, as a trusted publisher. The packages are built in one
   job and uploaded by another that runs no build.
+- **npm publishing uses Trusted Publishing, and each version waits for a
+  maintainer's approval (B352).** The release workflow no longer reads the
+  `NPM_TOKEN` secret, which had expired: npm limits tokens that can publish
+  to 90 days. On a core tag it stages `@nousviz/client` with
+  `npm stage publish` (with provenance). The version goes live when a
+  maintainer approves it on npmjs.com → Staged Packages, with 2FA. A version
+  npm already has is skipped. `@nousviz/client` must list `release.yml` in
+  `nousviz/nousviz-app`, no environment, as a trusted publisher. The hand-run
+  `publish-sdk-npm.yml` workflow is removed: the clients follow core's version,
+  so a core tag is the one way to publish them.
 - **`nousviz-sdk` is version 1.2.0**, the first release since 1.0.0 and the
   first with `nousviz_sdk.semantics`. See `sdk/CHANGELOG.md`.
 - **Update checks look at core release tags only.** `install.sh`,
