@@ -25,6 +25,9 @@ WARN = []
 def req(method, path, body=None):
     url = BASE + path
     h = {"Content-Type": "application/json"}
+    # B351: /api/query needs a signed-in caller. Same variable as tests/test_api.py.
+    if os.environ.get("NOUSVIZ_TEST_API_KEY"):
+        h["X-API-Key"] = os.environ["NOUSVIZ_TEST_API_KEY"]
     data = json.dumps(body).encode() if body else None
     r = urllib.request.Request(url, data=data, headers=h, method=method)
     try:

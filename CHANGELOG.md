@@ -143,6 +143,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **`/api/query` needs a sign-in for every database (B351).** Anyone
+  could send SQL to `/api/query` without signing in and read every table
+  that an installed plugin declares (B338 closed this for ClickHouse and
+  MySQL only). It is no longer a public route, and the query handler
+  refuses anonymous callers itself as well.
+  - Signed-in users, plugins, webhooks and OAuth are not affected.
+  - Shared dashboard links opened without signing in now show "This
+    dashboard's data needs a sign-in." on each data panel, and no longer
+    show the panel's SQL. Share links will load their data again without
+    a sign-in once P234 (share-scoped panel queries) ships.
+  - The post-deploy smoke test now checks that anonymous queries are
+    refused. `scripts/e2e-test.py` reads `NOUSVIZ_TEST_API_KEY`.
+  - Operators of earlier versions: remove `"/api/query"` from
+    `PUBLIC_PREFIXES` in `apps/api/src/middleware/auth.py`, check access
+    logs for anonymous `POST /api/query`, and rotate any secret stored in
+    a plugin table.
+
 - **Replay-protected webhook signatures (B346).** Signed outbound webhooks
   now send `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature-V2`
   (hex HMAC-SHA256 of `"{timestamp}." + body`). Consumers can now reject

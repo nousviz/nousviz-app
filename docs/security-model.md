@@ -48,11 +48,11 @@ At least one active superadmin must exist at all times. Enforced by both applica
 
 ## Query API Security
 
-The `/api/query` endpoint accepts SQL for dashboard rendering.
+The `/api/query` endpoint accepts SQL for dashboard rendering. It requires a signed-in session or API key for every database engine (B351); it is not a public route.
 
 ### Defense Layers
 
-1. **Read-only Postgres role**: Unauthenticated queries execute via `SET LOCAL ROLE nousviz_query` — a role with SELECT-only grants on plugin-declared tables. Core tables (users, sessions, API keys) are never accessible.
+1. **Sign-in required**: the auth middleware answers 401 to anonymous callers, and the handler refuses them as well. Shared dashboards opened without a sign-in show a sign-in message on data panels.
 
 2. **Regex guards (defense-in-depth)**: Blocked keywords (DELETE, INSERT, UPDATE, DROP, etc.) and blocked table patterns. These are secondary to the role-based enforcement.
 

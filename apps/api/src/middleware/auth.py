@@ -8,7 +8,6 @@ Checks for authentication via (in order):
 Public routes (no auth required):
 - /api/health, /api/auth/status, /api/auth/setup, /api/auth/login, /api/auth/verify
 - /api/shares/ (password checked by endpoint)
-- /api/query (unauthenticated: plugin tables only)
 - /api/activity (page view logging)
 - /api/oauth/callback/ (B312 — provider redirects can't carry a session token;
   single-use state token bound to the originating user gates dispatch)
@@ -47,7 +46,9 @@ PUBLIC_PREFIXES = [
     # /api/shares/{id}           GET — viewer metadata (title, has_password, expires_at)
     # /api/shares/{id}/access    POST — password verify
     # Matched by PUBLIC_SHARE_VIEWER_PATTERNS below so PATCH/DELETE/log endpoints fall through to auth.
-    "/api/query",                # read-only SQL proxy — has its own guardrails (blocked tables, row limits)
+    # B351 (v1.1.1): "/api/query" removed. It let anonymous callers read every
+    # plugin-declared table; share viewers now see a sign-in message (P234 will
+    # serve shared panels without the browser sending SQL).
     "/api/activity",             # activity logging (no auth needed to record page views)
     "/api/webhooks/in/",         # inbound webhook ingestion (validated by endpoint slug + optional secret)
     # B312 (v0.10.3): plugin OAuth callback. Provider redirects can't carry a

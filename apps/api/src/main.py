@@ -407,7 +407,6 @@ def _check_auth_contract() -> None:
         "/api/auth/verify", "/api/auth/setup/config",
         "/api/auth/forgot-password", "/api/auth/reset-password",  # B251
         "/api/shares/",
-        "/api/query",
         "/api/activity",
         "/api/webhooks/in/",
         "/api/oauth/callback/",  # B312 (v0.10.3): plugin OAuth callback

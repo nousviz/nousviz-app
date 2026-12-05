@@ -51,9 +51,9 @@ def requires(permission: str) -> Callable:
     """
     def dep(request: Request) -> None:
         # B235 hotfix: defer to the auth middleware's public-route allowlist.
-        # Some registered routes (e.g. GET /api/plugins/{slug}, /api/query)
-        # are intentionally public — share viewers and the unauth plugin-
-        # table query path depend on them. Pre-flip, shadow mode logged but
+        # Some registered routes (e.g. GET /api/plugins/{slug}) are
+        # intentionally public — share viewers depend on them. (/api/query
+        # was public until B351.) Pre-flip, shadow mode logged but
         # didn't enforce, so the conflict between "registered with permission"
         # and "public per middleware" was invisible. Now we short-circuit
         # here when the path is public, log an allow row for observability,

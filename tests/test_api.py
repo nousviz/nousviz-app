@@ -83,42 +83,38 @@ def test_login_rate_limit(client):
 
 
 def test_query_plugin_table_unauthenticated(client):
-    """Plugin-declared tables should be queryable without auth."""
-    # `db_engine` is a plugin manifest field (dashboards + insights specs), not a request
-    # field. `QueryRequest` only accepts sql / database / max_rows. The old test body also
-    # set `"db_engine": "postgres"` which Pydantic silently dropped — removed to reflect
-    # the actual API contract.
+    """B351: plugin tables are not readable without signing in."""
     r = client.post("/api/query", json={
         "sql": "SELECT count(*) AS v FROM hello_items",
     })
-    assert r.status_code == 200
-    assert r.json()["rows"][0]["v"] >= 0
+    assert r.status_code == 401
 
 
 def test_query_core_table_unauthenticated_blocked(client):
-    """Core tables should be blocked for unauthenticated queries."""
+    """Core tables are not readable without signing in."""
     r = client.post("/api/query", json={
         "sql": "SELECT * FROM users",
         "db_engine": "postgres",
     })
-    assert r.status_code == 403
+    assert r.status_code == 401
 
 
-def test_query_fusions_table_unauthenticated_blocked(client):
-    """Non-plugin tables should be blocked for unauthenticated queries."""
+def test_query_fake_session_token_rejected(client):
+    """S101/B351: a made-up session token does not count as signed in."""
     r = client.post("/api/query", json={
-        "sql": "SELECT * FROM fusions",
-        "db_engine": "postgres",
-    })
-    assert r.status_code == 403
+        "sql": "SELECT count(*) AS v FROM hello_items",
+    }, headers={"X-Session-Token": "garbage"})
+    assert r.status_code == 401
 
 
-def test_query_write_blocked(client):
-    """Write operations should always be blocked."""
+def test_query_write_blocked(client, auth_headers):
+    """Write operations are blocked even for a signed-in caller."""
+    if not auth_headers:
+        pytest.skip("NOUSVIZ_TEST_API_KEY not set")
     r = client.post("/api/query", json={
         "sql": "DROP TABLE hello_items",
         "db_engine": "postgres",
-    })
+    }, headers=auth_headers)
     assert r.status_code == 403
 
 

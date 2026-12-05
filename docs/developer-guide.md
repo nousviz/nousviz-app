@@ -23,7 +23,6 @@ NousViz has two types of endpoints:
 /api/health              — system health check
 /api/health/log          — health check history
 /api/shares/             — share link access and metadata
-/api/query               — SQL queries (restricted to plugin-declared tables when unauthenticated)
 /api/plugins/            — GET requests only (manifest, dashboards, settings)
 ```
 
