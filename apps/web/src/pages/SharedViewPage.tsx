@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { Lock, AlertTriangle, Clock, CheckCircle2 } from "lucide-react";
 import DashboardRenderer from "@/widgets/DashboardRenderer";
+import { PublicViewContext } from "@/widgets/publicViewContext";
 
 interface ShareMeta {
   share_id: string;
@@ -178,7 +179,9 @@ export default function SharedViewPage() {
         {/* Dashboard content */}
         <div className="p-6 max-w-[1400px] mx-auto">
           {pluginId && dashboardName ? (
-            <DashboardRenderer pluginId={pluginId} dashboardName={dashboardName} />
+            <PublicViewContext.Provider value={true}>
+              <DashboardRenderer pluginId={pluginId} dashboardName={dashboardName} />
+            </PublicViewContext.Provider>
           ) : (
             <div className="py-20 text-center text-sm text-muted-foreground">
               Unable to render this shared content.

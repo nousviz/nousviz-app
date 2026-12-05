@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef, useSyncExternalStore, Suspense } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore, Suspense, useContext } from "react";
 import GridLayoutImport from "react-grid-layout";
 const GridLayoutLib = GridLayoutImport as unknown as React.ComponentType<any>;
 import { useQuery } from "@tanstack/react-query";
-import { apiFetch, query, getDashboardSpec, NotFoundError } from "@/lib/api";
+import { apiFetch, query, getDashboardSpec, NotFoundError, QueryError } from "@/lib/api";
+import { PublicViewContext } from "./publicViewContext";
 import KpiWidget from "./KpiWidget";
 import TableWidget from "./TableWidget";
 import ChartWidget from "./ChartWidget";
@@ -432,6 +433,7 @@ function DataWidgetRenderer({
   // P109: dashboard-level default for live polling
   dashboardRefreshSeconds?: number;
 }) {
+  const publicView = useContext(PublicViewContext);
   // Pre-compute SQL + polling config so they can drive the query key + opts.
   const sql = buildQuery(widget, dbEngine);
   const live = widget.config?.live as boolean | undefined;
@@ -488,6 +490,21 @@ function DataWidgetRenderer({
         />
       );
     }
+  }
+
+  // B351: visitors of share links and /embed/ pages may not be signed in,
+  // so /api/query refuses them. Say so plainly, and never show the SQL.
+  if (error && publicView) {
+    const needsSignIn =
+      queryError instanceof QueryError && (queryError.status === 401 || queryError.status === 403);
+    return (
+      <div className="bg-card rounded-lg border border-border p-4">
+        <div className="flex items-center gap-2 text-muted-foreground text-xs">
+          <AlertCircle className="w-4 h-4" />
+          <span>{needsSignIn ? "This dashboard's data needs a sign-in." : "This panel couldn't load."}</span>
+        </div>
+      </div>
+    );
   }
 
   if (error) {

@@ -168,10 +168,9 @@ def test_clickhouse_credentials_in_headers_not_url(env):
     assert headers["x-clickhouse-key"] == "s3cret"
 
 
-def test_anonymous_postgres_path_unchanged(env, monkeypatch):
-    # The anonymous Postgres path still reaches the plugin-table allowlist
-    # (share viewers), rather than the new external-engine 401.
-    monkeypatch.setattr(query_mod, "_get_allowed_tables", lambda: {"plugin_t"})
+def test_anonymous_postgres_query_is_rejected(env):
+    # B351: the anonymous Postgres path (plugin-table allowlist for share
+    # viewers) is gone. Postgres now gets the same 401 as the other engines.
     with pytest.raises(HTTPException) as exc:
-        _run("SELECT * FROM users", engine="postgres")
-    assert exc.value.status_code == 403
+        _run("SELECT count(*) FROM plugin_t", engine="postgres")
+    assert exc.value.status_code == 401

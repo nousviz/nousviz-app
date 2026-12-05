@@ -23,23 +23,8 @@ from ..rbac import requires, register_route
 # so error messages don't leak table/column/constraint names to query callers.
 _DEBUG_QUERY_ERRORS = os.environ.get("NOUSVIZ_DEBUG_QUERY_ERRORS", "false").lower() == "true"
 
-# Build allowlist of tables that can be queried without authentication
-# (plugin-declared tables only — core tables require auth)
+# Installed plugin manifests (per-plugin table ownership, B305.1).
 _PLUGINS_DIR = Path(__file__).resolve().parents[4] / "plugins" / "installed"
-def _get_allowed_tables() -> set[str]:
-    """Tables declared in installed plugin manifests — safe for unauthenticated queries.
-    Rebuilt on every call so install/uninstall takes effect without restart."""
-    tables = set()
-    if _PLUGINS_DIR.exists():
-        for manifest in _PLUGINS_DIR.glob("*/plugin.yaml"):
-            try:
-                data = yaml.safe_load(manifest.read_text())
-                for db in (data.get("databases") or {}).values():
-                    for t in (db.get("tables") or []):
-                        tables.add(t.lower())
-            except Exception:
-                pass
-    return tables
 
 def _get_plugin_tables(plugin_id: str) -> set[str]:
     """Tables declared by a specific plugin — used for per-plugin access boundaries."""
@@ -250,20 +235,19 @@ async def execute_query(
     if engine not in ("postgres", "clickhouse", "mysql"):
         raise HTTPException(400, f"Unknown db_engine: {engine}. Use postgres, clickhouse, or mysql.")
 
-    # S101: validate the token, don't just check header presence. Previously,
-    # sending any fake `X-Session-Token: garbage` bypassed the unauthenticated
-    # table allowlist. Now only callers with valid session tokens or valid API
-    # keys are treated as authenticated.
+    # S101: validate the token, don't just check header presence (a fake
+    # `X-Session-Token: garbage` must not count as signed in).
     from ..middleware.auth import get_authenticated_identity
     is_authenticated = get_authenticated_identity(request) is not None
 
-    # B338: /api/query is a public route (share viewers), and the external
-    # engines used to return before any of the checks below. They have no
-    # read-only role to fall back on, so they need a signed-in caller.
-    if engine != "postgres" and not is_authenticated:
+    # B338 closed this for ClickHouse and MySQL; B351 closes it for every
+    # engine. /api/query is no longer a public route, so the auth middleware
+    # already answers 401. This check keeps the handler safe on its own, e.g.
+    # if the route is ever made public again by hand.
+    if not is_authenticated:
         raise HTTPException(
             status_code=401,
-            detail=f"Sign in to see this data ({engine} queries need a signed-in user).",
+            detail="Sign in to see this data.",
         )
 
     sql = req.sql.strip().rstrip(";")
@@ -297,32 +281,10 @@ async def execute_query(
             logger.error(f"{engine} query failed: {e}")
             raise HTTPException(400, f"Query failed on {engine}. Check server logs.")
 
-    if not is_authenticated:
-        allowed = _get_allowed_tables()
-        if allowed:
-            sql_lower = sql.lower()
-            # Extract all table references — FROM, JOIN, subqueries, CTEs, schema-qualified
-            # Pattern catches: FROM table, JOIN table, FROM public.table, FROM (SELECT...FROM table)
-            from_tables = re.findall(r'\bfrom\s+(?:public\.)?([\w]+)|\bjoin\s+(?:public\.)?([\w]+)', sql_lower)
-            referenced = {t for pair in from_tables for t in pair if t}
-            # Also check the PG_BLOCKED_TABLES as second defense
-            if PG_BLOCKED_TABLES.search(sql):
-                raise HTTPException(
-                    status_code=403,
-                    detail="Access to internal application tables is not permitted",
-                )
-            disallowed = referenced - allowed - {"information_schema", "pg_catalog"}
-            if disallowed:
-                raise HTTPException(
-                    status_code=403,
-                    detail=f"Unauthenticated queries can only access plugin tables. Blocked: {', '.join(disallowed)}",
-                )
-
     # B305.1 (v0.10.0.6.1): authenticated viewers / analysts with a
     # per-user plugin allowlist must not be able to query tables owned
     # by plugins they cannot see. Admins/superadmins bypass; users with
-    # no ACL rows pass through. Reuses the same regex as the
-    # unauthenticated branch above.
+    # no ACL rows pass through.
     if is_authenticated:
         from .auth import get_me
         from .. import catalog as _catalog

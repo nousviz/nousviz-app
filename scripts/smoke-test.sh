@@ -40,25 +40,21 @@ check_post() {
     fi
 }
 
-check_plugin_query() {
-    # A plugin-table query must be allowed through the query ACL. 200 proves
-    # it. An ACL denial is 403 and a blocked write is 403, so a 400 with the
-    # API's generic "Query failed" body means the query was allowed and then
-    # failed in Postgres: on an instance without that plugin, the table does
-    # not exist. Reported, not failed. Anything else fails.
+check_post_denied() {
+    # B351: /api/query needs a signed-in caller. With AUTH_REQUIRED=true the
+    # auth middleware answers 401; with it off, the permission check answers
+    # 403. Either means the anonymous query was refused.
     local name="$1" url="$2" body="$3"
-    local resp code
-    resp=$(curl -s -w '\n%{http_code}' -X POST "$url" \
+    local actual
+    actual=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$url" \
         -H "Content-Type: application/json" -d "$body" 2>/dev/null || echo "000")
-    code="${resp##*$'\n'}"; resp="${resp%$'\n'*}"
-    if [[ "$code" == "200" ]]; then
-        green "$name ($code)"
-    elif [[ "$code" == "400" && ( "$resp" == *"Query failed"* || "$resp" == *"does not exist"* ) ]]; then
-        green "$name (allowed; failed to execute here, table probably not installed)"
+    if [[ "$actual" == "401" || "$actual" == "403" ]]; then
+        green "$name ($actual)"
     else
-        red "$name (expected 200, got $code)"
+        red "$name (expected 401 or 403, got $actual)"
     fi
 }
+
 echo ""
 echo "  NousViz smoke test — $TARGET"
 echo "  ──────────────────────────────"
@@ -79,23 +75,19 @@ echo "  ℹ Version: $VERSION"
 # of the avizo-jira plugin (v1.0-relevant, owned by the team).
 # If avizo-jira is uninstalled in the future, update this to another
 # installed plugin's table (any *_sync_state will work).
-check_plugin_query "Query plugin table (allowed)" \
+# B351 (v1.1.1): /api/query is sign-in only. A smoke test has no session,
+# so every query below must be refused, whatever table or statement.
+check_post_denied "Query plugin table without sign-in (blocked)" \
     "$TARGET/api/query" \
     '{"sql":"SELECT count(*) FROM avizo_sync_state","db_engine":"postgres"}'
 
-check_post "Query core table (blocked)" \
+check_post_denied "Query core table without sign-in (blocked)" \
     "$TARGET/api/query" \
-    '{"sql":"SELECT * FROM users","db_engine":"postgres"}' \
-    "403"
+    '{"sql":"SELECT * FROM users","db_engine":"postgres"}'
 
-# B207: write operation blocked at the SQL parser before it touches the DB.
-# The target table doesn't need to exist — the 403 is parse-level, not
-# execution-level. Use a non-existent placeholder so this check carries
-# zero risk of an operator misreading it as "we're trying to drop X".
-check_post "Write operation (blocked)" \
+check_post_denied "Write without sign-in (blocked)" \
     "$TARGET/api/query" \
-    '{"sql":"DROP TABLE smoke_test_drop_blocked","db_engine":"postgres"}' \
-    "403"
+    '{"sql":"DROP TABLE smoke_test_drop_blocked","db_engine":"postgres"}'
 
 # P206 (v0.9.0): end-to-end starter plugin contract. These endpoints
 # only exist if the starter plugin is installed AND its api/routes.py

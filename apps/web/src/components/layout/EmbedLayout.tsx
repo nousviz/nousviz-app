@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Outlet, useSearchParams } from "react-router-dom";
+import { PublicViewContext } from "@/widgets/publicViewContext";
 
 export default function EmbedLayout() {
   const [searchParams] = useSearchParams();
@@ -22,7 +23,10 @@ export default function EmbedLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="p-4">
-        <Outlet />
+        {/* B351: embed pages can be opened without signing in. */}
+        <PublicViewContext.Provider value={true}>
+          <Outlet />
+        </PublicViewContext.Provider>
       </div>
       {/* Powered by badge — hide with ?badge=false (paid tier) */}
       {!noBadge && <div className="fixed bottom-0 left-0 right-0 flex justify-center py-2 bg-gradient-to-t from-background/90 to-transparent pointer-events-none">

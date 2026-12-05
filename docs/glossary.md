@@ -285,7 +285,6 @@ Authentication can be disabled via `AUTH_REQUIRED=false` (local dev only).
 | `/api/auth/verify` | GET | Validate a session token. |
 | `/api/auth/setup` | POST | First-run admin user creation (one-time). |
 | `/api/auth/setup/config` | POST | First-run security setup (one-time). |
-| `/api/query` | POST | SQL query proxy (unauthenticated: plugin tables only). |
 | `/api/shares/{id}` | GET | Share metadata (checks expiry/revocation). |
 | `/api/shares/{id}/access` | POST | Access share (password validated). |
 | `/api/plugins` | GET | List installed plugins. |
@@ -431,7 +430,7 @@ The `/api/query` endpoint enforces these guardrails:
 - **Blocked statements:** DROP, TRUNCATE, ALTER, DELETE, INSERT, UPDATE, CREATE
 - **Row limit:** 10,000 rows per query
 - **Timeout:** 30 seconds
-- **Unauthenticated access:** Can only query plugin-declared tables
+- **Sign-in required:** anonymous callers get 401 for every engine (B351)
 - **Blocked tables** (never queryable via API): `users`, `user_sessions`, `user_activity`, `api_keys`, `alert_rules`
 - **Data Explorer queries** additionally block system tables via a server-side regex applied to the compiled SQL
 

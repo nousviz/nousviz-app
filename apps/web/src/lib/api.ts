@@ -235,6 +235,12 @@ export type HealthStatus = HealthResponse;
 
 // ── Query ────────────────────────────────────────────────────────────
 
+/** B351: a failed /api/query call, keeping the HTTP status (401 = sign in). */
+export class QueryError extends Error {
+  status: number;
+  constructor(msg: string, status: number) { super(msg); this.name = "QueryError"; this.status = status; }
+}
+
 export async function query(sql: string, database?: string, db_engine?: string): Promise<QueryResult> {
   const res = await apiFetch(`${API_BASE}/query`, {
     method: "POST",
@@ -243,7 +249,7 @@ export async function query(sql: string, database?: string, db_engine?: string):
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || "Query failed");
+    throw new QueryError(err.detail || "Query failed", res.status);
   }
   return res.json();
 }

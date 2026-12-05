@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { query, getDashboardSpec } from "@/lib/api";
+import { query, getDashboardSpec, QueryError } from "@/lib/api";
 import ChartWidget from "@/widgets/ChartWidget";
 import KpiWidget from "@/widgets/KpiWidget";
 import TableWidget from "@/widgets/TableWidget";
@@ -73,7 +73,12 @@ export default function EmbedWidgetPage() {
           setWidgetData(result.rows);
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load widget");
+        // B351: /api/query refuses visitors who are not signed in.
+        if (e instanceof QueryError && (e.status === 401 || e.status === 403)) {
+          setError("This dashboard's data needs a sign-in.");
+        } else {
+          setError(e instanceof Error ? e.message : "Failed to load widget");
+        }
       } finally {
         setLoading(false);
       }
