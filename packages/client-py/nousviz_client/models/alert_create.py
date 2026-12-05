@@ -9,6 +9,8 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.alert_create_filters_type_0_item import AlertCreateFiltersType0Item
+    from ..models.alert_create_query_params_type_0 import AlertCreateQueryParamsType0
     from ..models.alert_create_scope_filters import AlertCreateScopeFilters
 
 
@@ -21,10 +23,23 @@ class AlertCreate:
     Attributes:
         name (str):
         label (str):
-        plugin_id (str):
-        dataset (str):
-        metric (str):
+        source_id (None | str | Unset): pg:<table> | plugin:<id>:<dataset> | conn:<uuid> | query:<plugin>:<id>.
+        table (None | str | Unset): For conn: sources only — a table on that connection.
+        date_column (None | str | Unset):
+        value_kind (None | str | Unset): 'column' | 'count' | 'ratio'.
+        denominator (None | str | Unset):
+        denominator_aggregation (None | str | Unset):
+        group_by_columns (list[str] | None | Unset):
+        filters (list[AlertCreateFiltersType0Item] | None | Unset): [{column, op, value}]; op: eq neq in not_in gt gte
+            lt lte contains empty not_empty.
+        min_volume_column (None | str | Unset):
+        min_volume (float | None | Unset):
+        currency_column (None | str | Unset):
+        query_params (AlertCreateQueryParamsType0 | None | Unset):
         description (None | str | Unset):
+        plugin_id (str | Unset):  Default: 'core'.
+        dataset (str | Unset):  Default: ''.
+        metric (str | Unset):  Default: ''.
         aggregation (str | Unset):  Default: 'sum'.
         condition_type (str | Unset):  Default: 'threshold_drop'.
         threshold (float | None | Unset):
@@ -43,10 +58,22 @@ class AlertCreate:
 
     name: str
     label: str
-    plugin_id: str
-    dataset: str
-    metric: str
+    source_id: None | str | Unset = UNSET
+    table: None | str | Unset = UNSET
+    date_column: None | str | Unset = UNSET
+    value_kind: None | str | Unset = UNSET
+    denominator: None | str | Unset = UNSET
+    denominator_aggregation: None | str | Unset = UNSET
+    group_by_columns: list[str] | None | Unset = UNSET
+    filters: list[AlertCreateFiltersType0Item] | None | Unset = UNSET
+    min_volume_column: None | str | Unset = UNSET
+    min_volume: float | None | Unset = UNSET
+    currency_column: None | str | Unset = UNSET
+    query_params: AlertCreateQueryParamsType0 | None | Unset = UNSET
     description: None | str | Unset = UNSET
+    plugin_id: str | Unset = "core"
+    dataset: str | Unset = ""
+    metric: str | Unset = ""
     aggregation: str | Unset = "sum"
     condition_type: str | Unset = "threshold_drop"
     threshold: float | None | Unset = UNSET
@@ -64,21 +91,106 @@ class AlertCreate:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.alert_create_query_params_type_0 import AlertCreateQueryParamsType0
+
         name = self.name
 
         label = self.label
 
-        plugin_id = self.plugin_id
+        source_id: None | str | Unset
+        if isinstance(self.source_id, Unset):
+            source_id = UNSET
+        else:
+            source_id = self.source_id
 
-        dataset = self.dataset
+        table: None | str | Unset
+        if isinstance(self.table, Unset):
+            table = UNSET
+        else:
+            table = self.table
 
-        metric = self.metric
+        date_column: None | str | Unset
+        if isinstance(self.date_column, Unset):
+            date_column = UNSET
+        else:
+            date_column = self.date_column
+
+        value_kind: None | str | Unset
+        if isinstance(self.value_kind, Unset):
+            value_kind = UNSET
+        else:
+            value_kind = self.value_kind
+
+        denominator: None | str | Unset
+        if isinstance(self.denominator, Unset):
+            denominator = UNSET
+        else:
+            denominator = self.denominator
+
+        denominator_aggregation: None | str | Unset
+        if isinstance(self.denominator_aggregation, Unset):
+            denominator_aggregation = UNSET
+        else:
+            denominator_aggregation = self.denominator_aggregation
+
+        group_by_columns: list[str] | None | Unset
+        if isinstance(self.group_by_columns, Unset):
+            group_by_columns = UNSET
+        elif isinstance(self.group_by_columns, list):
+            group_by_columns = self.group_by_columns
+
+        else:
+            group_by_columns = self.group_by_columns
+
+        filters: list[dict[str, Any]] | None | Unset
+        if isinstance(self.filters, Unset):
+            filters = UNSET
+        elif isinstance(self.filters, list):
+            filters = []
+            for filters_type_0_item_data in self.filters:
+                filters_type_0_item = filters_type_0_item_data.to_dict()
+                filters.append(filters_type_0_item)
+
+        else:
+            filters = self.filters
+
+        min_volume_column: None | str | Unset
+        if isinstance(self.min_volume_column, Unset):
+            min_volume_column = UNSET
+        else:
+            min_volume_column = self.min_volume_column
+
+        min_volume: float | None | Unset
+        if isinstance(self.min_volume, Unset):
+            min_volume = UNSET
+        else:
+            min_volume = self.min_volume
+
+        currency_column: None | str | Unset
+        if isinstance(self.currency_column, Unset):
+            currency_column = UNSET
+        else:
+            currency_column = self.currency_column
+
+        query_params: dict[str, Any] | None | Unset
+        if isinstance(self.query_params, Unset):
+            query_params = UNSET
+        elif isinstance(self.query_params, AlertCreateQueryParamsType0):
+            query_params = self.query_params.to_dict()
+        else:
+            query_params = self.query_params
 
         description: None | str | Unset
         if isinstance(self.description, Unset):
             description = UNSET
         else:
             description = self.description
+
+        plugin_id = self.plugin_id
+
+        dataset = self.dataset
+
+        metric = self.metric
 
         aggregation = self.aggregation
 
@@ -126,13 +238,40 @@ class AlertCreate:
             {
                 "name": name,
                 "label": label,
-                "plugin_id": plugin_id,
-                "dataset": dataset,
-                "metric": metric,
             }
         )
+        if source_id is not UNSET:
+            field_dict["source_id"] = source_id
+        if table is not UNSET:
+            field_dict["table"] = table
+        if date_column is not UNSET:
+            field_dict["date_column"] = date_column
+        if value_kind is not UNSET:
+            field_dict["value_kind"] = value_kind
+        if denominator is not UNSET:
+            field_dict["denominator"] = denominator
+        if denominator_aggregation is not UNSET:
+            field_dict["denominator_aggregation"] = denominator_aggregation
+        if group_by_columns is not UNSET:
+            field_dict["group_by_columns"] = group_by_columns
+        if filters is not UNSET:
+            field_dict["filters"] = filters
+        if min_volume_column is not UNSET:
+            field_dict["min_volume_column"] = min_volume_column
+        if min_volume is not UNSET:
+            field_dict["min_volume"] = min_volume
+        if currency_column is not UNSET:
+            field_dict["currency_column"] = currency_column
+        if query_params is not UNSET:
+            field_dict["query_params"] = query_params
         if description is not UNSET:
             field_dict["description"] = description
+        if plugin_id is not UNSET:
+            field_dict["plugin_id"] = plugin_id
+        if dataset is not UNSET:
+            field_dict["dataset"] = dataset
+        if metric is not UNSET:
+            field_dict["metric"] = metric
         if aggregation is not UNSET:
             field_dict["aggregation"] = aggregation
         if condition_type is not UNSET:
@@ -166,6 +305,8 @@ class AlertCreate:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.alert_create_filters_type_0_item import AlertCreateFiltersType0Item
+        from ..models.alert_create_query_params_type_0 import AlertCreateQueryParamsType0
         from ..models.alert_create_scope_filters import AlertCreateScopeFilters
 
         d = dict(src_dict)
@@ -173,11 +314,142 @@ class AlertCreate:
 
         label = d.pop("label")
 
-        plugin_id = d.pop("plugin_id")
+        def _parse_source_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
 
-        dataset = d.pop("dataset")
+        source_id = _parse_source_id(d.pop("source_id", UNSET))
 
-        metric = d.pop("metric")
+        def _parse_table(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        table = _parse_table(d.pop("table", UNSET))
+
+        def _parse_date_column(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        date_column = _parse_date_column(d.pop("date_column", UNSET))
+
+        def _parse_value_kind(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        value_kind = _parse_value_kind(d.pop("value_kind", UNSET))
+
+        def _parse_denominator(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        denominator = _parse_denominator(d.pop("denominator", UNSET))
+
+        def _parse_denominator_aggregation(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        denominator_aggregation = _parse_denominator_aggregation(d.pop("denominator_aggregation", UNSET))
+
+        def _parse_group_by_columns(data: object) -> list[str] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                group_by_columns_type_0 = cast(list[str], data)
+
+                return group_by_columns_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[str] | None | Unset, data)
+
+        group_by_columns = _parse_group_by_columns(d.pop("group_by_columns", UNSET))
+
+        def _parse_filters(data: object) -> list[AlertCreateFiltersType0Item] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                filters_type_0 = []
+                _filters_type_0 = data
+                for filters_type_0_item_data in _filters_type_0:
+                    filters_type_0_item = AlertCreateFiltersType0Item.from_dict(filters_type_0_item_data)
+
+                    filters_type_0.append(filters_type_0_item)
+
+                return filters_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[AlertCreateFiltersType0Item] | None | Unset, data)
+
+        filters = _parse_filters(d.pop("filters", UNSET))
+
+        def _parse_min_volume_column(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        min_volume_column = _parse_min_volume_column(d.pop("min_volume_column", UNSET))
+
+        def _parse_min_volume(data: object) -> float | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(float | None | Unset, data)
+
+        min_volume = _parse_min_volume(d.pop("min_volume", UNSET))
+
+        def _parse_currency_column(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        currency_column = _parse_currency_column(d.pop("currency_column", UNSET))
+
+        def _parse_query_params(data: object) -> AlertCreateQueryParamsType0 | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                query_params_type_0 = AlertCreateQueryParamsType0.from_dict(data)
+
+                return query_params_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AlertCreateQueryParamsType0 | None | Unset, data)
+
+        query_params = _parse_query_params(d.pop("query_params", UNSET))
 
         def _parse_description(data: object) -> None | str | Unset:
             if data is None:
@@ -187,6 +459,12 @@ class AlertCreate:
             return cast(None | str | Unset, data)
 
         description = _parse_description(d.pop("description", UNSET))
+
+        plugin_id = d.pop("plugin_id", UNSET)
+
+        dataset = d.pop("dataset", UNSET)
+
+        metric = d.pop("metric", UNSET)
 
         aggregation = d.pop("aggregation", UNSET)
 
@@ -238,10 +516,22 @@ class AlertCreate:
         alert_create = cls(
             name=name,
             label=label,
+            source_id=source_id,
+            table=table,
+            date_column=date_column,
+            value_kind=value_kind,
+            denominator=denominator,
+            denominator_aggregation=denominator_aggregation,
+            group_by_columns=group_by_columns,
+            filters=filters,
+            min_volume_column=min_volume_column,
+            min_volume=min_volume,
+            currency_column=currency_column,
+            query_params=query_params,
+            description=description,
             plugin_id=plugin_id,
             dataset=dataset,
             metric=metric,
-            description=description,
             aggregation=aggregation,
             condition_type=condition_type,
             threshold=threshold,

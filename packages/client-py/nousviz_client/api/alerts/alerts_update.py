@@ -94,7 +94,10 @@ def sync_detailed(
 ) -> Response[AlertRow | ErrorDetail | HTTPValidationError | RBACErrorDetail]:
     """Patch an alert (partial — null fields skipped)
 
-     Update an alert (toggle, change threshold, etc.).
+     Update an alert (toggle, change threshold, mapping, source …).
+
+    The merged alert is checked like a new one whenever its source or
+    mapping changes.
 
     Args:
         alert_id (str):
@@ -128,7 +131,10 @@ def sync(
 ) -> AlertRow | ErrorDetail | HTTPValidationError | RBACErrorDetail | None:
     """Patch an alert (partial — null fields skipped)
 
-     Update an alert (toggle, change threshold, etc.).
+     Update an alert (toggle, change threshold, mapping, source …).
+
+    The merged alert is checked like a new one whenever its source or
+    mapping changes.
 
     Args:
         alert_id (str):
@@ -157,7 +163,10 @@ async def asyncio_detailed(
 ) -> Response[AlertRow | ErrorDetail | HTTPValidationError | RBACErrorDetail]:
     """Patch an alert (partial — null fields skipped)
 
-     Update an alert (toggle, change threshold, etc.).
+     Update an alert (toggle, change threshold, mapping, source …).
+
+    The merged alert is checked like a new one whenever its source or
+    mapping changes.
 
     Args:
         alert_id (str):
@@ -189,7 +198,10 @@ async def asyncio(
 ) -> AlertRow | ErrorDetail | HTTPValidationError | RBACErrorDetail | None:
     """Patch an alert (partial — null fields skipped)
 
-     Update an alert (toggle, change threshold, etc.).
+     Update an alert (toggle, change threshold, mapping, source …).
+
+    The merged alert is checked like a new one whenever its source or
+    mapping changes.
 
     Args:
         alert_id (str):

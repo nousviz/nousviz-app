@@ -35,6 +35,14 @@ export type HealthConfigResponse = {
      */
     email_alerts_undeliverable?: number;
     /**
+     * B350: false when the scheduler or the jobs worker has stopped reporting, so nothing syncs. Null when not known.
+     */
+    background_jobs_ok?: (boolean | null);
+    /**
+     * B350: false when pm2 is not set to start at boot (`pm2 startup` was not run), so a server restart stops every background process. Null when the API is not run by pm2 or this is not a systemd machine.
+     */
+    pm2_boot_enabled?: (boolean | null);
+    /**
      * True iff a newer release is available on GitHub.
      */
     update_available: boolean;

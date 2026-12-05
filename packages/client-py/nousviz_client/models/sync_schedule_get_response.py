@@ -22,7 +22,8 @@ class SyncScheduleGetResponse:
     Attributes:
         plugin_id (str):
         source (str): 'override' | 'manifest'.
-        scheduler_alive (bool): True iff the scheduler row was updated within the last 5 minutes.
+        scheduler_alive (bool): True iff the scheduler reported within the last 5 minutes (its heartbeat; the registry
+            row on a database from before v1.2.0).
         manifest_cron (None | str | Unset): Cron from plugin.yaml (sync.schedule).
         manifest_cron_display (None | str | Unset): Human label for manifest_cron, when expressible.
         override_cron (None | str | Unset):

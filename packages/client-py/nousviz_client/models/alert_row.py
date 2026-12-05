@@ -9,6 +9,8 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
+    from ..models.alert_row_filters_type_0_item import AlertRowFiltersType0Item
+    from ..models.alert_row_query_params_type_0 import AlertRowQueryParamsType0
     from ..models.alert_row_scope_filters_type_0 import AlertRowScopeFiltersType0
 
 
@@ -49,6 +51,26 @@ class AlertRow:
             updated_at (None | str | Unset):
             frequency_label (None | str | Unset): Human-readable injection — 'Runs every hour', 'Runs once a day', etc.
             period_label (None | str | Unset):
+            source_id (None | str | Unset): pg:<table> | plugin:<id>:<dataset> | conn:<uuid> | query:<plugin>:<id>.
+            source_kind (None | str | Unset):
+            db_engine (None | str | Unset):
+            connection_id (None | str | Unset):
+            date_column (None | str | Unset):
+            value_kind (None | str | Unset): 'column' | 'count' | 'ratio'.
+            denominator (None | str | Unset):
+            denominator_aggregation (None | str | Unset):
+            group_by_columns (list[str] | None | Unset):
+            filters (list[AlertRowFiltersType0Item] | None | Unset):
+            min_volume_column (None | str | Unset):
+            min_volume (float | None | Unset):
+            currency_column (None | str | Unset):
+            query_id (None | str | Unset):
+            query_params (AlertRowQueryParamsType0 | None | Unset):
+            last_run_at (None | str | Unset):
+            last_status (None | str | Unset): 'fired' | 'ok' | 'no_data' | 'error'.
+            last_error (None | str | Unset):
+            last_duration_ms (int | None | Unset):
+            last_rows_checked (int | None | Unset):
     """
 
     id: str
@@ -77,9 +99,30 @@ class AlertRow:
     updated_at: None | str | Unset = UNSET
     frequency_label: None | str | Unset = UNSET
     period_label: None | str | Unset = UNSET
+    source_id: None | str | Unset = UNSET
+    source_kind: None | str | Unset = UNSET
+    db_engine: None | str | Unset = UNSET
+    connection_id: None | str | Unset = UNSET
+    date_column: None | str | Unset = UNSET
+    value_kind: None | str | Unset = UNSET
+    denominator: None | str | Unset = UNSET
+    denominator_aggregation: None | str | Unset = UNSET
+    group_by_columns: list[str] | None | Unset = UNSET
+    filters: list[AlertRowFiltersType0Item] | None | Unset = UNSET
+    min_volume_column: None | str | Unset = UNSET
+    min_volume: float | None | Unset = UNSET
+    currency_column: None | str | Unset = UNSET
+    query_id: None | str | Unset = UNSET
+    query_params: AlertRowQueryParamsType0 | None | Unset = UNSET
+    last_run_at: None | str | Unset = UNSET
+    last_status: None | str | Unset = UNSET
+    last_error: None | str | Unset = UNSET
+    last_duration_ms: int | None | Unset = UNSET
+    last_rows_checked: int | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.alert_row_query_params_type_0 import AlertRowQueryParamsType0
         from ..models.alert_row_scope_filters_type_0 import AlertRowScopeFiltersType0
 
         id = self.id
@@ -219,6 +262,137 @@ class AlertRow:
         else:
             period_label = self.period_label
 
+        source_id: None | str | Unset
+        if isinstance(self.source_id, Unset):
+            source_id = UNSET
+        else:
+            source_id = self.source_id
+
+        source_kind: None | str | Unset
+        if isinstance(self.source_kind, Unset):
+            source_kind = UNSET
+        else:
+            source_kind = self.source_kind
+
+        db_engine: None | str | Unset
+        if isinstance(self.db_engine, Unset):
+            db_engine = UNSET
+        else:
+            db_engine = self.db_engine
+
+        connection_id: None | str | Unset
+        if isinstance(self.connection_id, Unset):
+            connection_id = UNSET
+        else:
+            connection_id = self.connection_id
+
+        date_column: None | str | Unset
+        if isinstance(self.date_column, Unset):
+            date_column = UNSET
+        else:
+            date_column = self.date_column
+
+        value_kind: None | str | Unset
+        if isinstance(self.value_kind, Unset):
+            value_kind = UNSET
+        else:
+            value_kind = self.value_kind
+
+        denominator: None | str | Unset
+        if isinstance(self.denominator, Unset):
+            denominator = UNSET
+        else:
+            denominator = self.denominator
+
+        denominator_aggregation: None | str | Unset
+        if isinstance(self.denominator_aggregation, Unset):
+            denominator_aggregation = UNSET
+        else:
+            denominator_aggregation = self.denominator_aggregation
+
+        group_by_columns: list[str] | None | Unset
+        if isinstance(self.group_by_columns, Unset):
+            group_by_columns = UNSET
+        elif isinstance(self.group_by_columns, list):
+            group_by_columns = self.group_by_columns
+
+        else:
+            group_by_columns = self.group_by_columns
+
+        filters: list[dict[str, Any]] | None | Unset
+        if isinstance(self.filters, Unset):
+            filters = UNSET
+        elif isinstance(self.filters, list):
+            filters = []
+            for filters_type_0_item_data in self.filters:
+                filters_type_0_item = filters_type_0_item_data.to_dict()
+                filters.append(filters_type_0_item)
+
+        else:
+            filters = self.filters
+
+        min_volume_column: None | str | Unset
+        if isinstance(self.min_volume_column, Unset):
+            min_volume_column = UNSET
+        else:
+            min_volume_column = self.min_volume_column
+
+        min_volume: float | None | Unset
+        if isinstance(self.min_volume, Unset):
+            min_volume = UNSET
+        else:
+            min_volume = self.min_volume
+
+        currency_column: None | str | Unset
+        if isinstance(self.currency_column, Unset):
+            currency_column = UNSET
+        else:
+            currency_column = self.currency_column
+
+        query_id: None | str | Unset
+        if isinstance(self.query_id, Unset):
+            query_id = UNSET
+        else:
+            query_id = self.query_id
+
+        query_params: dict[str, Any] | None | Unset
+        if isinstance(self.query_params, Unset):
+            query_params = UNSET
+        elif isinstance(self.query_params, AlertRowQueryParamsType0):
+            query_params = self.query_params.to_dict()
+        else:
+            query_params = self.query_params
+
+        last_run_at: None | str | Unset
+        if isinstance(self.last_run_at, Unset):
+            last_run_at = UNSET
+        else:
+            last_run_at = self.last_run_at
+
+        last_status: None | str | Unset
+        if isinstance(self.last_status, Unset):
+            last_status = UNSET
+        else:
+            last_status = self.last_status
+
+        last_error: None | str | Unset
+        if isinstance(self.last_error, Unset):
+            last_error = UNSET
+        else:
+            last_error = self.last_error
+
+        last_duration_ms: int | None | Unset
+        if isinstance(self.last_duration_ms, Unset):
+            last_duration_ms = UNSET
+        else:
+            last_duration_ms = self.last_duration_ms
+
+        last_rows_checked: int | None | Unset
+        if isinstance(self.last_rows_checked, Unset):
+            last_rows_checked = UNSET
+        else:
+            last_rows_checked = self.last_rows_checked
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -271,11 +445,53 @@ class AlertRow:
             field_dict["frequency_label"] = frequency_label
         if period_label is not UNSET:
             field_dict["period_label"] = period_label
+        if source_id is not UNSET:
+            field_dict["source_id"] = source_id
+        if source_kind is not UNSET:
+            field_dict["source_kind"] = source_kind
+        if db_engine is not UNSET:
+            field_dict["db_engine"] = db_engine
+        if connection_id is not UNSET:
+            field_dict["connection_id"] = connection_id
+        if date_column is not UNSET:
+            field_dict["date_column"] = date_column
+        if value_kind is not UNSET:
+            field_dict["value_kind"] = value_kind
+        if denominator is not UNSET:
+            field_dict["denominator"] = denominator
+        if denominator_aggregation is not UNSET:
+            field_dict["denominator_aggregation"] = denominator_aggregation
+        if group_by_columns is not UNSET:
+            field_dict["group_by_columns"] = group_by_columns
+        if filters is not UNSET:
+            field_dict["filters"] = filters
+        if min_volume_column is not UNSET:
+            field_dict["min_volume_column"] = min_volume_column
+        if min_volume is not UNSET:
+            field_dict["min_volume"] = min_volume
+        if currency_column is not UNSET:
+            field_dict["currency_column"] = currency_column
+        if query_id is not UNSET:
+            field_dict["query_id"] = query_id
+        if query_params is not UNSET:
+            field_dict["query_params"] = query_params
+        if last_run_at is not UNSET:
+            field_dict["last_run_at"] = last_run_at
+        if last_status is not UNSET:
+            field_dict["last_status"] = last_status
+        if last_error is not UNSET:
+            field_dict["last_error"] = last_error
+        if last_duration_ms is not UNSET:
+            field_dict["last_duration_ms"] = last_duration_ms
+        if last_rows_checked is not UNSET:
+            field_dict["last_rows_checked"] = last_rows_checked
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.alert_row_filters_type_0_item import AlertRowFiltersType0Item
+        from ..models.alert_row_query_params_type_0 import AlertRowQueryParamsType0
         from ..models.alert_row_scope_filters_type_0 import AlertRowScopeFiltersType0
 
         d = dict(src_dict)
@@ -487,6 +703,215 @@ class AlertRow:
 
         period_label = _parse_period_label(d.pop("period_label", UNSET))
 
+        def _parse_source_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        source_id = _parse_source_id(d.pop("source_id", UNSET))
+
+        def _parse_source_kind(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        source_kind = _parse_source_kind(d.pop("source_kind", UNSET))
+
+        def _parse_db_engine(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        db_engine = _parse_db_engine(d.pop("db_engine", UNSET))
+
+        def _parse_connection_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        connection_id = _parse_connection_id(d.pop("connection_id", UNSET))
+
+        def _parse_date_column(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        date_column = _parse_date_column(d.pop("date_column", UNSET))
+
+        def _parse_value_kind(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        value_kind = _parse_value_kind(d.pop("value_kind", UNSET))
+
+        def _parse_denominator(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        denominator = _parse_denominator(d.pop("denominator", UNSET))
+
+        def _parse_denominator_aggregation(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        denominator_aggregation = _parse_denominator_aggregation(d.pop("denominator_aggregation", UNSET))
+
+        def _parse_group_by_columns(data: object) -> list[str] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                group_by_columns_type_0 = cast(list[str], data)
+
+                return group_by_columns_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[str] | None | Unset, data)
+
+        group_by_columns = _parse_group_by_columns(d.pop("group_by_columns", UNSET))
+
+        def _parse_filters(data: object) -> list[AlertRowFiltersType0Item] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                filters_type_0 = []
+                _filters_type_0 = data
+                for filters_type_0_item_data in _filters_type_0:
+                    filters_type_0_item = AlertRowFiltersType0Item.from_dict(filters_type_0_item_data)
+
+                    filters_type_0.append(filters_type_0_item)
+
+                return filters_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[AlertRowFiltersType0Item] | None | Unset, data)
+
+        filters = _parse_filters(d.pop("filters", UNSET))
+
+        def _parse_min_volume_column(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        min_volume_column = _parse_min_volume_column(d.pop("min_volume_column", UNSET))
+
+        def _parse_min_volume(data: object) -> float | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(float | None | Unset, data)
+
+        min_volume = _parse_min_volume(d.pop("min_volume", UNSET))
+
+        def _parse_currency_column(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        currency_column = _parse_currency_column(d.pop("currency_column", UNSET))
+
+        def _parse_query_id(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        query_id = _parse_query_id(d.pop("query_id", UNSET))
+
+        def _parse_query_params(data: object) -> AlertRowQueryParamsType0 | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                query_params_type_0 = AlertRowQueryParamsType0.from_dict(data)
+
+                return query_params_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AlertRowQueryParamsType0 | None | Unset, data)
+
+        query_params = _parse_query_params(d.pop("query_params", UNSET))
+
+        def _parse_last_run_at(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        last_run_at = _parse_last_run_at(d.pop("last_run_at", UNSET))
+
+        def _parse_last_status(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        last_status = _parse_last_status(d.pop("last_status", UNSET))
+
+        def _parse_last_error(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        last_error = _parse_last_error(d.pop("last_error", UNSET))
+
+        def _parse_last_duration_ms(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        last_duration_ms = _parse_last_duration_ms(d.pop("last_duration_ms", UNSET))
+
+        def _parse_last_rows_checked(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        last_rows_checked = _parse_last_rows_checked(d.pop("last_rows_checked", UNSET))
+
         alert_row = cls(
             id=id,
             name=name,
@@ -514,6 +939,26 @@ class AlertRow:
             updated_at=updated_at,
             frequency_label=frequency_label,
             period_label=period_label,
+            source_id=source_id,
+            source_kind=source_kind,
+            db_engine=db_engine,
+            connection_id=connection_id,
+            date_column=date_column,
+            value_kind=value_kind,
+            denominator=denominator,
+            denominator_aggregation=denominator_aggregation,
+            group_by_columns=group_by_columns,
+            filters=filters,
+            min_volume_column=min_volume_column,
+            min_volume=min_volume,
+            currency_column=currency_column,
+            query_id=query_id,
+            query_params=query_params,
+            last_run_at=last_run_at,
+            last_status=last_status,
+            last_error=last_error,
+            last_duration_ms=last_duration_ms,
+            last_rows_checked=last_rows_checked,
         )
 
         alert_row.additional_properties = d
