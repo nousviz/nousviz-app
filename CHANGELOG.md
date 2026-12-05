@@ -149,9 +149,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   MySQL only). It is no longer a public route, and the query handler
   refuses anonymous callers itself as well.
   - Signed-in users, plugins, webhooks and OAuth are not affected.
-  - Shared dashboard links opened without signing in now show "This
-    dashboard's data needs a sign-in." on each data panel, and no longer
-    show the panel's SQL. Share links will load their data again without
+  - Shared dashboard links and the legacy `/embed/` pages, opened without
+    signing in, now show "This dashboard's data needs a sign-in." on each
+    data panel, and no longer show the panel's SQL. (The `/embed/` pages
+    also served plugin data to anyone who opened them directly.) Share links will load their data again without
     a sign-in once P234 (share-scoped panel queries) ships.
   - The post-deploy smoke test now checks that anonymous queries are
     refused. `scripts/e2e-test.py` reads `NOUSVIZ_TEST_API_KEY`.
