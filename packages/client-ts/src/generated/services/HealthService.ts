@@ -2,6 +2,8 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { BackgroundOkResponse } from '../models/BackgroundOkResponse';
+import type { BackgroundStatusResponse } from '../models/BackgroundStatusResponse';
 import type { ConnectionHealthResponse } from '../models/ConnectionHealthResponse';
 import type { HealthConfigResponse } from '../models/HealthConfigResponse';
 import type { HealthLogResponse } from '../models/HealthLogResponse';
@@ -79,6 +81,59 @@ export class HealthService {
             errors: {
                 401: `Missing or invalid session token.`,
                 403: `Caller lacks the system.logs permission.`,
+            },
+        });
+    }
+    /**
+     * Are background jobs running? (for an outside monitor)
+     * One flag, for an uptime monitor outside the server.
+     *
+     * Needs no sign-in, so it says nothing else: no process names, no
+     * times and no counts. `{"ok": true}` with 200, or `{"ok": false}` with
+     * 503 when the scheduler or the jobs worker has stopped reporting.
+     *
+     * A server cannot report its own outage when its alert runner is one of
+     * the processes that stopped. A monitor pointed here catches that case
+     * (503) and the case where the whole server is down (no answer).
+     *
+     * The answer is cached for 30 seconds.
+     * @returns BackgroundOkResponse Successful Response
+     * @throws ApiError
+     */
+    public static healthBackgroundOk(): CancelablePromise<BackgroundOkResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/health/background/ok',
+            errors: {
+                503: `The scheduler or the jobs worker is not running, or the database cannot be read.`,
+            },
+        });
+    }
+    /**
+     * Status of the scheduler, the jobs worker and the alert runner
+     * Whether the background processes are running, and what is queued.
+     *
+     * Any signed-in user may read it: the app shows every user a banner
+     * when nothing is syncing, because anyone can be the first to notice.
+     * `instance` (host:pid) is included only for callers with the
+     * `system.logs` permission.
+     *
+     * `ok` is false when the scheduler or the jobs worker has not reported
+     * within its threshold (5 minutes and 90 seconds). The alert runner is
+     * listed but does not decide `ok`; `alerts_down` says when it has
+     * stopped (no run for 2 hours).
+     *
+     * The answer is cached for 30 seconds.
+     * @returns BackgroundStatusResponse Successful Response
+     * @throws ApiError
+     */
+    public static healthBackground(): CancelablePromise<BackgroundStatusResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/health/background',
+            errors: {
+                401: `Not signed in.`,
+                503: `The database cannot be read.`,
             },
         });
     }

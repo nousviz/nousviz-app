@@ -6,7 +6,10 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ..types import UNSET, Unset
+
 if TYPE_CHECKING:
+    from ..models.alert_query_entry import AlertQueryEntry
     from ..models.alert_source_entry import AlertSourceEntry
 
 
@@ -15,17 +18,19 @@ T = TypeVar("T", bound="AlertSourcesResponse")
 
 @_attrs_define
 class AlertSourcesResponse:
-    """GET /api/alerts/sources — grouped by origin (postgres / connections / plugins).
+    """GET /api/alerts/sources — grouped by origin (postgres / connections / plugins / ready-made queries).
 
     Attributes:
         postgres (list[AlertSourceEntry]):
         connections (list[AlertSourceEntry]):
         plugins (list[AlertSourceEntry]):
+        queries (list[AlertQueryEntry] | Unset):
     """
 
     postgres: list[AlertSourceEntry]
     connections: list[AlertSourceEntry]
     plugins: list[AlertSourceEntry]
+    queries: list[AlertQueryEntry] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -44,6 +49,13 @@ class AlertSourcesResponse:
             plugins_item = plugins_item_data.to_dict()
             plugins.append(plugins_item)
 
+        queries: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.queries, Unset):
+            queries = []
+            for queries_item_data in self.queries:
+                queries_item = queries_item_data.to_dict()
+                queries.append(queries_item)
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -53,11 +65,14 @@ class AlertSourcesResponse:
                 "plugins": plugins,
             }
         )
+        if queries is not UNSET:
+            field_dict["queries"] = queries
 
         return field_dict
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.alert_query_entry import AlertQueryEntry
         from ..models.alert_source_entry import AlertSourceEntry
 
         d = dict(src_dict)
@@ -82,10 +97,20 @@ class AlertSourcesResponse:
 
             plugins.append(plugins_item)
 
+        _queries = d.pop("queries", UNSET)
+        queries: list[AlertQueryEntry] | Unset = UNSET
+        if _queries is not UNSET:
+            queries = []
+            for queries_item_data in _queries:
+                queries_item = AlertQueryEntry.from_dict(queries_item_data)
+
+                queries.append(queries_item)
+
         alert_sources_response = cls(
             postgres=postgres,
             connections=connections,
             plugins=plugins,
+            queries=queries,
         )
 
         alert_sources_response.additional_properties = d

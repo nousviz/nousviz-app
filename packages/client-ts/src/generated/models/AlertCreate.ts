@@ -3,12 +3,36 @@
 /* tslint:disable */
 /* eslint-disable */
 export type AlertCreate = {
+    /**
+     * pg:<table> | plugin:<id>:<dataset> | conn:<uuid> | query:<plugin>:<id>.
+     */
+    source_id?: (string | null);
+    /**
+     * For conn: sources only — a table on that connection.
+     */
+    table?: (string | null);
+    date_column?: (string | null);
+    /**
+     * 'column' | 'count' | 'ratio'.
+     */
+    value_kind?: (string | null);
+    denominator?: (string | null);
+    denominator_aggregation?: (string | null);
+    group_by_columns?: (Array<string> | null);
+    /**
+     * [{column, op, value}]; op: eq neq in not_in gt gte lt lte contains empty not_empty.
+     */
+    filters?: null;
+    min_volume_column?: (string | null);
+    min_volume?: (number | null);
+    currency_column?: (string | null);
+    query_params?: (Record<string, any> | null);
     name: string;
     label: string;
     description?: (string | null);
-    plugin_id: string;
-    dataset: string;
-    metric: string;
+    plugin_id?: string;
+    dataset?: string;
+    metric?: string;
     aggregation?: string;
     condition_type?: string;
     threshold?: (number | null);

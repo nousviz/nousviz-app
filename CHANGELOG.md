@@ -6,6 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-05
+
+### Upgrade notes
+
+- **Shared dashboards opened without signing in show no data (B351).**
+  Share links and the legacy `/embed/` pages show "This dashboard's data
+  needs a sign-in." on each data panel until P234 ships. Signed-in users,
+  plugins, webhooks and OAuth are not affected.
+- **Migrations apply on deploy:** core `082_process_heartbeats` (B350) and
+  the webhooks plugin's `003_signature_v2` (B347).
+- **Background jobs (B350).** If the scheduler, jobs worker or alert runner
+  isn't running, signed-in users now see a banner. Start them
+  (`pm2 resurrect`, then `pm2 save`) and run the `pm2 startup` command that
+  setup prints, so they come back after a reboot.
+- **Inbound webhooks (B347).** A sender that already sends
+  `X-Webhook-Signature-V2` from a clock more than 5 minutes off now gets 401.
+- **Hand edits to `apps/api/src/middleware/auth.py`.** This release changes
+  that file. With a local edit in place, `scripts/update.sh` stops after
+  "Pulling…" without an error message. Save the edit, revert the file
+  (`git checkout -- apps/api/src/middleware/auth.py`), update, then add the
+  edit back.
+- **Fonts (P232).** `infra/nginx*.conf` no longer allows the Google Fonts
+  hosts. An instance with its own copy of the old config keeps working.
+
 ### Fixed
 
 - **The app now says so when background jobs are not running (B350).**
@@ -74,8 +98,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   `nousviz/nousviz-app`, no environment, as a trusted publisher. The hand-run
   `publish-sdk-npm.yml` workflow is removed: the clients follow core's version,
   so a core tag is the one way to publish them.
-- **`nousviz-sdk` is version 1.2.0**, the first release since 1.0.0 and the
-  first with `nousviz_sdk.semantics`. See `sdk/CHANGELOG.md`.
+- **`nousviz-sdk` is version 1.3.0**, the first release on PyPI since 1.0.0.
+  It brings `nousviz_sdk.semantics` (written as 1.2.0, which was never
+  published on its own) and `nousviz_sdk.jobs.runner_status()`. See
+  `sdk/CHANGELOG.md`.
+- **The API clients are regenerated, at version 1.2.0.** `@nousviz/client`
+  (npm) and `nousviz-client` (PyPI) follow core's version again. They were
+  last regenerated for P215, so they gain the alert source and preview
+  endpoints (P230, v1.1.0), the catalog API (P233) and the background-jobs
+  health endpoints (B350). Generated with openapi-typescript-codegen 0.29.0
+  and openapi-python-client 0.28.4, the newest that supports Python 3.10.
+  `apps/web/package.json` is 1.2.0 too.
+- **Dependency and CI updates.** `apps/web`: react-router and
+  react-router-dom, vite, vitest, undici, react-grab, browserslist and other
+  minor and patch updates; the unused `@types/react-grid-layout` is removed.
+  `packages/client-ts` dev tools: handlebars, js-yaml. CI actions:
+  `actions/checkout` v7, `actions/setup-python` v7,
+  `softprops/action-gh-release` v3.
 - **Update checks look at core release tags only.** `install.sh`,
   `scripts/update.sh` and the "update available" check ignore `sdk-v*`
   tags.
@@ -162,8 +201,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - Shared dashboard links and the legacy `/embed/` pages, opened without
     signing in, now show "This dashboard's data needs a sign-in." on each
     data panel, and no longer show the panel's SQL. (The `/embed/` pages
-    also served plugin data to anyone who opened them directly.) Share links will load their data again without
-    a sign-in once P234 (share-scoped panel queries) ships.
+    also served plugin data to anyone who opened them directly.) Share
+    links will load their data again without a sign-in once P234
+    (share-scoped panel queries) ships.
   - The post-deploy smoke test now checks that anonymous queries are
     refused. `scripts/e2e-test.py` reads `NOUSVIZ_TEST_API_KEY`.
   - Operators of earlier versions: remove `"/api/query"` from

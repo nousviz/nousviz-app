@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { AlertEvaluationRow } from './AlertEvaluationRow';
 /**
  * POST /api/alerts/{alert_id}/test — dry-run evaluation result.
  *
@@ -19,5 +20,10 @@ export type AlertTestResponse = {
      */
     triggered_rows?: null;
     error?: (string | null);
+    status?: (string | null);
+    engine?: (string | null);
+    sql?: (string | null);
+    elapsed_ms?: (number | null);
+    rows?: (Array<AlertEvaluationRow> | null);
 };
 

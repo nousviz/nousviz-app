@@ -35,8 +35,11 @@ class HealthResponse:
             services (HealthResponseServices | Unset): Per-service health blocks. The 'postgres' key always exists with
                 shape {status, version?, tables?, critical_tables_present?, critical_tables_total?, missing_critical_tables?,
                 drift_hint?}. Utility-plugin entries have shape {status, version?}.
-            runtime (HealthResponseRuntime | Unset): Runtime check blocks. Currently contains 'sdk' with shape {status,
-                version, import_error?}.
+            runtime (HealthResponseRuntime | Unset): Runtime check blocks. Contains 'sdk' with shape {status, version,
+                import_error?, requires_core?, core_problem?}. 'requires_core' is the oldest core the installed SDK works with;
+                'core_problem' is set when this core is older. Also 'background' with shape {ok} (B350): false when the
+                scheduler or the jobs worker is not running. This endpoint needs no sign-in, so the detail is on GET
+                /api/health/background.
             ssl (None | SSLBlock | Unset): SSL config status. Present iff NOUSVIZ_SSL is set in the environment.
     """
 

@@ -26,8 +26,13 @@ class AlertSourceEntry:
         source_label (str):
         plugin_id (None | str | Unset):
         table (None | str | Unset):
-        columns (list[AlertColumn] | Unset): Column metadata when introspectable (postgres + plugin_postgres); empty for
-            connection sources.
+        columns (list[AlertColumn] | Unset): Column metadata when known up front; otherwise load it from
+            /api/alerts/sources/columns.
+        engine (str | Unset): Where the data is: 'postgres' | 'clickhouse' | 'mysql'. Default: 'postgres'.
+        available (bool | Unset): False when the engine has no usable connection or the plugin keeps the dataset out of
+            direct alerts. Default: True.
+        unavailable_reason (None | str | Unset):
+        needs_table (bool | Unset): True for connections: pick a table with /api/alerts/sources/tables. Default: False.
     """
 
     id: str
@@ -37,6 +42,10 @@ class AlertSourceEntry:
     plugin_id: None | str | Unset = UNSET
     table: None | str | Unset = UNSET
     columns: list[AlertColumn] | Unset = UNSET
+    engine: str | Unset = "postgres"
+    available: bool | Unset = True
+    unavailable_reason: None | str | Unset = UNSET
+    needs_table: bool | Unset = False
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -67,6 +76,18 @@ class AlertSourceEntry:
                 columns_item = columns_item_data.to_dict()
                 columns.append(columns_item)
 
+        engine = self.engine
+
+        available = self.available
+
+        unavailable_reason: None | str | Unset
+        if isinstance(self.unavailable_reason, Unset):
+            unavailable_reason = UNSET
+        else:
+            unavailable_reason = self.unavailable_reason
+
+        needs_table = self.needs_table
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -83,6 +104,14 @@ class AlertSourceEntry:
             field_dict["table"] = table
         if columns is not UNSET:
             field_dict["columns"] = columns
+        if engine is not UNSET:
+            field_dict["engine"] = engine
+        if available is not UNSET:
+            field_dict["available"] = available
+        if unavailable_reason is not UNSET:
+            field_dict["unavailable_reason"] = unavailable_reason
+        if needs_table is not UNSET:
+            field_dict["needs_table"] = needs_table
 
         return field_dict
 
@@ -126,6 +155,21 @@ class AlertSourceEntry:
 
                 columns.append(columns_item)
 
+        engine = d.pop("engine", UNSET)
+
+        available = d.pop("available", UNSET)
+
+        def _parse_unavailable_reason(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        unavailable_reason = _parse_unavailable_reason(d.pop("unavailable_reason", UNSET))
+
+        needs_table = d.pop("needs_table", UNSET)
+
         alert_source_entry = cls(
             id=id,
             label=label,
@@ -134,6 +178,10 @@ class AlertSourceEntry:
             plugin_id=plugin_id,
             table=table,
             columns=columns,
+            engine=engine,
+            available=available,
+            unavailable_reason=unavailable_reason,
+            needs_table=needs_table,
         )
 
         alert_source_entry.additional_properties = d
