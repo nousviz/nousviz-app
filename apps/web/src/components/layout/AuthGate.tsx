@@ -5,6 +5,7 @@ import BootSplash from "./BootSplash";
 import { BootCoordinatorProvider } from "./BootCoordinator";
 import LoadErrorScreen from "./LoadErrorScreen";
 import { loadPluginFrontendComponents } from "@/lib/plugin-component-loader";
+import { needsFirstAdmin } from "@/lib/auth-state";
 import {
   getPluginLoaderFailedSnapshot,
   getPluginLoaderFailureReason,
@@ -175,7 +176,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       const status: AuthStatus = await res.json();
 
       if (!status.auth_required) {
-        setState("authenticated");
+        // No account yet: show the first-admin form, not a dashboard of 403s.
+        setState(needsFirstAdmin(status) ? "register" : "authenticated");
         return;
       }
 
