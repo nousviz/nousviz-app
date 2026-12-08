@@ -321,8 +321,6 @@ export default function SyncStatusCard({
     return () => clearTimeout(t);
   }, [completionBanner]);
 
-  if (isUtility) return null; // utility plugins don't sync
-
   const current = status?.current;
   const lastSuccess = status?.last_success;
   const lastFailure = status?.last_failure;
@@ -340,6 +338,11 @@ export default function SyncStatusCard({
     };
   }, [pluginId, currentStatus]);
   const jobsDown = backgroundJobsDown(background);
+
+  // Every hook above must run on every render. `isUtility` starts false and
+  // flips to true once the manifest loads, so this return has to stay below
+  // the last hook or React throws "Rendered fewer hooks than expected".
+  if (isUtility) return null; // utility plugins don't sync
 
   const triggerSync = async () => {
     setTriggerError(null);

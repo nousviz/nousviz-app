@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **The Settings tab of a utility plugin no longer crashes.**
+  Opening Settings for Webhooks, ClickHouse, MySQL or ML Runtime replaced
+  the page with an error screen: "Rendered fewer hooks than expected". The
+  sync card is drawn before the plugin manifest loads, then learns the
+  plugin is a utility and returns early, but B350 had put a hook below that
+  early return.
+  - The early return now sits below the last hook in `SyncStatusCard`.
+  - Test: `apps/web/src/components/plugins/SyncStatusCard.test.tsx`.
+
 - **The app now says so when background jobs are not running (B350).**
   Syncs and alerts are run by the scheduler, the jobs worker and the
   alert runner, outside the API. After a server restart that did not
