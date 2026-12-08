@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Database,
   Inbox,
   RefreshCw,
   Search,
@@ -478,7 +477,7 @@ export default function ConnectionTableRowsPage() {
           <div className="space-y-2">
             {[...Array(8)].map((_, i) => (
               <div
-                key={`l-${i}-${Database.name.length}`}
+                key={`l-${i}`}
                 className="h-4 bg-secondary rounded animate-pulse"
               />
             ))}

@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Opening a table in the Data Explorer no longer crashes.**
+  Every table page threw "Cannot read properties of undefined (reading
+  'length')" as soon as it showed its loading skeleton. The skeleton's keys
+  used `Database.name.length`, but the lucide icon is an object with no
+  `name`.
+  - The skeleton rows now use a plain index key; the unused import is gone.
+  - Test: `apps/web/src/pages/ConnectionTableRowsPage.test.tsx`.
+
 - **The app now says so when background jobs are not running (B350).**
   Syncs and alerts are run by the scheduler, the jobs worker and the
   alert runner, outside the API. After a server restart that did not
