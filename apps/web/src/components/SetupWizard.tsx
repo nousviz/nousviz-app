@@ -681,10 +681,12 @@ function StepDone({ name, checks }: { name: string; checks: CheckItem[] }) {
               <StatusIcon status={c.status} />
               <div>
                 <p className="text-sm text-foreground">{c.label}</p>
-                {c.fix && (
+                {c.fix ? (
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Set <span className="font-mono-deck">{c.fix}</span> in <span className="font-mono-deck">.env</span> then restart the API.
                   </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground mt-0.5">{c.detail}</p>
                 )}
               </div>
             </div>
@@ -768,12 +770,13 @@ export default function SetupWizard(_props: { onClose: () => void }) {
       status: loading ? "unknown" : (config!.auth_required && config!.superadmin_exists) ? "ok" : "warn",
       detail: loading
         ? "Checking…"
-        : config!.auth_required && config!.superadmin_exists
-          ? "Authentication is enabled and a superadmin exists."
-          : config!.auth_required && !config!.superadmin_exists
-            ? "AUTH_REQUIRED is true but no superadmin exists yet. Complete the Security step below."
+        : !config!.superadmin_exists
+          ? "No admin account yet. Create it on the Security step, or you'll be asked to when you close the wizard."
+          : config!.auth_required
+            ? "Authentication is enabled and a superadmin exists."
             : "Authentication is disabled. Fine for local installs — enable it before any public deployment.",
-      fix: "AUTH_REQUIRED",
+      // Only point at .env when the account exists and the flag is the issue.
+      fix: !loading && config!.superadmin_exists ? "AUTH_REQUIRED" : undefined,
     },
   ];
 
