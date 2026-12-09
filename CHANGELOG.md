@@ -16,6 +16,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   early return.
   - The early return now sits below the last hook in `SyncStatusCard`.
   - Test: `apps/web/src/components/plugins/SyncStatusCard.test.tsx`.
+- **A fresh install can no longer finish setup with no way to create the admin.**
+  If the setup wizard was closed before the Security step created the first
+  account, the app opened a dashboard where every request returned 403 and
+  never showed the register form, because the sign-in screen was skipped
+  whenever `AUTH_REQUIRED=false`.
+  - The first-admin form now appears whenever no account exists, whatever
+    `AUTH_REQUIRED` says (`lib/auth-state.ts`, used by `AuthGate`).
+  - The wizard's last screen says that the admin account is missing instead
+    of telling you to edit `.env`.
+  - Test: `apps/web/src/lib/auth-state.test.ts`.
+- **The Shares page no longer fails with a 500 (migration 083).**
+  `GET /api/shares` and `PATCH /api/shares/{id}` use `shared_links.notes`,
+  but no migration ever created the column, so on every install the list
+  failed with `column "notes" does not exist`.
+  - New migration `083_shared_links_notes.sql` adds the nullable column
+    (idempotent; rollback in `083_shared_links_notes_down.sql`).
+  - Test: `tests/test_shared_links_notes.py`.
 
 - **The app now says so when background jobs are not running (B350).**
   Syncs and alerts are run by the scheduler, the jobs worker and the
