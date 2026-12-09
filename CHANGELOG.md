@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **The Settings tab of a utility plugin no longer crashes.**
+  Opening Settings for Webhooks, ClickHouse, MySQL or ML Runtime replaced
+  the page with an error screen: "Rendered fewer hooks than expected". The
+  sync card is drawn before the plugin manifest loads, then learns the
+  plugin is a utility and returns early, but B350 had put a hook below that
+  early return.
+  - The early return now sits below the last hook in `SyncStatusCard`.
+  - Test: `apps/web/src/components/plugins/SyncStatusCard.test.tsx`.
 - **A fresh install can no longer finish setup with no way to create the admin.**
   If the setup wizard was closed before the Security step created the first
   account, the app opened a dashboard where every request returned 403 and
