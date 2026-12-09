@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Opening a table in the Data Explorer no longer crashes.**
+  Every table page threw "Cannot read properties of undefined (reading
+  'length')" as soon as it showed its loading skeleton. The skeleton's keys
+  used `Database.name.length`, but the lucide icon is an object with no
+  `name`.
+  - The skeleton rows now use a plain index key; the unused import is gone.
+  - Test: `apps/web/src/pages/ConnectionTableRowsPage.test.tsx`.
 - **The Settings tab of a utility plugin no longer crashes.**
   Opening Settings for Webhooks, ClickHouse, MySQL or ML Runtime replaced
   the page with an error screen: "Rendered fewer hooks than expected". The
