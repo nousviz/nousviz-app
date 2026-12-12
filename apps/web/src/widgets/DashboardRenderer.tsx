@@ -26,6 +26,9 @@ function DashboardHeaderActions({ pluginId }: { pluginId: string }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
+    // User dashboards belong to no plugin. An empty id would request
+    // /api/plugins/, which redirects and is blocked by the browser in dev.
+    if (!pluginId) return;
     let cancelled = false;
     apiFetch(`/api/plugins/${pluginId}`)
       .then((r) => r.json())
@@ -538,8 +541,17 @@ function DataWidgetRenderer({
     case "line_chart":
     case "bar_chart":
     case "stacked_bar_chart": {
-      const x = c.x as string;
-      const y = Array.isArray(c.y) ? (c.y as string[]) : [c.y as string];
+      // Custom SQL widgets from the builder may save no axes. Fall back to
+      // what the builder preview shows: first column as X, numbers as Y.
+      const first = data?.[0];
+      const x = (c.x as string) || (first ? Object.keys(first)[0] : "x");
+      const y = Array.isArray(c.y)
+        ? (c.y as string[])
+        : c.y
+          ? [c.y as string]
+          : first
+            ? Object.keys(first).filter((k) => k !== x && typeof first[k] === "number")
+            : [];
       const labels = c.labels as string[] | undefined;
       const chartType = widget.type === "line_chart" ? "line" : widget.type === "stacked_bar_chart" ? "stacked_bar" : "bar";
 
