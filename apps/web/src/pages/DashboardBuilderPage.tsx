@@ -306,7 +306,7 @@ export default function DashboardBuilderPage() {
     };
 
     try {
-      const url = isEdit ? `/api/dashboards/${slug}` : "/api/dashboards";
+      const url = isEdit ? `/api/dashboards/${slug}` : "/api/dashboards/";
       const method = isEdit ? "PUT" : "POST";
       const res = await apiFetch(url, {
         method,
