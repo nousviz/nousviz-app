@@ -96,7 +96,8 @@ async def _query_external(engine: str, sql: str, max_rows: int) -> "QueryRespons
     if not row:
         raise HTTPException(503, f"No default {engine} connection configured. Add one on the Connections page.")
 
-    cfg = row[0] if isinstance(row[0], dict) else _json.loads(row[0])
+    from ..connection_secrets import reveal_config
+    cfg = reveal_config(row[0] if isinstance(row[0], dict) else _json.loads(row[0]))
 
     if engine == "clickhouse":
         import urllib.error
@@ -174,8 +175,17 @@ BLOCKED_PATTERNS = re.compile(
 )
 
 # Postgres-only: block access to internal application tables regardless of operation
+# Tables that hold secrets (connection passwords, encrypted credentials, deploy
+# keys, invite / reset / OAuth tokens, admin sessions) are blocked too: /api/query
+# is open to the lowest role, so any of these would be readable by a viewer.
+SENSITIVE_PG_TABLES = (
+    "users", "user_sessions", "user_activity", "api_keys", "alert_rules",
+    "connections", "credentials", "credential_audit_log", "credential_usage_daily",
+    "deploy_keys", "oauth_flows", "user_invites", "password_reset_tokens",
+    "plugin_admin_sessions",
+)
 PG_BLOCKED_TABLES = re.compile(
-    r"\b(users|user_sessions|user_activity|api_keys|alert_rules)\b",
+    r"\b(" + "|".join(SENSITIVE_PG_TABLES) + r")\b",
     re.IGNORECASE,
 )
 

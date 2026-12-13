@@ -14,6 +14,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from ..connection_secrets import reveal_config, seal_config
 from ..db import get_pg_conn, dict_cursor
 from .auth import get_me
 from ..rbac import requires, register_route
@@ -178,7 +179,7 @@ async def create_connection(
             INSERT INTO connections (name, type, config, is_default, description, tags, created_by)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING *
-        """, (body.name.strip(), body.type, json.dumps(body.config), body.is_default, body.description, body.tags, admin.get("id")))
+        """, (body.name.strip(), body.type, json.dumps(seal_config(body.config)), body.is_default, body.description, body.tags, admin.get("id")))
         row = cur.fetchone()
 
     return _serialize(row)
@@ -236,9 +237,9 @@ async def update_connection(
                 new_cfg = updates["config"]
                 if new_cfg.get("password") == "••••••••":
                     new_cfg["password"] = old_cfg.get("password", "")
-                updates["config"] = json.dumps(new_cfg)
+                updates["config"] = json.dumps(seal_config(new_cfg))
             else:
-                updates["config"] = json.dumps(updates["config"])
+                updates["config"] = json.dumps(seal_config(updates["config"]))
 
         set_parts = [f"{k} = %s" for k in updates] + ["updated_at = now()"]
         vals = list(updates.values()) + [conn_id]
@@ -319,7 +320,7 @@ async def test_connection(
             ),
         }
 
-    cfg = row["config"] if isinstance(row["config"], dict) else json.loads(row["config"])
+    cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
     conn_type = row["type"]
 
     try:
@@ -397,7 +398,7 @@ async def run_health_check(
     if not row:
         raise HTTPException(404, "Connection not found")
 
-    cfg = row["config"] if isinstance(row["config"], dict) else json.loads(row["config"])
+    cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
     conn_type = row["type"]
     history = row["health_history"] if isinstance(row["health_history"], list) else json.loads(row["health_history"] or "[]")
 
@@ -521,7 +522,7 @@ async def mysql_init_default(
     if not row:
         raise HTTPException(404, "No default MySQL connection. Create one first.")
 
-    cfg = row["config"] if isinstance(row["config"], dict) else json.loads(row["config"])
+    cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
 
     try:
         import pymysql
@@ -541,7 +542,7 @@ async def mysql_init_default(
         with get_pg_conn() as conn:
             cur3 = conn.cursor()
             cur3.execute("UPDATE connections SET config = %s::jsonb, updated_at = now() WHERE id = %s",
-                         (json.dumps(cfg), row["id"]))
+                         (json.dumps(seal_config(cfg)), row["id"]))
 
         return {"ok": True, "detail": "Created database 'nousviz' and set as default"}
     except ImportError:

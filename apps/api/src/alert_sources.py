@@ -72,6 +72,9 @@ def resolve(source_id: str, *, table: Optional[str] = None, pg_cursor=None) -> R
     if kind == "pg":
         if not valid_ident(rest):
             raise SourceError("Invalid table.")
+        from .routes.query import PG_BLOCKED_TABLES
+        if PG_BLOCKED_TABLES.fullmatch(rest):
+            raise SourceError("That table holds secrets and cannot be used as a source.")
         return ResolvedSource(sid, "table", "postgres", None, "core", rest, None)
 
     if kind == "plugin":
