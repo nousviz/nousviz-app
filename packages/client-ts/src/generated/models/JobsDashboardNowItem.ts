@@ -36,5 +36,9 @@ export type JobsDashboardNowItem = {
      * True iff the worker heartbeated within the last 90s. Force-cancel is gated on this being false for running rows.
      */
     worker_alive?: boolean;
+    /**
+     * B350: true for a queued run when no jobs worker is running, so it will not start until the worker is back.
+     */
+    waiting_for_worker?: boolean;
 };
 

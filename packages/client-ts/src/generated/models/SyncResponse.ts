@@ -8,5 +8,7 @@ export type SyncResponse = {
     exit_code?: (number | null);
     run_id?: (number | null);
     enqueued?: boolean;
+    worker_alive?: (boolean | null);
+    warning?: (string | null);
 };
 

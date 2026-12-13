@@ -13,11 +13,28 @@ from .activity_list_response import ActivityListResponse
 from .activity_log_response import ActivityLogResponse
 from .alert_column import AlertColumn
 from .alert_create import AlertCreate
+from .alert_create_filters_type_0_item import AlertCreateFiltersType0Item
+from .alert_create_query_params_type_0 import AlertCreateQueryParamsType0
 from .alert_create_scope_filters import AlertCreateScopeFilters
 from .alert_delete_response import AlertDeleteResponse
+from .alert_evaluation_row import AlertEvaluationRow
+from .alert_preview import AlertPreview
+from .alert_preview_filters_type_0_item import AlertPreviewFiltersType0Item
+from .alert_preview_query_params_type_0 import AlertPreviewQueryParamsType0
+from .alert_preview_response import AlertPreviewResponse
+from .alert_preview_scope_filters import AlertPreviewScopeFilters
+from .alert_query_entry import AlertQueryEntry
+from .alert_query_entry_default_condition import AlertQueryEntryDefaultCondition
+from .alert_query_entry_params import AlertQueryEntryParams
 from .alert_row import AlertRow
+from .alert_row_filters_type_0_item import AlertRowFiltersType0Item
+from .alert_row_query_params_type_0 import AlertRowQueryParamsType0
 from .alert_row_scope_filters_type_0 import AlertRowScopeFiltersType0
+from .alert_source_column import AlertSourceColumn
+from .alert_source_columns_response import AlertSourceColumnsResponse
 from .alert_source_entry import AlertSourceEntry
+from .alert_source_tables_response import AlertSourceTablesResponse
+from .alert_source_values_response import AlertSourceValuesResponse
 from .alert_sources_response import AlertSourcesResponse
 from .alert_sparkline_day import AlertSparklineDay
 from .alert_sparkline_response import AlertSparklineResponse
@@ -25,6 +42,8 @@ from .alert_sparkline_response_semantic_summary import AlertSparklineResponseSem
 from .alert_test_response import AlertTestResponse
 from .alert_test_response_triggered_rows_type_0_item import AlertTestResponseTriggeredRowsType0Item
 from .alert_update import AlertUpdate
+from .alert_update_filters_type_0_item import AlertUpdateFiltersType0Item
+from .alert_update_query_params_type_0 import AlertUpdateQueryParamsType0
 from .alert_update_scope_filters_type_0 import AlertUpdateScopeFiltersType0
 from .alerts_list_response import AlertsListResponse
 from .alerts_summary import AlertsSummary
@@ -53,11 +72,33 @@ from .auth_status_response import AuthStatusResponse
 from .available_webhook import AvailableWebhook
 from .available_webhooks_response import AvailableWebhooksResponse
 from .avatar_response import AvatarResponse
+from .background_ok_response import BackgroundOkResponse
+from .background_process import BackgroundProcess
+from .background_status_response import BackgroundStatusResponse
 from .body_datasets_upload import BodyDatasetsUpload
+from .catalog_checks_response import CatalogChecksResponse
+from .catalog_checks_response_drift import CatalogChecksResponseDrift
+from .catalog_checks_response_engines import CatalogChecksResponseEngines
 from .catalog_column import CatalogColumn
+from .catalog_data_test_result import CatalogDataTestResult
 from .catalog_plugin_group import CatalogPluginGroup
+from .catalog_plugin_guide import CatalogPluginGuide
+from .catalog_plugin_guide_context import CatalogPluginGuideContext
+from .catalog_plugin_guide_coverage import CatalogPluginGuideCoverage
+from .catalog_plugin_guide_datasets_item import CatalogPluginGuideDatasetsItem
+from .catalog_plugin_guide_gaps_item import CatalogPluginGuideGapsItem
+from .catalog_plugin_guide_metrics_item import CatalogPluginGuideMetricsItem
+from .catalog_plugin_guide_plugin import CatalogPluginGuidePlugin
+from .catalog_plugin_guide_problems_item import CatalogPluginGuideProblemsItem
+from .catalog_plugin_guide_questions_item import CatalogPluginGuideQuestionsItem
+from .catalog_plugin_guide_score import CatalogPluginGuideScore
+from .catalog_plugin_summary import CatalogPluginSummary
+from .catalog_plugin_summary_areas import CatalogPluginSummaryAreas
+from .catalog_plugin_summary_coverage import CatalogPluginSummaryCoverage
 from .catalog_plugin_tables_response import CatalogPluginTablesResponse
+from .catalog_summary_response import CatalogSummaryResponse
 from .catalog_table import CatalogTable
+from .catalog_table_freshness_type_0 import CatalogTableFreshnessType0
 from .catalog_table_rows_response import CatalogTableRowsResponse
 from .catalog_table_rows_response_rows_item import CatalogTableRowsResponseRowsItem
 from .catalog_tables_grouped_response import CatalogTablesGroupedResponse
@@ -369,13 +410,30 @@ __all__ = (
     "ActivityLogResponse",
     "AlertColumn",
     "AlertCreate",
+    "AlertCreateFiltersType0Item",
+    "AlertCreateQueryParamsType0",
     "AlertCreateScopeFilters",
     "AlertDeleteResponse",
+    "AlertEvaluationRow",
+    "AlertPreview",
+    "AlertPreviewFiltersType0Item",
+    "AlertPreviewQueryParamsType0",
+    "AlertPreviewResponse",
+    "AlertPreviewScopeFilters",
+    "AlertQueryEntry",
+    "AlertQueryEntryDefaultCondition",
+    "AlertQueryEntryParams",
     "AlertRow",
+    "AlertRowFiltersType0Item",
+    "AlertRowQueryParamsType0",
     "AlertRowScopeFiltersType0",
     "AlertsListResponse",
+    "AlertSourceColumn",
+    "AlertSourceColumnsResponse",
     "AlertSourceEntry",
     "AlertSourcesResponse",
+    "AlertSourceTablesResponse",
+    "AlertSourceValuesResponse",
     "AlertSparklineDay",
     "AlertSparklineResponse",
     "AlertSparklineResponseSemanticSummary",
@@ -384,6 +442,8 @@ __all__ = (
     "AlertTestResponse",
     "AlertTestResponseTriggeredRowsType0Item",
     "AlertUpdate",
+    "AlertUpdateFiltersType0Item",
+    "AlertUpdateQueryParamsType0",
     "AlertUpdateScopeFiltersType0",
     "AnnotationCreate",
     "AnnotationCreateScopeFilters",
@@ -409,11 +469,33 @@ __all__ = (
     "AvailableWebhook",
     "AvailableWebhooksResponse",
     "AvatarResponse",
+    "BackgroundOkResponse",
+    "BackgroundProcess",
+    "BackgroundStatusResponse",
     "BodyDatasetsUpload",
+    "CatalogChecksResponse",
+    "CatalogChecksResponseDrift",
+    "CatalogChecksResponseEngines",
     "CatalogColumn",
+    "CatalogDataTestResult",
     "CatalogPluginGroup",
+    "CatalogPluginGuide",
+    "CatalogPluginGuideContext",
+    "CatalogPluginGuideCoverage",
+    "CatalogPluginGuideDatasetsItem",
+    "CatalogPluginGuideGapsItem",
+    "CatalogPluginGuideMetricsItem",
+    "CatalogPluginGuidePlugin",
+    "CatalogPluginGuideProblemsItem",
+    "CatalogPluginGuideQuestionsItem",
+    "CatalogPluginGuideScore",
+    "CatalogPluginSummary",
+    "CatalogPluginSummaryAreas",
+    "CatalogPluginSummaryCoverage",
     "CatalogPluginTablesResponse",
+    "CatalogSummaryResponse",
     "CatalogTable",
+    "CatalogTableFreshnessType0",
     "CatalogTableRowsResponse",
     "CatalogTableRowsResponseRowsItem",
     "CatalogTablesGroupedResponse",

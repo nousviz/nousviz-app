@@ -29,6 +29,9 @@ answers "unknown".
 The first release since 1.0.0. There was no 1.1.0: the SDK's number did not
 move with core v1.1.0.
 
+Never published to PyPI on its own: these changes reach PyPI in 1.3.0, with
+core v1.2.0.
+
 ### Added
 
 - **`nousviz_sdk.semantics` (P233)**: how a plugin explains its data.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nousviz-client"
-version = "1.0.0"
+version = "1.2.0"
 description = "Auto-generated Python client for the NousViz API."
 readme = "README.md"
 requires-python = ">=3.10"

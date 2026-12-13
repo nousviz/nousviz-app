@@ -81,6 +81,10 @@ def sync_detailed(
 
      Create a new alert.
 
+    P230: send `source_id` (and `table` for a connection) plus the column
+    mapping; the server resolves where the data is and refuses a mapping
+    that can't run (422 with the reason).
+
     Args:
         body (AlertCreate):
 
@@ -112,6 +116,10 @@ def sync(
 
      Create a new alert.
 
+    P230: send `source_id` (and `table` for a connection) plus the column
+    mapping; the server resolves where the data is and refuses a mapping
+    that can't run (422 with the reason).
+
     Args:
         body (AlertCreate):
 
@@ -137,6 +145,10 @@ async def asyncio_detailed(
     """Create an alert rule
 
      Create a new alert.
+
+    P230: send `source_id` (and `table` for a connection) plus the column
+    mapping; the server resolves where the data is and refuses a mapping
+    that can't run (422 with the reason).
 
     Args:
         body (AlertCreate):
@@ -166,6 +178,10 @@ async def asyncio(
     """Create an alert rule
 
      Create a new alert.
+
+    P230: send `source_id` (and `table` for a connection) plus the column
+    mapping; the server resolves where the data is and refuses a mapping
+    that can't run (422 with the reason).
 
     Args:
         body (AlertCreate):

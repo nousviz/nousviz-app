@@ -11,7 +11,12 @@ T = TypeVar("T", bound="HealthResponseRuntime")
 
 @_attrs_define
 class HealthResponseRuntime:
-    """Runtime check blocks. Currently contains 'sdk' with shape {status, version, import_error?}."""
+    """Runtime check blocks. Contains 'sdk' with shape {status, version, import_error?, requires_core?, core_problem?}.
+    'requires_core' is the oldest core the installed SDK works with; 'core_problem' is set when this core is older. Also
+    'background' with shape {ok} (B350): false when the scheduler or the jobs worker is not running. This endpoint needs
+    no sign-in, so the detail is on GET /api/health/background.
+
+    """
 
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 

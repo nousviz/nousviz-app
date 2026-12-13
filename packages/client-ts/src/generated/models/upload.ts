@@ -3,7 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export type upload = {
-    file: string;
+    file: Blob;
     name?: (string | null);
     slug?: (string | null);
     description?: (string | null);

@@ -81,9 +81,9 @@ def sync_detailed(
 
      Test-run an alert against current data without triggering notifications.
 
-    Imports the worker's evaluator at request time. If the worker module
-    isn't importable on this server, returns `{error: ...}` instead of
-    a fired/checked breakdown.
+    B345: uses the same evaluator as the scheduled run (apps/api/src/
+    alert_engine.py), on whatever database the alert reads. Nothing is
+    sent and no trigger is recorded.
 
     Args:
         alert_id (str):
@@ -116,9 +116,9 @@ def sync(
 
      Test-run an alert against current data without triggering notifications.
 
-    Imports the worker's evaluator at request time. If the worker module
-    isn't importable on this server, returns `{error: ...}` instead of
-    a fired/checked breakdown.
+    B345: uses the same evaluator as the scheduled run (apps/api/src/
+    alert_engine.py), on whatever database the alert reads. Nothing is
+    sent and no trigger is recorded.
 
     Args:
         alert_id (str):
@@ -146,9 +146,9 @@ async def asyncio_detailed(
 
      Test-run an alert against current data without triggering notifications.
 
-    Imports the worker's evaluator at request time. If the worker module
-    isn't importable on this server, returns `{error: ...}` instead of
-    a fired/checked breakdown.
+    B345: uses the same evaluator as the scheduled run (apps/api/src/
+    alert_engine.py), on whatever database the alert reads. Nothing is
+    sent and no trigger is recorded.
 
     Args:
         alert_id (str):
@@ -179,9 +179,9 @@ async def asyncio(
 
      Test-run an alert against current data without triggering notifications.
 
-    Imports the worker's evaluator at request time. If the worker module
-    isn't importable on this server, returns `{error: ...}` instead of
-    a fired/checked breakdown.
+    B345: uses the same evaluator as the scheduled run (apps/api/src/
+    alert_engine.py), on whatever database the alert reads. Nothing is
+    sent and no trigger is recorded.
 
     Args:
         alert_id (str):

@@ -2,7 +2,10 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { CatalogChecksResponse } from '../models/CatalogChecksResponse';
+import type { CatalogPluginGuide } from '../models/CatalogPluginGuide';
 import type { CatalogPluginTablesResponse } from '../models/CatalogPluginTablesResponse';
+import type { CatalogSummaryResponse } from '../models/CatalogSummaryResponse';
 import type { CatalogTable } from '../models/CatalogTable';
 import type { CatalogTableRowsResponse } from '../models/CatalogTableRowsResponse';
 import type { CatalogTablesGroupedResponse } from '../models/CatalogTablesGroupedResponse';
@@ -10,6 +13,98 @@ import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class CatalogService {
+    /**
+     * Semantic score and counts for every installed plugin
+     * How well each installed plugin explains its data.
+     *
+     * One entry per installed plugin the caller can access: the semantic
+     * score out of 100 with its areas, and how many tables, described
+     * columns, metrics and golden questions the plugin has. A plugin with
+     * none of the description files is listed with a score of 0.
+     *
+     * The score is computed on this install, from the plugin version
+     * installed here, by the SDK this core ships (`scored_with`). Nothing
+     * is sent anywhere. Use `/api/catalog/plugins/{plugin_id}` for the
+     * descriptions, metrics and questions themselves.
+     * @returns CatalogSummaryResponse Successful Response
+     * @throws ApiError
+     */
+    public static catalogSummary(): CancelablePromise<CatalogSummaryResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/catalog',
+            errors: {
+                401: `Missing or invalid session token.`,
+                403: `Caller lacks the datasets.read permission.`,
+            },
+        });
+    }
+    /**
+     * Everything one plugin says about its data
+     * What an installed plugin says about its data, read from its files.
+     *
+     * Tables with their descriptions, grain, freshness and described
+     * columns; certified metrics with their SQL; golden questions with
+     * verdicts, the data each uses and what a good answer covers; what the
+     * data does not hold; the semantic score by area and what to add next.
+     *
+     * The plugin's files are the only source: core keeps this in memory and
+     * rebuilds it when a file changes, so an update shows at once. Reads
+     * files only; no query is run.
+     * @returns CatalogPluginGuide Successful Response
+     * @throws ApiError
+     */
+    public static catalogPluginGuide({
+        pluginId,
+    }: {
+        pluginId: string,
+    }): CancelablePromise<CatalogPluginGuide> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/catalog/plugins/{plugin_id}',
+            path: {
+                'plugin_id': pluginId,
+            },
+            errors: {
+                401: `Missing or invalid session token.`,
+                403: `Caller lacks the datasets.read permission.`,
+                404: `Plugin not installed, or the caller can't access it.`,
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Run a plugin's read-only data tests now
+     * Run the plugin's data tests and compare its described columns with
+     * the live ones. Runs only when called.
+     *
+     * Each test in `semantics.yaml` (`not_negative`, `unique`, `sum_equals`,
+     * `between`) is one read-only count of the rows that break it, with a
+     * timeout, on the engine that holds the table. Nothing is changed and
+     * nothing is stored. A test that could not run has `passed: null` and
+     * the reason in `error`.
+     * @returns CatalogChecksResponse Successful Response
+     * @throws ApiError
+     */
+    public static catalogPluginTest({
+        pluginId,
+    }: {
+        pluginId: string,
+    }): CancelablePromise<CatalogChecksResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/catalog/plugins/{plugin_id}/test',
+            path: {
+                'plugin_id': pluginId,
+            },
+            errors: {
+                401: `Missing or invalid session token.`,
+                403: `Caller lacks the query.run permission.`,
+                404: `Plugin not installed, or the caller can't access it.`,
+                422: `Validation Error`,
+            },
+        });
+    }
     /**
      * All discovered plugin tables, grouped by plugin
      * @returns CatalogTablesGroupedResponse Successful Response

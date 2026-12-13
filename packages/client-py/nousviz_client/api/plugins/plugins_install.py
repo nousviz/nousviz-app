@@ -103,7 +103,10 @@ def sync_detailed(
     - Tier 2 (community): no repository_url — reads URL from plugins/community/{slug}/plugin.yaml
     - Tier 3 (private): explicit repository_url in request body
 
-    Idempotent if already installed. Restart the API after installing to activate routes.
+    Idempotent if already installed. Routes activate without a manual restart:
+    the handling worker hot-reloads its own `app.routes` in-process, and a
+    background `SIGHUP` to the gunicorn master cycles sibling workers so they
+    pick up the new routes too (B306). No API restart needed.
 
     Security (P22):
     - Rate limited: 5 installs per 5 minutes per IP (G3)
@@ -149,7 +152,10 @@ def sync(
     - Tier 2 (community): no repository_url — reads URL from plugins/community/{slug}/plugin.yaml
     - Tier 3 (private): explicit repository_url in request body
 
-    Idempotent if already installed. Restart the API after installing to activate routes.
+    Idempotent if already installed. Routes activate without a manual restart:
+    the handling worker hot-reloads its own `app.routes` in-process, and a
+    background `SIGHUP` to the gunicorn master cycles sibling workers so they
+    pick up the new routes too (B306). No API restart needed.
 
     Security (P22):
     - Rate limited: 5 installs per 5 minutes per IP (G3)
@@ -190,7 +196,10 @@ async def asyncio_detailed(
     - Tier 2 (community): no repository_url — reads URL from plugins/community/{slug}/plugin.yaml
     - Tier 3 (private): explicit repository_url in request body
 
-    Idempotent if already installed. Restart the API after installing to activate routes.
+    Idempotent if already installed. Routes activate without a manual restart:
+    the handling worker hot-reloads its own `app.routes` in-process, and a
+    background `SIGHUP` to the gunicorn master cycles sibling workers so they
+    pick up the new routes too (B306). No API restart needed.
 
     Security (P22):
     - Rate limited: 5 installs per 5 minutes per IP (G3)
@@ -234,7 +243,10 @@ async def asyncio(
     - Tier 2 (community): no repository_url — reads URL from plugins/community/{slug}/plugin.yaml
     - Tier 3 (private): explicit repository_url in request body
 
-    Idempotent if already installed. Restart the API after installing to activate routes.
+    Idempotent if already installed. Routes activate without a manual restart:
+    the handling worker hot-reloads its own `app.routes` in-process, and a
+    background `SIGHUP` to the gunicorn master cycles sibling workers so they
+    pick up the new routes too (B306). No API restart needed.
 
     Security (P22):
     - Rate limited: 5 installs per 5 minutes per IP (G3)

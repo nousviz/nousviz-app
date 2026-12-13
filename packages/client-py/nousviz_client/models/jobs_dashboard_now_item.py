@@ -34,6 +34,8 @@ class JobsDashboardNowItem:
                 null.
             worker_alive (bool | Unset): True iff the worker heartbeated within the last 90s. Force-cancel is gated on this
                 being false for running rows. Default: False.
+            waiting_for_worker (bool | Unset): B350: true for a queued run when no jobs worker is running, so it will not
+                start until the worker is back. Default: False.
     """
 
     id: int
@@ -47,6 +49,7 @@ class JobsDashboardNowItem:
     heartbeat_at: None | str | Unset = UNSET
     heartbeat_age_sec: int | None | Unset = UNSET
     worker_alive: bool | Unset = False
+    waiting_for_worker: bool | Unset = False
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -88,6 +91,8 @@ class JobsDashboardNowItem:
 
         worker_alive = self.worker_alive
 
+        waiting_for_worker = self.waiting_for_worker
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -111,6 +116,8 @@ class JobsDashboardNowItem:
             field_dict["heartbeat_age_sec"] = heartbeat_age_sec
         if worker_alive is not UNSET:
             field_dict["worker_alive"] = worker_alive
+        if waiting_for_worker is not UNSET:
+            field_dict["waiting_for_worker"] = waiting_for_worker
 
         return field_dict
 
@@ -167,6 +174,8 @@ class JobsDashboardNowItem:
 
         worker_alive = d.pop("worker_alive", UNSET)
 
+        waiting_for_worker = d.pop("waiting_for_worker", UNSET)
+
         jobs_dashboard_now_item = cls(
             id=id,
             job_id=job_id,
@@ -179,6 +188,7 @@ class JobsDashboardNowItem:
             heartbeat_at=heartbeat_at,
             heartbeat_age_sec=heartbeat_age_sec,
             worker_alive=worker_alive,
+            waiting_for_worker=waiting_for_worker,
         )
 
         jobs_dashboard_now_item.additional_properties = d

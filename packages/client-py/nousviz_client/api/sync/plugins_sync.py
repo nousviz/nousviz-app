@@ -81,6 +81,11 @@ def sync_detailed(
     request never blocks on subprocess execution. The unified Sync card
     on the plugin Settings tab polls /sync/status for live progress.
 
+    B350 (v1.2.0): the response says whether a jobs worker is running
+    (`worker_alive`). When none is, `warning` explains that the run is
+    queued but will not start until the worker is back; the run stays
+    queued and starts by itself then.
+
     Returns 409 Conflict when an active run already exists (status in
     queued/running/cancelling). Body shape on 409:
         {\"detail\": {\"run_id\": <existing>, \"status\": <status>,
@@ -128,6 +133,11 @@ def sync(
     request never blocks on subprocess execution. The unified Sync card
     on the plugin Settings tab polls /sync/status for live progress.
 
+    B350 (v1.2.0): the response says whether a jobs worker is running
+    (`worker_alive`). When none is, `warning` explains that the run is
+    queued but will not start until the worker is back; the run stays
+    queued and starts by itself then.
+
     Returns 409 Conflict when an active run already exists (status in
     queued/running/cancelling). Body shape on 409:
         {\"detail\": {\"run_id\": <existing>, \"status\": <status>,
@@ -169,6 +179,11 @@ async def asyncio_detailed(
     manual triggers always enqueue and return immediately so the HTTP
     request never blocks on subprocess execution. The unified Sync card
     on the plugin Settings tab polls /sync/status for live progress.
+
+    B350 (v1.2.0): the response says whether a jobs worker is running
+    (`worker_alive`). When none is, `warning` explains that the run is
+    queued but will not start until the worker is back; the run stays
+    queued and starts by itself then.
 
     Returns 409 Conflict when an active run already exists (status in
     queued/running/cancelling). Body shape on 409:
@@ -214,6 +229,11 @@ async def asyncio(
     manual triggers always enqueue and return immediately so the HTTP
     request never blocks on subprocess execution. The unified Sync card
     on the plugin Settings tab polls /sync/status for live progress.
+
+    B350 (v1.2.0): the response says whether a jobs worker is running
+    (`worker_alive`). When none is, `warning` explains that the run is
+    queued but will not start until the worker is back; the run stays
+    queued and starts by itself then.
 
     Returns 409 Conflict when an active run already exists (status in
     queued/running/cancelling). Body shape on 409:

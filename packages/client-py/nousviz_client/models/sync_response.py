@@ -20,6 +20,8 @@ class SyncResponse:
         exit_code (int | None | Unset):
         run_id (int | None | Unset):
         enqueued (bool | Unset):  Default: False.
+        worker_alive (bool | None | Unset):
+        warning (None | str | Unset):
     """
 
     status: str
@@ -27,6 +29,8 @@ class SyncResponse:
     exit_code: int | None | Unset = UNSET
     run_id: int | None | Unset = UNSET
     enqueued: bool | Unset = False
+    worker_alive: bool | None | Unset = UNSET
+    warning: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -48,6 +52,18 @@ class SyncResponse:
 
         enqueued = self.enqueued
 
+        worker_alive: bool | None | Unset
+        if isinstance(self.worker_alive, Unset):
+            worker_alive = UNSET
+        else:
+            worker_alive = self.worker_alive
+
+        warning: None | str | Unset
+        if isinstance(self.warning, Unset):
+            warning = UNSET
+        else:
+            warning = self.warning
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -63,6 +79,10 @@ class SyncResponse:
             field_dict["run_id"] = run_id
         if enqueued is not UNSET:
             field_dict["enqueued"] = enqueued
+        if worker_alive is not UNSET:
+            field_dict["worker_alive"] = worker_alive
+        if warning is not UNSET:
+            field_dict["warning"] = warning
 
         return field_dict
 
@@ -93,12 +113,32 @@ class SyncResponse:
 
         enqueued = d.pop("enqueued", UNSET)
 
+        def _parse_worker_alive(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        worker_alive = _parse_worker_alive(d.pop("worker_alive", UNSET))
+
+        def _parse_warning(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        warning = _parse_warning(d.pop("warning", UNSET))
+
         sync_response = cls(
             status=status,
             output=output,
             exit_code=exit_code,
             run_id=run_id,
             enqueued=enqueued,
+            worker_alive=worker_alive,
+            warning=warning,
         )
 
         sync_response.additional_properties = d
