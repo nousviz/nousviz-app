@@ -602,20 +602,9 @@ def forgot_password(req: ForgotPasswordRequest, request: Request):
         # Still return generic message — don't leak DB state.
         return {"ok": True, "message": "If an account exists with that email, a reset link has been sent."}
 
-    # Build the reset URL. Use NOUSVIZ_BASE_URL if set, else fall back to
-    # the request's Origin / Host header (development convenience).
-    base_url = os.environ.get("NOUSVIZ_BASE_URL", "").rstrip("/")
-    if not base_url:
-        origin = request.headers.get("origin") or request.headers.get("referer", "")
-        if origin:
-            # Strip trailing path
-            from urllib.parse import urlparse
-            parsed = urlparse(origin)
-            base_url = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme else ""
-        if not base_url:
-            host = request.headers.get("host", "")
-            scheme = "https" if request.url.scheme == "https" else "http"
-            base_url = f"{scheme}://{host}" if host else ""
+    # Build the reset URL from trusted config only (never request headers).
+    from .._env import public_base_url
+    base_url = public_base_url()
 
     reset_url = f"{base_url}/reset-password?token={raw_token}"
 
@@ -1966,11 +1955,8 @@ def invite_user(
         invite = _serialize(cur.fetchone())
 
     # Build invite URL
-    base = os.environ.get("NOUSVIZ_BASE_URL", "").strip()
-    if not base:
-        forwarded_proto = request.headers.get("x-forwarded-proto", "http")
-        host = request.headers.get("host", "localhost")
-        base = f"{forwarded_proto}://{host}"
+    from .._env import public_base_url
+    base = public_base_url()
     invite_url = f"{base}/accept-invite?token={raw_token}"
 
     # Try to send email — always attempt, _send() returns a clear error if SMTP_HOST is unset
