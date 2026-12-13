@@ -490,9 +490,9 @@ function WidgetPicker({
         <div>
           <p className="text-xs font-display text-muted-foreground mb-2">Custom Components</p>
           <div className="space-y-1">
-            {customComponents.map((name) => (
+            {customComponents.map((name, i) => (
               <button
-                key={name}
+                key={`${name}-${i}`}
                 onClick={() => dispatch({ type: "ADD_WIDGET", widgetType: "custom", config: { component: name } })}
                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md border border-border hover:border-primary/30 hover:bg-primary/5 transition-colors text-xs text-muted-foreground hover:text-foreground"
               >
@@ -509,8 +509,8 @@ function WidgetPicker({
         <div>
           <p className="text-xs font-display text-muted-foreground mb-2">Plugin Tables</p>
           <div className="space-y-0.5">
-            {plugins.map((p) => (
-              <div key={p.slug}>
+            {plugins.map((p, pi) => (
+              <div key={`${p.slug ?? "plugin"}-${pi}`}>
                 <button
                   onClick={() => togglePlugin(p.slug)}
                   className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md hover:bg-secondary/50 text-xs text-foreground transition-colors"
@@ -521,9 +521,9 @@ function WidgetPicker({
                 </button>
                 {expandedPlugins.has(p.slug) && (
                   <div className="ml-4 space-y-0.5 mt-0.5">
-                    {p.tables.map((table) => (
+                    {p.tables.map((table, ti) => (
                       <button
-                        key={table}
+                        key={`${table}-${ti}`}
                         onClick={() =>
                           dispatch({
                             type: "ADD_WIDGET",
