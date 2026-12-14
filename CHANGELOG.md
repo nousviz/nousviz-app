@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Saved dashboards list, save and chart again in local development.**
+  The Dashboards page listed nothing and a new dashboard could not be
+  saved when the web app and the API ran on different ports. A chart built
+  from custom SQL showed data in the builder preview and nothing once
+  saved. (B353)
+  - The web app now calls `/api/dashboards/`, the route the API declares,
+    so there is no redirect for the browser to block.
+  - A saved chart with no axes uses the first column as X and the numeric
+    columns as Y, as the builder preview does.
+  - A user dashboard no longer requests plugin details with an empty id.
+  - Widget Picker items are keyed on name and position, so two plugins or
+    tables with the same name no longer produce a duplicate-key warning.
+  - Contributed by Ravi Kumar Avula (#78).
 - **Opening a table in the Data Explorer no longer crashes.**
   Every table page threw "Cannot read properties of undefined (reading
   'length')" as soon as it showed its loading skeleton. The skeleton's keys
