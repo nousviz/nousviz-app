@@ -31,7 +31,7 @@ export default function DashboardManagerPage() {
 
   const { data, isLoading } = useApiQuery<{ dashboards: UserDashboard[] }>(
     DASHBOARDS_LIST_QUERY_KEY,
-    "/api/dashboards",
+    "/api/dashboards/",
   );
 
   const dashboards: UserDashboard[] = data?.dashboards ?? [];
