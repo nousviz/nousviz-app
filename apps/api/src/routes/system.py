@@ -1089,6 +1089,10 @@ register_route("GET", "/api/system/resources", "system.audit")
 
 _RESOURCES_CACHE: dict = {"snapshot": None, "computed_at": 0.0}
 _RESOURCES_CACHE_TTL_S = 30.0
+# `?fresh=true` still asks every connected database (about ten queries each),
+# so it may not run again within this many seconds; the cached snapshot is
+# returned instead.
+_RESOURCES_FRESH_MIN_INTERVAL_S = 5.0
 
 
 def _collect_resources_snapshot() -> dict:
@@ -1135,13 +1139,15 @@ def get_system_resources(
     + per-table + per-plugin + per-sync metrics in one call.
 
     Cached in-process for 30 seconds; pass `?fresh=true` to bypass the
-    cache and force a fresh collection.
+    cache and force a fresh collection (at most once every 5 seconds).
     """
     now = _time_for_resources.monotonic()
     cached = _RESOURCES_CACHE.get("snapshot")
     cached_age = now - _RESOURCES_CACHE.get("computed_at", 0.0)
 
     if cached is not None and cached_age < _RESOURCES_CACHE_TTL_S and not fresh:
+        return cached
+    if cached is not None and fresh and cached_age < _RESOURCES_FRESH_MIN_INTERVAL_S:
         return cached
 
     snap = _collect_resources_snapshot()
