@@ -108,7 +108,7 @@ export default function JobLiveProgress({ pluginSlug }: { pluginSlug: string }) 
     if (!status?.current || cancellingRef.current) return;
     cancellingRef.current = true;
     try {
-      const r = await apiFetch(`/api/jobs/runs/${status.current.run_id}/cancel`, {
+      const r = await apiFetch(`/api/jobs/${status.current.run_id}/cancel`, {
         method: "POST",
       });
       if (r.ok) {
