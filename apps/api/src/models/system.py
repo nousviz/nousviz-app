@@ -281,6 +281,43 @@ class IndexStat(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+class DatabaseTableSize(BaseModel):
+    name: str
+    size_mb: Optional[float] = None
+    rows: Optional[int] = None
+
+
+class DatabaseFigures(BaseModel):
+    """What a connected database says about its own load (P237). A field that
+    is missing is not available from that engine or to the connection's user;
+    it never means zero. Counters run since the database last started."""
+    version: Optional[str] = None
+    uptime_seconds: Optional[int] = None
+    memory_used_mb: Optional[float] = None
+    memory_limit_mb: Optional[float] = None
+    data_size_mb: Optional[float] = None
+    disk_total_gb: Optional[float] = None
+    disk_free_gb: Optional[float] = None
+    queries_running: Optional[int] = None
+    queries_limit: Optional[int] = Field(None, description="Most queries, or connections where the engine limits those")
+    memory_errors: Optional[int] = Field(None, description="Times the database ran out of memory since it started")
+    last_memory_error_at: Optional[str] = None
+    refused_busy: Optional[int] = Field(None, description="Requests refused at the limit since it started")
+    temp_written_mb: Optional[float] = Field(None, description="Written to temporary files for lack of working memory")
+    largest_tables: list[DatabaseTableSize] = Field(default_factory=list)
+
+
+class DatabaseStat(BaseModel):
+    id: str = Field(..., description="Connection id")
+    name: str
+    engine: str
+    engine_label: str
+    on_this_server: bool = Field(..., description="False when the connection points to another host")
+    state: str = Field(..., description="ok | off | unreachable | denied | timeout | not_supported | error")
+    reason: Optional[str] = Field(None, description="Why there are no figures")
+    resources: Optional[DatabaseFigures] = None
+
+
 class ResourcesResponse(BaseModel):
     """GET /api/system/resources — all server + Postgres + per-plugin metrics in one snapshot."""
     collected_at: str = Field(..., description="ISO 8601; cached 30s")
@@ -290,3 +327,4 @@ class ResourcesResponse(BaseModel):
     plugins: list[PluginStat] = Field(default_factory=list, description="Sorted by total size desc")
     syncs: list[SyncStat] = Field(default_factory=list, description="Sorted by cpu_load_pct_estimate desc")
     indexes_largest: list[IndexStat] = Field(default_factory=list, description="Top 20 by size")
+    databases: list[DatabaseStat] = Field(default_factory=list, description="Every database on the Connections page (P237)")
