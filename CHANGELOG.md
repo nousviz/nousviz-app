@@ -8,6 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Cancel on a plugin's sync card works again.**
+  Clicking Cancel on a running sync in a plugin page returned 404, so the
+  run could only be stopped from the Jobs page. The plugin sync card and the
+  live-progress widget called `/api/jobs/runs/{id}/cancel`; the API route is
+  `/api/jobs/{id}/cancel`, which the Jobs page already uses.
+  - Contributed by Ravi Kumar Avula.
+- **A sync that logs a lot no longer hangs until its timeout.**
+  The jobs worker read a plugin's stdout and stderr only after the plugin
+  exited. A plugin that wrote more than the OS pipe buffer (about 64 KB)
+  blocked on its next write and never exited, so the run sat in "running"
+  until the timeout killed it and its work was recorded as a timeout.
+  - The worker now drains both pipes on background threads while the plugin
+    runs, keeping the last 64 KB of each; the run row still stores the same
+    tails as before.
+  - Test: `tests/test_worker_output_pipe.py` (a child writing about 1 MB to
+    each pipe exits normally).
+  - Contributed by Ravi Kumar Avula.
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
   saved when the web app and the API ran on different ports. A chart built

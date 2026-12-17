@@ -46,6 +46,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -642,6 +643,42 @@ def _run_hook_job(job: dict) -> None:
             )
 
 
+# Keep this much of each output stream; the run row stores only the tail.
+_OUTPUT_TAIL_CHARS = 64 * 1024
+
+
+class _TailReader:
+    """Drain one of the plugin's output pipes on a thread, keeping only its tail.
+
+    The worker used to read stdout/stderr only after the plugin exited. A
+    plugin that wrote more than the OS pipe buffer (about 64 KB on Linux)
+    blocked on its next write and never exited, so the run hung until the
+    timeout. Reading continuously removes that deadlock; keeping only the
+    tail bounds memory however much the plugin logs."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._chunks: list[str] = []
+        self._size = 0
+        self._thread = threading.Thread(target=self._drain, daemon=True)
+        self._thread.start()
+
+    def _drain(self) -> None:
+        try:
+            for chunk in iter(lambda: self._stream.read(4096), ""):
+                self._chunks.append(chunk)
+                self._size += len(chunk)
+                while self._size - len(self._chunks[0]) >= _OUTPUT_TAIL_CHARS:
+                    self._size -= len(self._chunks.pop(0))
+        except (OSError, ValueError):
+            pass  # pipe closed under us (process killed): keep what we have
+
+    def text(self, timeout: float = 5.0) -> str:
+        """Everything kept so far, after the pipe has closed (or `timeout`)."""
+        self._thread.join(timeout)
+        return "".join(self._chunks)[-_OUTPUT_TAIL_CHARS:]
+
+
 def _run_job(job: dict) -> None:
     """Run a single claimed job end-to-end."""
     run_id = job["id"]
@@ -728,6 +765,8 @@ def _run_job(job: dict) -> None:
         )
     finally:
         _close_fds(broker_fds)  # the child has its copy; exactly once
+    out_reader = _TailReader(proc.stdout)
+    err_reader = _TailReader(proc.stderr)
 
     start = time.monotonic()
     cancel_requested_at: Optional[float] = None
@@ -744,7 +783,8 @@ def _run_job(job: dict) -> None:
         ret = proc.poll()
         if ret is not None:
             # Plugin exited on its own.
-            stdout, stderr = proc.communicate()
+            proc.wait()
+            stdout, stderr = out_reader.text(), err_reader.text()
             status = "success" if ret == 0 else "error"
 
             # If the plugin exited after we asked for cancel, record as cancelled
