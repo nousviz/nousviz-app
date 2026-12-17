@@ -42,8 +42,8 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
-from datetime import date, datetime
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 logger = logging.getLogger("nousviz.query_drivers")
@@ -278,8 +278,52 @@ class TableRef:
             or "AggregatingMergeTree" in e
 
 
+@dataclass
+class EngineResources:
+    """What a database says about its own load (P237). Every field is
+    optional: a figure an engine doesn't keep, or the connection's user may
+    not read, stays None, so the page can say "not available", never 0.
+
+    The counters run since the database last started (`uptime_seconds`)."""
+    version: Optional[str] = None
+    uptime_seconds: Optional[int] = None
+    memory_used_mb: Optional[float] = None
+    memory_limit_mb: Optional[float] = None
+    data_size_mb: Optional[float] = None
+    disk_total_gb: Optional[float] = None
+    disk_free_gb: Optional[float] = None
+    queries_running: Optional[int] = None
+    queries_limit: Optional[int] = None
+    memory_errors: Optional[int] = None
+    last_memory_error_at: Optional[str] = None
+    refused_busy: Optional[int] = None
+    temp_written_mb: Optional[float] = None
+    largest_tables: list[dict] = field(default_factory=list)   # {name, size_mb, rows}
+
+
+class ResourcesNotSupported(QueryError):
+    """This engine's driver has no resources()."""
+
+
+RESOURCES_TIMEOUT_S = 2
+_MB = 1024 * 1024
+
+
+def _num(v: Any, div: float = 1) -> Optional[float]:
+    try:
+        return None if v is None else round(float(v) / div, 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def _int(v: Any) -> Optional[int]:
+    n = _num(v)
+    return None if n is None else int(n)
+
+
 class QueryDriver:
     engine = "postgres"
+    engine_label = ""           # as shown to people, e.g. "ClickHouse"
 
     def __init__(self, config: Optional[dict] = None, *, label: str = ""):
         self.config = dict(config or {})
@@ -307,6 +351,26 @@ class QueryDriver:
                f"WHERE {d.text_not_empty(col)} GROUP BY {col} ORDER BY n DESC LIMIT {int(limit)}")
         return [r["v"] for r in self.run(sql, {}, timeout_s=10, max_rows=limit)]
 
+    def resources(self) -> EngineResources:
+        """Memory, disk and load of the database (P237). Raises when it
+        can't be reached; a single figure that can't be read stays None."""
+        raise ResourcesNotSupported(f"No resource figures for '{self.engine}'.")
+
+    def _row(self, sql: str) -> dict:
+        """First row of a resources query, keys in lower case; {} when this
+        user may not read it or this version doesn't have it."""
+        rows = self._rows(sql, 1)
+        return rows[0] if rows else {}
+
+    def _rows(self, sql: str, limit: int) -> list[dict]:
+        try:
+            return [{str(k).lower(): v for k, v in r.items()}
+                    for r in self.run(sql, timeout_s=RESOURCES_TIMEOUT_S, max_rows=limit)]
+        except ConnectionMissing:
+            raise
+        except QueryError:
+            return []
+
 
 def _jsonable(v: Any) -> Any:
     if isinstance(v, (datetime, date)):
@@ -321,6 +385,7 @@ def _jsonable(v: Any) -> Any:
 
 class PostgresDriver(QueryDriver):
     engine = "postgres"
+    engine_label = "Postgres"
 
     def _connect(self):
         import psycopg2
@@ -392,6 +457,24 @@ class PostgresDriver(QueryDriver):
             {"s": table.database or "public", "t": table.name}, timeout_s=10)
         return [ColumnInfo(r["column_name"], r["data_type"], column_kind(r["data_type"])) for r in rows]
 
+    def resources(self):
+        # Must answer: an unreachable database raises here, not on a later figure.
+        base = self.run("SELECT current_setting('server_version') AS version, "
+                        "EXTRACT(EPOCH FROM now() - pg_postmaster_start_time())::bigint AS up, "
+                        "current_setting('max_connections')::int AS max_conn", timeout_s=RESOURCES_TIMEOUT_S)[0]
+        size = self._row("SELECT pg_database_size(current_database()) AS b")
+        act = self._row("SELECT count(*) AS n FROM pg_stat_activity WHERE state = 'active' AND pid <> pg_backend_pid()")
+        tmp = self._row("SELECT temp_bytes AS b FROM pg_stat_database WHERE datname = current_database()")
+        tables = self._rows("SELECT n.nspname AS s, c.relname AS t, pg_total_relation_size(c.oid) AS b, "
+                            "GREATEST(c.reltuples, 0)::bigint AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                            "WHERE c.relkind IN ('r', 'm') AND n.nspname NOT IN ('pg_catalog', 'information_schema') "
+                            "ORDER BY 3 DESC LIMIT 5", 5)
+        return EngineResources(
+            version=base["version"], uptime_seconds=_int(base["up"]), queries_limit=_int(base["max_conn"]),
+            data_size_mb=_num(size.get("b"), _MB), queries_running=_int(act.get("n")), temp_written_mb=_num(tmp.get("b"), _MB),
+            largest_tables=[{"name": r["t"] if r["s"] == "public" else f"{r['s']}.{r['t']}",
+                             "size_mb": _num(r["b"], _MB), "rows": _int(r["n"])} for r in tables])
+
 
 def _pg_params(params: Optional[dict]) -> Optional[dict]:
     if not params:
@@ -401,6 +484,7 @@ def _pg_params(params: Optional[dict]) -> Optional[dict]:
 
 class ClickHouseDriver(QueryDriver):
     engine = "clickhouse"
+    engine_label = "ClickHouse"
 
     def _request(self, sql: str, params: dict, settings: dict) -> urllib.request.Request:
         cfg = self.config
@@ -477,6 +561,39 @@ class ClickHouseDriver(QueryDriver):
                         "ORDER BY position", {"d": table.database or "default", "t": table.name}, timeout_s=10)
         return [ColumnInfo(r["name"], r["type"], column_kind(r["type"])) for r in rows]
 
+    def resources(self):
+        base = self.run("SELECT version() AS version, uptime() AS up", timeout_s=RESOURCES_TIMEOUT_S)[0]
+        # The server compares its limit with the larger of what it has counted
+        # and what the process really holds, so that is what is shown.
+        mem = self._row("SELECT greatest((SELECT value FROM system.metrics WHERE metric = 'MemoryTracking'), "
+                        "(SELECT toInt64(value) FROM system.asynchronous_metrics WHERE metric = 'MemoryResident')) AS b")
+        limits = {r["name"]: r["value"] for r in self._rows(
+            "SELECT name, value FROM system.server_settings WHERE name IN ('max_server_memory_usage', 'max_concurrent_queries')", 2)}
+        # Less this query itself.
+        running = self._row("SELECT greatest(value - 1, 0) AS n FROM system.metrics WHERE metric = 'Query'")
+        disk = self._row("SELECT sum(total_space) AS total, sum(free_space) AS free FROM system.disks WHERE type ILIKE 'local'")
+        size = self._row("SELECT sum(bytes_on_disk) AS b FROM system.parts WHERE active")
+        # system.errors has a row only for errors that happened, so a readable
+        # table without the row means none.
+        seen = self._row("SELECT sumIf(value, name = 'MEMORY_LIMIT_EXCEEDED') AS mem, "
+                         "toUnixTimestamp(maxIf(last_error_time, name = 'MEMORY_LIMIT_EXCEEDED')) AS at, "
+                         "sumIf(value, name = 'TOO_MANY_SIMULTANEOUS_QUERIES') AS busy FROM system.errors")
+        tables = self._rows("SELECT concat(database, '.', table) AS t, sum(bytes_on_disk) AS b, sum(rows) AS n FROM system.parts "
+                            "WHERE active AND database != 'system' GROUP BY t ORDER BY b DESC LIMIT 5", 5)
+        at = _int(seen.get("at"))
+        limit = _num(limits.get("max_server_memory_usage"), _MB)
+        most = _int(limits.get("max_concurrent_queries"))
+        return EngineResources(
+            version=base["version"], uptime_seconds=_int(base["up"]),
+            memory_used_mb=_num(mem.get("b"), _MB), memory_limit_mb=limit or None,     # 0 means no limit
+            data_size_mb=_num(size.get("b"), _MB),
+            disk_total_gb=_num(disk.get("total"), _MB * 1024) or None,
+            disk_free_gb=_num(disk.get("free"), _MB * 1024) if _num(disk.get("total")) else None,
+            queries_running=_int(running.get("n")), queries_limit=most or None,
+            memory_errors=_int(seen.get("mem")), refused_busy=_int(seen.get("busy")),
+            last_memory_error_at=datetime.fromtimestamp(at, timezone.utc).isoformat() if at else None,
+            largest_tables=[{"name": r["t"], "size_mb": _num(r["b"], _MB), "rows": _int(r["n"])} for r in tables])
+
 
 def _ch_param(v: Any) -> str:
     if isinstance(v, (list, tuple, set)):
@@ -497,6 +614,7 @@ def _ch_literal(x: Any) -> str:
 
 class MySQLDriver(QueryDriver):
     engine = "mysql"
+    engine_label = "MySQL"
 
     def _connect(self, timeout_s: int):
         try:
@@ -564,6 +682,27 @@ class MySQLDriver(QueryDriver):
             r = {k.lower(): v for k, v in r.items()}
             out.append(ColumnInfo(r["column_name"], r["column_type"], column_kind(r["column_type"])))
         return out
+
+    def resources(self):
+        base = self.run("SELECT VERSION() AS version, @@max_connections AS max_conn", timeout_s=RESOURCES_TIMEOUT_S)[0]
+        status = {str(r["variable_name"]).lower(): r["value"] for r in self._rows(
+            "SHOW GLOBAL STATUS WHERE Variable_name IN ('Uptime', 'Threads_running', 'Connection_errors_max_connections')", 10)}
+        mem = self._row("SELECT total_allocated AS b FROM sys.`x$memory_global_total`")
+        # Out of memory, out of sort memory, out of resources.
+        errs = self._row("SELECT SUM(SUM_ERROR_RAISED) AS n, UNIX_TIMESTAMP(MAX(LAST_SEEN)) AS at_ FROM "
+                         "performance_schema.events_errors_summary_global_by_error WHERE ERROR_NUMBER IN (1037, 1038, 1041)")
+        not_system = "table_schema NOT IN ('mysql', 'sys', 'performance_schema', 'information_schema')"
+        size = self._row(f"SELECT SUM(data_length + index_length) AS b FROM information_schema.tables WHERE {not_system}")
+        tables = self._rows("SELECT CONCAT(table_schema, '.', table_name) AS t, data_length + index_length AS b, table_rows AS n "
+                            f"FROM information_schema.tables WHERE {not_system} AND table_type = 'BASE TABLE' ORDER BY 2 DESC LIMIT 5", 5)
+        at, running = _int(errs.get("at_")), _int(status.get("threads_running"))
+        return EngineResources(
+            version=base["version"], uptime_seconds=_int(status.get("uptime")), queries_limit=_int(base["max_conn"]),
+            queries_running=None if running is None else max(0, running - 1),          # less this one
+            memory_used_mb=_num(mem.get("b"), _MB), data_size_mb=_num(size.get("b"), _MB),
+            memory_errors=_int(errs.get("n")), last_memory_error_at=datetime.fromtimestamp(at, timezone.utc).isoformat() if at else None,
+            refused_busy=_int(status.get("connection_errors_max_connections")),
+            largest_tables=[{"name": r["t"], "size_mb": _num(r["b"], _MB), "rows": _int(r["n"])} for r in tables])
 
 
 DRIVERS: dict[str, type[QueryDriver]] = {
@@ -655,6 +794,6 @@ def engine_available(engine: str, pg_cursor) -> tuple[bool, str]:
 
 __all__ = [
     "AGGREGATIONS", "ColumnInfo", "ConnectionMissing", "DEFAULT_MAX_ROWS", "DEFAULT_TIMEOUT_S", "DIALECTS",
-    "DRIVERS", "Dialect", "QueryDriver", "QueryError", "TableRef", "column_kind", "dialect_for",
+    "DRIVERS", "Dialect", "EngineResources", "QueryDriver", "QueryError", "ResourcesNotSupported", "TableRef", "column_kind", "dialect_for",
     "engine_available", "get_driver", "register_driver", "valid_ident",
 ]

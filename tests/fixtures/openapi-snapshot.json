@@ -11,7 +11,7 @@
       "name": "MIT License",
       "url": "https://github.com/nousviz/nousviz-app/blob/main/LICENSE"
     },
-    "version": "1.0.0"
+    "version": "<volatile>"
   },
   "servers": [
     {
@@ -19739,6 +19739,167 @@
         "title": "DashboardsListResponse",
         "description": "GET /api/dashboards \u2014 every user-created dashboard, newest-first."
       },
+      "DatabaseFigures": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "uptime_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uptime Seconds"
+          },
+          "memory_used_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Used Mb"
+          },
+          "memory_limit_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Limit Mb"
+          },
+          "data_size_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Size Mb"
+          },
+          "disk_total_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Total Gb"
+          },
+          "disk_free_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Free Gb"
+          },
+          "queries_running": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queries Running"
+          },
+          "queries_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queries Limit",
+            "description": "Most queries, or connections where the engine limits those"
+          },
+          "memory_errors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Errors",
+            "description": "Times the database ran out of memory since it started"
+          },
+          "last_memory_error_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Memory Error At"
+          },
+          "refused_busy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused Busy",
+            "description": "Requests refused at the limit since it started"
+          },
+          "temp_written_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Written Mb",
+            "description": "Written to temporary files for lack of working memory"
+          },
+          "largest_tables": {
+            "items": {
+              "$ref": "#/components/schemas/DatabaseTableSize"
+            },
+            "type": "array",
+            "title": "Largest Tables"
+          }
+        },
+        "type": "object",
+        "title": "DatabaseFigures",
+        "description": "What a connected database says about its own load (P237). A field that\nis missing is not available from that engine or to the connection's user;\nit never means zero. Counters run since the database last started."
+      },
       "DatabaseSaveResponse": {
         "properties": {
           "ok": {
@@ -19852,6 +20013,104 @@
         ],
         "title": "DatabaseSettingsResponse",
         "description": "GET /api/settings/database \u2014 current Postgres config without password."
+      },
+      "DatabaseStat": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Connection id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engine_label": {
+            "type": "string",
+            "title": "Engine Label"
+          },
+          "on_this_server": {
+            "type": "boolean",
+            "title": "On This Server",
+            "description": "False when the connection points to another host"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "ok | off | unreachable | denied | timeout | not_supported | error"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why there are no figures"
+          },
+          "resources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseFigures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "engine",
+          "engine_label",
+          "on_this_server",
+          "state"
+        ],
+        "title": "DatabaseStat"
+      },
+      "DatabaseTableSize": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mb"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DatabaseTableSize"
       },
       "DataportPluginConfigResponse": {
         "properties": {},
@@ -25616,6 +25875,14 @@
             "type": "array",
             "title": "Indexes Largest",
             "description": "Top 20 by size"
+          },
+          "databases": {
+            "items": {
+              "$ref": "#/components/schemas/DatabaseStat"
+            },
+            "type": "array",
+            "title": "Databases",
+            "description": "Every database on the Connections page (P237)"
           }
         },
         "type": "object",
