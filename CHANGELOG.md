@@ -34,7 +34,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     of its plugin's sync.
   - Each worker has its own credential broker socket (`run/creds.sock`,
     `run/creds-1.sock`, ...) and its own heartbeat row (`jobs-worker`,
-    `jobs-worker-1`, ...). System → Health still reads `jobs-worker`.
+    `jobs-worker-1`, ...).
+  - System → Health, the "not syncing" banner, the Jobs page and the
+    SDK's `runner_status()` count the workers as one process, running
+    while any of them is. Health's "Background jobs" check and the Jobs
+    page's Running card say how many are running. Before this, the
+    first worker stopping read as "not running" while the second kept
+    running jobs. `GET /api/health/background` and `GET /api/jobs/dashboard`
+    have a new `workers_running` field.
   - `NOUSVIZ_JOBS_WORKERS` sets the number (1 goes back to one worker).
     pm2 keeps an app's instance count across reloads, so
     `scripts/update.sh` and `scripts/deploy-local.sh` now run

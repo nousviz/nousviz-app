@@ -24,6 +24,8 @@ export interface BackgroundStatus {
   alerts_stopped_for_seconds?: number | null;
   down: string[];
   not_reporting: string[];
+  /** Jobs-worker processes running now; worker_alive is true when any is. */
+  workers_running?: number;
   stopped_at: string | null;
   stopped_for_seconds: number | null;
   queued: number;

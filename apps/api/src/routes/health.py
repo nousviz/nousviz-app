@@ -787,7 +787,11 @@ async def record_health(
                 bg = _background.background_status(fresh=True)
                 if bg["known"]:
                     if bg["ok"]:
-                        checks.append({"id": "background_jobs", "status": "pass", "label": "Background jobs", "detail": "Running"})
+                        n_workers = int(bg.get("workers_running") or 0)
+                        detail = "Running" + (
+                            f" · {n_workers} job worker{'' if n_workers == 1 else 's'}" if n_workers else ""
+                        )
+                        checks.append({"id": "background_jobs", "status": "pass", "label": "Background jobs", "detail": detail})
                     else:
                         checks.append({
                             "id": "background_jobs", "status": "fail", "label": "Background jobs",

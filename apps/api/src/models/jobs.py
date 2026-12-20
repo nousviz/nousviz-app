@@ -226,6 +226,10 @@ class JobsDashboardResponse(BaseModel):
     cached vs fresh snapshot is being shown.
     """
     collected_at: str
+    workers_running: Optional[int] = Field(
+        default=None,
+        description="Jobs-worker processes running now (several can run; NOUSVIZ_JOBS_WORKERS). Null when unknown.",
+    )
     now: list[JobsDashboardNowItem]
     recent: list[JobsDashboardRecentItem]
     upcoming: list[JobsDashboardUpcomingItem]

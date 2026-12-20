@@ -328,10 +328,22 @@ def get_failing_jobs() -> list[FailingItem]:
 # ── Top-level dashboard ──────────────────────────────────────────────
 
 
+def _workers_running() -> Optional[int]:
+    """How many jobs-worker processes are running; None when unknown."""
+    try:
+        from .background_status import background_status
+        status = background_status()
+    except Exception as exc:
+        logger.warning("background status unavailable: %s", exc)
+        return None
+    return int(status.get("workers_running") or 0) if status.get("known") else None
+
+
 def get_dashboard() -> dict:
     """Compose all 4 sections into one snapshot for the API endpoint."""
     return {
         "collected_at": datetime.now(timezone.utc).isoformat(),
+        "workers_running": _workers_running(),
         "now": [asdict(item) for item in get_now_runs()],
         "recent": [asdict(item) for item in get_recent_runs(hours=12)],
         "upcoming": [asdict(item) for item in get_upcoming_runs(hours=6)],
