@@ -85,7 +85,7 @@ echo ""
 
 if $RESTART_ONLY; then
     step "Restarting PM2 on ${TARGET}..."
-    ssh "${TARGET}" "cd ${REMOTE_DIR} && pm2 reload ecosystem.config.js --update-env && pm2 save"
+    ssh "${TARGET}" "cd ${REMOTE_DIR} && pm2 reload ecosystem.config.js --update-env && bash scripts/pm2-jobs-workers.sh && pm2 save"
     ok "PM2 restarted"
 
     step "Health check..."
@@ -517,7 +517,7 @@ ok "nginx reloaded"
 # ── 6. Restart API processes ──────────────────────────────────────────
 
 step "Restarting PM2..."
-ssh "${TARGET}" "cd ${REMOTE_DIR} && pm2 reload ecosystem.config.js --update-env && pm2 save"
+ssh "${TARGET}" "cd ${REMOTE_DIR} && pm2 reload ecosystem.config.js --update-env && bash scripts/pm2-jobs-workers.sh && pm2 save"
 ok "PM2 restarted"
 
 # ── 7. Health check ───────────────────────────────────────────────────
