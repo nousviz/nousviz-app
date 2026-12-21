@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ## [Unreleased]
 
+### Added
+
+- **Favourite plugins.**
+  With many plugins installed, "Your Plugins" in the sidebar grew long and
+  was hard to scan. Each installed plugin now has a star button, on the
+  Installed page (beside the uninstall button) and on its Marketplace card. Starred plugins appear in a new "Favourites"
+  section above "Your Plugins" and keep a star beside their name there.
+  - Stored per user on the server, so favourites follow the user across
+    browsers: `GET /api/favourites/plugins`,
+    `PUT` and `DELETE /api/favourites/plugins/{plugin_id}`. Every signed-in
+    user can manage their own list; a favourite grants no access.
+  - New table `user_favorite_plugins` (migration 084, with a rollback file).
+  - No plugin changes: favourites are kept by the app, keyed by plugin id.
+  - Utility plugins keep their own "Utilities" section and cannot be starred.
+
 ### Fixed
 
 - **Saved dashboards list, save and chart again in local development.**
