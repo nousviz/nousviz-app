@@ -42,11 +42,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+import select
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Optional
 
@@ -642,6 +645,61 @@ def _run_hook_job(job: dict) -> None:
             )
 
 
+# Keep this much of each output stream; the run row stores only the tail.
+_OUTPUT_TAIL_CHARS = 64 * 1024
+
+
+class _TailReader:
+    """Drain one of the plugin's output pipes on a thread, keeping only its tail.
+
+    The worker used to read stdout/stderr only after the plugin exited. A
+    plugin that wrote more than the OS pipe buffer (about 64 KB on Linux)
+    blocked on its next write and never exited, so the run hung until the
+    timeout. Reading continuously removes that deadlock; keeping only the
+    tail bounds memory however much the plugin logs."""
+
+    def __init__(self, stream):
+        self._stream = stream
+        self._chunks: deque[bytes] = deque()
+        self._size = 0
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._drain, daemon=True)
+        self._thread.start()
+
+    def _drain(self) -> None:
+        try:
+            fd = self._stream.fileno()
+            while True:
+                # Return available bytes promptly; buffered read(4096) can
+                # wait for EOF when a descendant inherited the pipe.
+                ready, _, _ = select.select([fd], [], [], 0.05)
+                if not ready:
+                    if self._stop.is_set():
+                        return
+                    continue
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    return
+                with self._lock:
+                    self._chunks.append(chunk)
+                    self._size += len(chunk)
+                    while self._size - len(self._chunks[0]) >= _OUTPUT_TAIL_CHARS:
+                        self._size -= len(self._chunks.popleft())
+                # Keep draining after stop is set: only an empty pipe ends us,
+                # so a backlog is read in full rather than cut to one chunk.
+        except (OSError, ValueError):
+            pass  # pipe closed under us (process killed): keep what we have
+
+    def text(self, timeout: float = 0.25) -> str:
+        """Return captured output promptly, even when a descendant holds the pipe."""
+        self._stop.set()
+        self._thread.join(timeout)
+        with self._lock:
+            data = b"".join(self._chunks)[-_OUTPUT_TAIL_CHARS:]
+        return data.decode("utf-8", errors="replace")
+
+
 def _run_job(job: dict) -> None:
     """Run a single claimed job end-to-end."""
     run_id = job["id"]
@@ -722,12 +780,13 @@ def _run_job(job: dict) -> None:
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
             start_new_session=True,  # own process group — makes SIGTERM propagate
             pass_fds=broker_fds,
         )
     finally:
         _close_fds(broker_fds)  # the child has its copy; exactly once
+    out_reader = _TailReader(proc.stdout)
+    err_reader = _TailReader(proc.stderr)
 
     start = time.monotonic()
     cancel_requested_at: Optional[float] = None
@@ -744,7 +803,8 @@ def _run_job(job: dict) -> None:
         ret = proc.poll()
         if ret is not None:
             # Plugin exited on its own.
-            stdout, stderr = proc.communicate()
+            proc.wait()
+            stdout, stderr = out_reader.text(), err_reader.text()
             status = "success" if ret == 0 else "error"
 
             # If the plugin exited after we asked for cancel, record as cancelled

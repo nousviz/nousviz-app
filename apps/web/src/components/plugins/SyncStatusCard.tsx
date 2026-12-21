@@ -373,7 +373,7 @@ export default function SyncStatusCard({
 
   const cancelRun = async (runId: number) => {
     try {
-      const r = await apiFetch(`/api/jobs/runs/${runId}/cancel`, { method: "POST" });
+      const r = await apiFetch(`/api/jobs/${runId}/cancel`, { method: "POST" });
       if (r.ok) {
         await refreshStatus();
       }
