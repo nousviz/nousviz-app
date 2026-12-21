@@ -1082,22 +1082,29 @@ from datetime import datetime as _datetime, timezone as _timezone
 
 from ..services import server_resources as _server_res
 from ..services import postgres_resources as _pg_res
+from ..services import database_resources as _db_res
 from ..models.system import ResourcesResponse as _ResourcesResponse
 
 register_route("GET", "/api/system/resources", "system.audit")
 
 _RESOURCES_CACHE: dict = {"snapshot": None, "computed_at": 0.0}
 _RESOURCES_CACHE_TTL_S = 30.0
+# `?fresh=true` still asks every connected database (about ten queries each),
+# so it may not run again within this many seconds; the cached snapshot is
+# returned instead.
+_RESOURCES_FRESH_MIN_INTERVAL_S = 5.0
 
 
 def _collect_resources_snapshot() -> dict:
-    """Cold-path collector — runs server + postgres queries in parallel.
+    """Cold-path collector — runs server, postgres and connected-database queries in parallel.
     Returns a dict ready for JSON serialization."""
-    with _RPoolExec(max_workers=2) as ex:
+    with _RPoolExec(max_workers=3) as ex:
         f_server = ex.submit(_server_res.get_all)
         f_pg = ex.submit(_pg_res.get_all)
+        f_db = ex.submit(_db_res.get_all)
         server_snap = f_server.result()
         pg_snap = f_pg.result()
+        databases = f_db.result()
 
     return {
         "collected_at": _datetime.now(_timezone.utc).isoformat(),
@@ -1107,6 +1114,7 @@ def _collect_resources_snapshot() -> dict:
         "plugins": pg_snap["plugins"],
         "syncs": pg_snap["syncs"],
         "indexes_largest": pg_snap["indexes_largest"],
+        "databases": databases,
     }
 
 
@@ -1131,13 +1139,15 @@ def get_system_resources(
     + per-table + per-plugin + per-sync metrics in one call.
 
     Cached in-process for 30 seconds; pass `?fresh=true` to bypass the
-    cache and force a fresh collection.
+    cache and force a fresh collection (at most once every 5 seconds).
     """
     now = _time_for_resources.monotonic()
     cached = _RESOURCES_CACHE.get("snapshot")
     cached_age = now - _RESOURCES_CACHE.get("computed_at", 0.0)
 
     if cached is not None and cached_age < _RESOURCES_CACHE_TTL_S and not fresh:
+        return cached
+    if cached is not None and fresh and cached_age < _RESOURCES_FRESH_MIN_INTERVAL_S:
         return cached
 
     snap = _collect_resources_snapshot()
