@@ -20,6 +20,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - `GET /api/system/resources` has a new `databases` list. The other fields
     are unchanged.
 
+### Changed
+
+- **Two jobs-workers by default, so one long sync no longer holds up the
+  others.** One worker ran one job at a time for every plugin, so a
+  scraper that syncs for ~15 minutes at a time made every other plugin's
+  scheduled sync and "Sync now" wait behind it.
+  - A plugin still never runs two jobs at once. A worker skips a plugin
+    that already has a job running or being cancelled, under a short
+    database lock so two workers can't both start one. This keeps
+    `queue_after` runs in order, makes a `cancel_active` replacement
+    wait for the old run to stop, and never starts a hook in the middle
+    of its plugin's sync.
+  - Each worker has its own credential broker socket (`run/creds.sock`,
+    `run/creds-1.sock`, ...) and its own heartbeat row (`jobs-worker`,
+    `jobs-worker-1`, ...).
+  - System → Health, the "not syncing" banner, the Jobs page and the
+    SDK's `runner_status()` count the workers as one process, running
+    while any of them is. Health's "Background jobs" check and the Jobs
+    page's Running card say how many are running. Before this, the
+    first worker stopping read as "not running" while the second kept
+    running jobs. `GET /api/health/background` and `GET /api/jobs/dashboard`
+    have a new `workers_running` field.
+  - `NOUSVIZ_JOBS_WORKERS` sets the number (1 goes back to one worker).
+    pm2 keeps an app's instance count across reloads, so
+    `scripts/update.sh` and `scripts/deploy-local.sh` now run
+    `scripts/pm2-jobs-workers.sh`, which scales `jobs-worker` to that
+    number and saves the pm2 list. Run it by hand after any other kind
+    of update.
+
 ### Fixed
 
 - **Saved dashboards list, save and chart again in local development.**

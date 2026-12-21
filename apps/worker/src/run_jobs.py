@@ -13,6 +13,17 @@ Scheduler model:
     runs — they enqueue instead of executing inline when execution_mode
     is async.
 
+Several workers:
+  - PM2 starts NOUSVIZ_JOBS_WORKERS of these (default 2; ecosystem.config.js),
+    so one long sync doesn't hold up every other plugin's jobs. Each claim
+    takes a short advisory lock and skips any plugin that already has a job
+    running or being cancelled, so a plugin never runs two jobs at once,
+    whatever its concurrency_policy. See _CLAIM_SQL.
+  - Each instance runs its own credential broker on its own socket
+    (run/creds.sock, run/creds-1.sock, ...) and writes its own heartbeat
+    row (jobs-worker, jobs-worker-1, ...). PM2 gives the instance number
+    in NODE_APP_INSTANCE.
+
 Crash recovery:
   - On startup, the worker finds 'running' rows whose heartbeat_at is
     older than 2× their timeout and marks them as 'error' with a clear
@@ -206,33 +217,54 @@ def _cleanup_orphans_on_startup() -> None:
     _sweep_orphans(source_label="startup")
 
 
+# Claims from every worker process take this transaction-level advisory lock,
+# so two workers can't both see "nothing running" for the same plugin and
+# start two of its jobs. Held only for the claim statement; a claim is cheap.
+CLAIM_LOCK_KEY = 7_311_204_119  # arbitrary, fixed; unique to the job claim
+
+# The oldest queued row whose plugin has no job running or being cancelled.
+# job_ids that reach the queue are `sync:<plugin>` and `hook:<plugin>:<hook>`,
+# so the plugin is the second part. With one worker this was implied (it ran
+# one job at a time); with several it keeps a plugin's runs in order:
+# `queue_after` runs one after another, a `cancel_active` replacement waits
+# for the old run to stop, and a hook never starts in the middle of a sync.
+# A 'paused' run is not running (resume re-queues it), so it doesn't block.
+_CLAIM_SQL = """
+    UPDATE job_runs
+    SET status = 'running',
+        claimed_by = %s,
+        claimed_at = now(),
+        heartbeat_at = now()
+    WHERE id = (
+        SELECT q.id FROM job_runs q
+        WHERE q.status = 'queued'
+          AND NOT EXISTS (
+              SELECT 1 FROM job_runs r
+              WHERE r.status IN ('running', 'cancelling')
+                AND split_part(r.job_id, ':', 2) = split_part(q.job_id, ':', 2)
+          )
+        ORDER BY q.started_at
+        FOR UPDATE SKIP LOCKED
+        LIMIT 1
+    )
+    RETURNING id, job_id, source, started_at, details
+"""
+
+
+def _claim_one(cur, worker_id: str) -> Optional[tuple]:
+    """Claim one queued row on `cur` (caller commits). Safe with any number
+    of worker processes: see CLAIM_LOCK_KEY and _CLAIM_SQL."""
+    cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_KEY,))
+    cur.execute(_CLAIM_SQL, (worker_id,))
+    return cur.fetchone()
+
+
 def _claim_next_job() -> Optional[dict]:
     """Atomically claim one queued row. Returns None if none available."""
     try:
         with get_pg_conn() as conn:
             cur = conn.cursor()
-            # FOR UPDATE SKIP LOCKED: if another worker is claiming the same
-            # row at the same time, each of us takes a different row. No
-            # contention, no double-claim.
-            cur.execute(
-                """
-                UPDATE job_runs
-                SET status = 'running',
-                    claimed_by = %s,
-                    claimed_at = now(),
-                    heartbeat_at = now()
-                WHERE id = (
-                    SELECT id FROM job_runs
-                    WHERE status = 'queued'
-                    ORDER BY started_at
-                    FOR UPDATE SKIP LOCKED
-                    LIMIT 1
-                )
-                RETURNING id, job_id, source, started_at, details
-                """,
-                (WORKER_ID,),
-            )
-            row = cur.fetchone()
+            row = _claim_one(cur, WORKER_ID)
             conn.commit()
             if not row:
                 return None
@@ -359,13 +391,42 @@ def _write_heartbeat(run_id: int) -> None:
         logger.warning(f"heartbeat update failed for run {run_id}: {e}")
 
 
+def _instance_number() -> int:
+    """Which of several jobs-workers this is. PM2 numbers an app's
+    instances from 0 in NODE_APP_INSTANCE; a worker started by hand has
+    no number and counts as 0."""
+    raw = os.environ.get("NODE_APP_INSTANCE", "").strip()
+    return int(raw) if raw.isdigit() else 0
+
+
+def _heartbeat_name() -> str:
+    """The process_heartbeats row this worker writes. Instance 0 keeps the
+    `jobs-worker` row the health page reads; each further instance writes
+    its own row, so the instances don't overwrite each other's start time."""
+    n = _instance_number()
+    return _background.JOBS_WORKER if n == 0 else f"{_background.JOBS_WORKER}-{n}"
+
+
+def _instance_socket_path(base: str) -> str:
+    """The credential broker socket for this instance. Each worker runs its
+    own broker and hands its own socket to the subprocesses it starts; two
+    workers on one path would unlink and take over each other's socket, and
+    a subprocess would then reach a broker that doesn't know its token.
+    Instance 0 keeps `base` (creds.sock); instance n uses creds-n.sock."""
+    n = _instance_number()
+    if n == 0:
+        return base
+    p = Path(base)
+    return str(p.with_name(f"{p.stem}-{n}{p.suffix}"))
+
+
 def _beat_process() -> None:
     """B350: record that this worker process is alive, at most once every
     30 seconds. Called from the idle poll loop and from the loop that waits
     on a sync subprocess, so an idle worker and a busy one both report.
     Never raises."""
     _background.beat(
-        _background.JOBS_WORKER,
+        _heartbeat_name(),
         min_interval_sec=_background.BEAT_INTERVAL_SEC,
     )
 
@@ -919,7 +980,7 @@ def main() -> None:
     global _broker
     try:
         from apps.worker.src.credential_broker import CredentialBroker, DEFAULT_SOCKET_PATH
-        socket_path = os.environ.get("NOUSVIZ_CREDS_SOCKET", DEFAULT_SOCKET_PATH)
+        socket_path = _instance_socket_path(os.environ.get("NOUSVIZ_CREDS_SOCKET", DEFAULT_SOCKET_PATH))
         _broker = CredentialBroker(socket_path=socket_path)
         _broker.start()
         logger.info(f"credential broker listening on {socket_path}")

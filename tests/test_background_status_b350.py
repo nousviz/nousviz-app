@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -51,13 +52,27 @@ class _Cursor:
             db["writes"].append(params)
             self._rows = []
         elif "FROM process_heartbeats" in text:
-            self._rows = [
+            rows = [
                 (name, f"host:{i}", NOW - timedelta(days=1), NOW - timedelta(seconds=age), age)
                 for i, (name, age) in enumerate(db["beats"].items())
-                if "WHERE process IN" not in text or name in ("scheduler", "jobs-worker")
             ]
-            if "WHERE process IN" in text:   # the SDK asks for three columns
-                self._rows = [(r[0], r[3], r[4]) for r in self._rows]
+            if "GROUP BY" in text:
+                # The SDK: the scheduler, and every jobs-worker instance as one
+                # process (its freshest row), three columns.
+                assert "process ~ '^jobs-worker(-[0-9]+)?$'" in text
+                grouped: dict[str, tuple] = {}
+                for name, _inst, _start, seen, age in rows:
+                    if name == "scheduler":
+                        key = "scheduler"
+                    elif re.match(r"^jobs-worker(-[0-9]+)?$", name):
+                        key = "jobs-worker"
+                    else:
+                        continue
+                    if key not in grouped or age < grouped[key][2]:
+                        grouped[key] = (key, seen, age)
+                self._rows = list(grouped.values())
+            else:
+                self._rows = rows
         elif "FROM sync_schedule_registry" in text:
             self._rows = [(db.get("registry_age"),)]
         elif "FROM job_runs WHERE status = 'queued'" in text:
@@ -145,6 +160,55 @@ def test_each_process_has_its_own_limit(use_db, process, age, alive):
     beats[process] = age
     use_db(beats=beats)
     assert _by_name(bg.background_status())[process]["alive"] is alive
+
+
+# ── Several jobs-workers (NOUSVIZ_JOBS_WORKERS) ──────────────────────
+
+
+def test_two_running_workers_are_counted(use_db):
+    use_db(beats={"scheduler": 10, "jobs-worker": 5, "jobs-worker-1": 20, "alerts": 600})
+    s = bg.background_status()
+    assert s["ok"] is True and s["worker_alive"] is True and s["workers_running"] == 2
+    assert [p["process"] for p in s["processes"]] == ["scheduler", "jobs-worker", "alerts"]
+    assert _by_name(s)["jobs-worker"]["age_seconds"] == 5
+
+
+def test_the_first_worker_stopping_is_not_an_outage_while_another_runs(use_db):
+    """The false alarm this guards: only `jobs-worker` was read, so a stopped
+    first instance said "nothing is syncing" while the second ran jobs."""
+    use_db(beats={"scheduler": 10, "jobs-worker": 4000, "jobs-worker-1": 15, "alerts": 600})
+    s = bg.background_status()
+    assert s["ok"] is True and s["worker_alive"] is True and s["down"] == []
+    assert s["workers_running"] == 1
+    assert _by_name(s)["jobs-worker"]["age_seconds"] == 15        # the freshest stands for them all
+
+
+def test_a_stopped_second_worker_shows_in_the_count(use_db):
+    use_db(beats={"scheduler": 10, "jobs-worker": 10, "jobs-worker-1": 4000, "alerts": 600})
+    s = bg.background_status()
+    assert s["ok"] is True and s["workers_running"] == 1
+
+
+def test_every_worker_stopped_is_an_outage_since_the_last_one(use_db):
+    use_db(beats={"scheduler": 10, "jobs-worker": 9000, "jobs-worker-1": 4000, "alerts": 600})
+    s = bg.background_status()
+    assert s["ok"] is False and s["down"] == ["jobs-worker"] and s["workers_running"] == 0
+    assert s["stopped_for_seconds"] == 4000
+
+
+def test_only_worker_rows_count_as_workers(use_db):
+    use_db(beats={"scheduler": 10, "jobs-worker-x": 1, "jobs-workers": 1, "my-jobs-worker-1": 1, "alerts": 600})
+    s = bg.background_status()
+    assert s["workers_running"] == 0 and s["worker_alive"] is False
+    assert "jobs-worker" in s["not_reporting"]
+
+
+def test_the_jobs_dashboard_reports_the_worker_count(monkeypatch):
+    from apps.api.src.services import job_dashboard
+    monkeypatch.setattr(bg, "background_status", lambda **_k: {"known": True, "workers_running": 2})
+    assert job_dashboard._workers_running() == 2
+    monkeypatch.setattr(bg, "background_status", lambda **_k: {"known": False, "workers_running": 0})
+    assert job_dashboard._workers_running() is None
 
 
 def test_the_limits_are_the_ones_the_ticket_names():
@@ -562,6 +626,15 @@ def test_runner_status_says_the_same_as_core(sdk_db):
     sdk_db(beats={"scheduler": 10, "jobs-worker": 4000})
     s = jobs.runner_status()
     assert s["worker_alive"] is False and s["ok"] is False
+
+
+def test_runner_status_counts_any_running_worker(sdk_db):
+    from nousviz_sdk import jobs
+    sdk_db(beats={"scheduler": 10, "jobs-worker": 4000, "jobs-worker-1": 12})
+    s = jobs.runner_status()
+    assert s["worker_alive"] is True and s["ok"] is True
+    sdk_db(beats={"scheduler": 10, "jobs-worker": 4000, "jobs-worker-1": 5000})
+    assert jobs.runner_status()["worker_alive"] is False
 
 
 def test_runner_status_uses_cores_limits():

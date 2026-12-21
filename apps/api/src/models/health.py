@@ -145,7 +145,10 @@ class ConnectionHealthResponse(BaseModel):
 
 class BackgroundProcess(BaseModel):
     """One background process, as last reported in process_heartbeats."""
-    process: str = Field(..., description="'scheduler' | 'jobs-worker' | 'alerts'.")
+    process: str = Field(
+        ...,
+        description="'scheduler' | 'jobs-worker' | 'alerts'. 'jobs-worker' stands for every worker instance: the one heard from most recently.",
+    )
     alive: bool = Field(..., description="True iff it reported within threshold_seconds.")
     reported: bool = Field(default=True, description="False when the process has never written a heartbeat (it runs code from before v1.2.0, or has never run).")
     last_seen_at: Optional[str] = Field(default=None, description="ISO time of the last report. Null when it has never reported.")
@@ -185,6 +188,13 @@ class BackgroundStatusResponse(BaseModel):
         description="ISO time the processes in `down` were last seen. Null when ok, or when one of them has never reported.",
     )
     stopped_for_seconds: Optional[int] = None
+    workers_running: int = Field(
+        default=0,
+        description=(
+            "Jobs-worker processes that reported within the threshold. Several can run "
+            "(NOUSVIZ_JOBS_WORKERS); worker_alive is true when any of them is running."
+        ),
+    )
     queued: int = Field(..., description="Runs waiting in the queue.")
     oldest_queued_seconds: Optional[int] = Field(default=None, description="How long the oldest queued run has waited. Null when none is queued.")
     processes: list[BackgroundProcess]

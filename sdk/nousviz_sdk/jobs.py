@@ -232,12 +232,17 @@ def runner_status(*, fresh: bool = False) -> dict:
             cur.execute("SELECT to_regclass('public.process_heartbeats') IS NOT NULL")
             has_table = bool(cur.fetchone()[0])
             if has_table:
+                # Several jobs-workers can run: the first writes `jobs-worker`,
+                # instance n writes `jobs-worker-n`. They count as one process,
+                # alive when any of them is; the freshest row stands for them all.
                 cur.execute(
                     """
-                    SELECT process, last_seen_at,
-                           EXTRACT(EPOCH FROM (now() - last_seen_at))::bigint
+                    SELECT CASE WHEN process = 'scheduler' THEN 'scheduler' ELSE 'jobs-worker' END,
+                           max(last_seen_at),
+                           min(EXTRACT(EPOCH FROM (now() - last_seen_at)))::bigint
                     FROM process_heartbeats
-                    WHERE process IN ('scheduler', 'jobs-worker')
+                    WHERE process = 'scheduler' OR process ~ '^jobs-worker(-[0-9]+)?$'
+                    GROUP BY 1
                     """
                 )
                 limits = {"scheduler": _SCHEDULER_ALIVE_SEC, "jobs-worker": _WORKER_ALIVE_SEC}

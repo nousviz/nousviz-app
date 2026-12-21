@@ -100,7 +100,7 @@ If `NOUSVIZ_ENCRYPTION_KEY` is compromised:
 ### Credential delivery via broker (P208)
 
 - Decrypted plugin credentials never enter subprocess `os.environ` and never appear in `/proc/<pid>/environ`
-- The jobs-worker runs a Unix domain socket credential broker (`<repo>/run/creds.sock`, mode 0700) that decrypts credentials in the worker process and delivers them to plugin subprocesses over the socket
+- The jobs-worker runs a Unix domain socket credential broker (`<repo>/run/creds.sock`, mode 0700) that decrypts credentials in the worker process and delivers them to plugin subprocesses over the socket. With several workers each has its own broker and socket (`creds.sock`, `creds-1.sock`, ...) and hands its own to the subprocesses it starts
 - Each subprocess gets a single-use authentication token (32 bytes, 30s TTL) scoped to one plugin id
 - A compromised plugin that exfiltrates its token gains nothing: it's already consumed by the time the subprocess has fetched its credentials
 - `NOUSVIZ_ENCRYPTION_KEY` exists only in the API and worker processes; never in a plugin subprocess

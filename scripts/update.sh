@@ -160,6 +160,8 @@ pm2 reload health-monitor --update-env 2>/dev/null || true
 # runs again at its next scheduled time.
 pm2 reload scheduler --update-env 2>/dev/null || warn "scheduler not restarted (pm2 status)"
 pm2 reload jobs-worker --update-env 2>/dev/null || warn "jobs-worker not restarted (pm2 status)"
+# Run NOUSVIZ_JOBS_WORKERS workers (default 2): a reload keeps pm2's old count.
+bash scripts/pm2-jobs-workers.sh | sed 's/^/  /'
 sudo nginx -t 2>/dev/null && sudo systemctl reload nginx 2>/dev/null && ok "Nginx reloaded" || warn "Nginx reload skipped"
 
 # B350: say so when pm2 is not set to start at boot. Without the systemd

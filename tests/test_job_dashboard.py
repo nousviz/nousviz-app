@@ -259,9 +259,11 @@ def test_get_dashboard_returns_four_sections_shape(monkeypatch):
 
     # 4 empty result sets — one per section query.
     monkeypatch.setattr(dash, "get_pg_conn", _fake_pg([[], [], [], []]))
+    monkeypatch.setattr(dash, "_workers_running", lambda: 2)
 
     result = dash.get_dashboard()
-    assert set(result.keys()) == {"collected_at", "now", "recent", "upcoming", "failing"}
+    assert set(result.keys()) == {"collected_at", "workers_running", "now", "recent", "upcoming", "failing"}
+    assert result["workers_running"] == 2
     assert result["now"] == []
     assert result["recent"] == []
     assert result["upcoming"] == []

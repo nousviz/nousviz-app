@@ -263,7 +263,7 @@ Syncs and alerts are not run by the web app. They are run by separate background
 | Process | What it does | If it is not running |
 |---|---|---|
 | `scheduler` | Queues each plugin's sync at its scheduled time | No scheduled sync starts |
-| `jobs-worker` | Runs the queued syncs | "Sync now" stays queued and never starts |
+| `jobs-worker` | Runs the queued syncs (two of them by default) | "Sync now" stays queued and never starts |
 | `alerts` | Checks alert rules every hour | No alert is sent |
 
 A server restart is the normal way these stop. The app itself can stay online while they are down, so nothing looks broken; data just stops updating. From v1.2.0 the product says so itself:
@@ -280,7 +280,7 @@ A server restart is the normal way these stop. The app itself can stay online wh
 pm2 status
 ```
 
-`api`, `scheduler` and `jobs-worker` must be `online`. `alerts`, `health-monitor`, `snapshot-resources` and `retention-cleanup` run on a timer and show `stopped` between runs; that is normal.
+`api`, `scheduler` and `jobs-worker` must be `online`. `jobs-worker` is listed twice: two workers run the queued jobs, so one long sync doesn't hold up other plugins (a plugin still never runs two jobs at once). Set `NOUSVIZ_JOBS_WORKERS` to change the number, then run `bash scripts/pm2-jobs-workers.sh`; `scripts/update.sh` runs it too. `alerts`, `health-monitor`, `snapshot-resources` and `retention-cleanup` run on a timer and show `stopped` between runs; that is normal.
 
 **Restore the processes** when `scheduler` or `jobs-worker` is missing from the list:
 

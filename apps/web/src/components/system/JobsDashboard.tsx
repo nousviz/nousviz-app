@@ -100,6 +100,8 @@ interface FailingItem {
 
 interface DashboardResponse {
   collected_at: string;
+  /** Jobs-worker processes running now; several can run. Absent when unknown. */
+  workers_running?: number | null;
   now: NowItem[];
   recent: RecentItem[];
   upcoming: UpcomingItem[];
@@ -497,6 +499,9 @@ export default function JobsDashboard() {
 
   const stuckCount = sectionRows.stuck.length;
   const runningCount = rollup.reduce((s, p) => s + p.running.length, 0);
+  const workers = data?.workers_running;
+  const workersLabel =
+    workers == null ? undefined : `on ${workers} job worker${workers === 1 ? "" : "s"}`;
   const queuedCount = rollup.reduce((s, p) => s + p.queued.length, 0);
   // B350: the API flags queued runs when no jobs worker is running.
   const noWorker = (data?.now ?? []).some((n) => n.waiting_for_worker === true);
@@ -567,7 +572,11 @@ export default function JobsDashboard() {
           label="Running"
           value={runningCount.toString()}
           tone={runningCount > 0 ? "text-info-foreground" : "text-foreground"}
-          tooltip="Jobs actively executing right now (worker has claimed and is running them)."
+          sub={workersLabel}
+          tooltip={
+            "Jobs actively executing right now (worker has claimed and is running them). " +
+            "Each job worker runs one job at a time; one plugin never runs two jobs at once."
+          }
         />
         <KpiCard
           icon={<Hourglass className={cn("w-4 h-4", queuedCount > 0 ? "text-warning-foreground" : "text-muted-foreground")} />}
@@ -880,12 +889,15 @@ function KpiCard({
   value,
   tone,
   tooltip,
+  sub,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   tone: string;
   tooltip?: string;
+  /** A short second line under the value. */
+  sub?: string;
 }) {
   return (
     <div
@@ -900,6 +912,7 @@ function KpiCard({
           {label}
         </p>
         <p className={cn("text-sm font-display truncate", tone)}>{value}</p>
+        {sub && <p className="text-[11px] text-muted-foreground truncate">{sub}</p>}
       </div>
     </div>
   );

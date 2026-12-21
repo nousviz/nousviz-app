@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import socket
 import threading
 import time
@@ -49,6 +50,12 @@ ALIVE_THRESHOLD_SEC: dict[str, int] = {
     JOBS_WORKER: 90,
     ALERTS: 7200,
 }
+
+# Several jobs-workers can run (NOUSVIZ_JOBS_WORKERS, PM2 instances). The
+# first writes the `jobs-worker` row, instance n writes `jobs-worker-n`
+# (apps/worker/src/run_jobs.py, _heartbeat_name). Together they are one
+# process here: alive when any of them reported within the threshold.
+_WORKER_ROW = re.compile(rf"^{re.escape(JOBS_WORKER)}(?:-\d+)?$")
 
 # The processes whose absence means "nothing is syncing". The alert runner
 # is reported but does not decide `ok`: an install may run no alerts.
@@ -172,6 +179,13 @@ def _read() -> dict:
         )
         queued, oldest = cur.fetchone()
 
+    # Every jobs-worker instance's row; the one heard from most recently
+    # stands for them all, and the count says how many are running.
+    worker_rows = [r for name, r in rows.items() if _WORKER_ROW.match(name)]
+    if worker_rows:
+        rows[JOBS_WORKER] = min(worker_rows, key=lambda r: r[3])
+    workers_running = sum(1 for r in worker_rows if r[3] < ALIVE_THRESHOLD_SEC[JOBS_WORKER])
+
     processes = []
     for name in (SCHEDULER, JOBS_WORKER, ALERTS):
         row = rows.get(name)
@@ -236,6 +250,7 @@ def _read() -> dict:
         "not_reporting": not_reporting,
         "stopped_at": stopped_at,
         "stopped_for_seconds": stopped_for,
+        "workers_running": workers_running,
         "queued": int(queued or 0),
         "oldest_queued_seconds": int(oldest or 0) if queued else None,
         "processes": processes,

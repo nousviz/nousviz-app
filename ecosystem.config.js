@@ -11,6 +11,16 @@
 
 const APP_DIR = process.env.NOUSVIZ_DIR || __dirname;
 
+// How many jobs-workers to run: NOUSVIZ_JOBS_WORKERS, default 2. Anything that
+// is not a whole number of at least 1 means 1. scripts/pm2-jobs-workers.sh
+// applies the same rule to an install that is already running (pm2 keeps the
+// instance count across reloads).
+const JOBS_WORKERS = (() => {
+  const raw = process.env.NOUSVIZ_JOBS_WORKERS;
+  if (raw === undefined || raw === "") return 2;
+  return /^\d+$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
+})();
+
 module.exports = {
   apps: [
     // ── FastAPI backend ────────────────────────────────────────────
@@ -111,12 +121,23 @@ module.exports = {
     // autorestart: true — worker should always be running. PM2 respawns
     // on crash; on restart the worker marks any orphaned 'running' rows
     // as error.
+    //
+    // instances: two workers by default, so a long plugin sync (a scraper
+    // can run ~15 minutes at a time) doesn't hold up every other plugin's
+    // jobs. A plugin still never runs two jobs at once: each claim skips a
+    // plugin that already has one running (run_jobs.py, _CLAIM_SQL). Set
+    // NOUSVIZ_JOBS_WORKERS=1 to go back to a single worker; an install that
+    // is already running needs scripts/pm2-jobs-workers.sh (update.sh runs
+    // it). merge_logs keeps one pair of log files for all instances.
     {
       name: "jobs-worker",
       cwd: APP_DIR,
       script: ".venv/bin/python3",
       args: "apps/worker/src/run_jobs.py",
       interpreter: "none",
+      exec_mode: "fork",
+      instances: JOBS_WORKERS,
+      merge_logs: true,
       autorestart: true,
       max_restarts: 10,
       min_uptime: 10000,
