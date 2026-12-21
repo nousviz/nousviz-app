@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ _CHATTY = (
 
 def _spawn(code: str) -> subprocess.Popen:
     return subprocess.Popen([sys.executable, "-c", code],
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 def test_chatty_plugin_exits_instead_of_hanging():
@@ -56,3 +57,56 @@ def test_quiet_plugin_output_is_complete():
     proc.wait(timeout=30)
     assert out.text() == "hello\n"
     assert err.text() == "warn\n"
+
+
+def test_invalid_utf8_does_not_stop_pipe_drain():
+    code = (
+        "import os\n"
+        "for _ in range(20000): os.write(1, b'x' * 64)\n"
+        "for _ in range(20000): os.write(2, b'y' * 64)\n"
+        "os.write(1, b'\\xff')\n"
+        "os.write(2, b'\\xfe')\n"
+    )
+    proc = _spawn(code)
+    out, err = _TailReader(proc.stdout), _TailReader(proc.stderr)
+    assert proc.wait(timeout=10) == 0
+    assert "\ufffd" in out.text()
+    assert "\ufffd" in err.text()
+
+
+def test_inherited_pipe_does_not_delay_or_hide_parent_tail():
+    # The child keeps both descriptors open after the plugin exits. The
+    # parent's final lines must be captured without waiting for child EOF.
+    code = (
+        "import subprocess, sys\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(2)'])\n"
+        "print('final stdout line', flush=True)\n"
+        "print('final error line', file=sys.stderr, flush=True)\n"
+    )
+    proc = _spawn(code)
+    out, err = _TailReader(proc.stdout), _TailReader(proc.stderr)
+    assert proc.wait(timeout=5) == 0
+    started = time.monotonic()
+    stdout, stderr = out.text(), err.text()
+    assert time.monotonic() - started < 1
+    assert "final stdout line" in stdout
+    assert "final error line" in stderr
+
+
+def test_backlog_in_pipe_is_fully_read_after_stop():
+    # text() was called while ~50 KB still sat unread in the pipe: the tail
+    # (where the error message usually is) must survive, not just one chunk.
+    import collections
+    import threading
+    proc = subprocess.Popen(
+        [sys.executable, "-c",
+         "import os; os.write(1, b'a' * 50000); os.write(1, b'END\\n')"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc.wait(timeout=10)
+    r = _TailReader.__new__(_TailReader)
+    r._stream, r._chunks, r._size = proc.stdout, collections.deque(), 0
+    r._lock, r._stop = threading.Lock(), threading.Event()
+    r._stop.set()
+    r._thread = threading.Thread(target=r._drain, daemon=True)
+    r._thread.start()
+    assert r.text().endswith("END\n")

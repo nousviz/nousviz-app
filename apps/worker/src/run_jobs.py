@@ -42,12 +42,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+import select
 import signal
 import socket
 import subprocess
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Optional
 
@@ -658,25 +660,44 @@ class _TailReader:
 
     def __init__(self, stream):
         self._stream = stream
-        self._chunks: list[str] = []
+        self._chunks: deque[bytes] = deque()
         self._size = 0
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
         self._thread = threading.Thread(target=self._drain, daemon=True)
         self._thread.start()
 
     def _drain(self) -> None:
         try:
-            for chunk in iter(lambda: self._stream.read(4096), ""):
-                self._chunks.append(chunk)
-                self._size += len(chunk)
-                while self._size - len(self._chunks[0]) >= _OUTPUT_TAIL_CHARS:
-                    self._size -= len(self._chunks.pop(0))
+            fd = self._stream.fileno()
+            while True:
+                # Return available bytes promptly; buffered read(4096) can
+                # wait for EOF when a descendant inherited the pipe.
+                ready, _, _ = select.select([fd], [], [], 0.05)
+                if not ready:
+                    if self._stop.is_set():
+                        return
+                    continue
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    return
+                with self._lock:
+                    self._chunks.append(chunk)
+                    self._size += len(chunk)
+                    while self._size - len(self._chunks[0]) >= _OUTPUT_TAIL_CHARS:
+                        self._size -= len(self._chunks.popleft())
+                # Keep draining after stop is set: only an empty pipe ends us,
+                # so a backlog is read in full rather than cut to one chunk.
         except (OSError, ValueError):
             pass  # pipe closed under us (process killed): keep what we have
 
-    def text(self, timeout: float = 5.0) -> str:
-        """Everything kept so far, after the pipe has closed (or `timeout`)."""
+    def text(self, timeout: float = 0.25) -> str:
+        """Return captured output promptly, even when a descendant holds the pipe."""
+        self._stop.set()
         self._thread.join(timeout)
-        return "".join(self._chunks)[-_OUTPUT_TAIL_CHARS:]
+        with self._lock:
+            data = b"".join(self._chunks)[-_OUTPUT_TAIL_CHARS:]
+        return data.decode("utf-8", errors="replace")
 
 
 def _run_job(job: dict) -> None:
@@ -759,7 +780,6 @@ def _run_job(job: dict) -> None:
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
             start_new_session=True,  # own process group — makes SIGTERM propagate
             pass_fds=broker_fds,
         )

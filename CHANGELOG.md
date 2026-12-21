@@ -22,8 +22,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - The worker now drains both pipes on background threads while the plugin
     runs, keeping the last 64 KB of each; the run row still stores the same
     tails as before.
-  - Test: `tests/test_worker_output_pipe.py` (a child writing about 1 MB to
-    each pipe exits normally).
+  - Output is read as raw bytes and decoded leniently, so a byte that is not
+    valid text no longer stops the reader (which would bring the hang back).
+  - A plugin that leaves a child process running (a browser, for example)
+    no longer loses its last lines of output or adds a wait to each run: the
+    reader returns what the plugin wrote without waiting for the child to
+    close the pipe, and still reads any output left unread when the plugin
+    exits.
+  - Tests: `tests/test_worker_output_pipe.py` (a child writing about 1 MB to
+    each pipe exits normally; invalid bytes; an inherited pipe; a backlog
+    left in the pipe at exit).
   - Contributed by Ravi Kumar Avula.
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
