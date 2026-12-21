@@ -38,4 +38,25 @@ describe("DatabaseCard (P237)", () => {
     expect(text).toContain("The database can't be reached.");
     expect(text).not.toContain("Not available");
   });
+
+  const bar = (r: NonNullable<DatabaseStat["resources"]>) => {
+    show({ ...base, resources: r });
+    return host.querySelector('[aria-hidden="true"]')?.firstElementChild?.className ?? "";
+  };
+
+  it("colours memory green below 80%, amber from 80%, red from 95%", () => {
+    expect(bar({ memory_used_mb: 700, memory_limit_mb: 1000 })).toContain("bg-emerald-500");
+    expect(bar({ memory_used_mb: 800, memory_limit_mb: 1000 })).toContain("bg-amber-500");
+    expect(bar({ memory_used_mb: 950, memory_limit_mb: 1000 })).toContain("bg-red-500");
+  });
+
+  it("colours disk by how full it is: amber from 85%, red from 95%", () => {
+    expect(bar({ disk_total_gb: 100, disk_free_gb: 20 })).toContain("bg-emerald-500");
+    expect(bar({ disk_total_gb: 100, disk_free_gb: 15 })).toContain("bg-amber-500");
+    expect(bar({ disk_total_gb: 100, disk_free_gb: 5 })).toContain("bg-red-500");
+  });
+
+  it("shows no bar without a limit", () => {
+    expect(bar({ memory_used_mb: 700 })).toBe("");
+  });
 });
