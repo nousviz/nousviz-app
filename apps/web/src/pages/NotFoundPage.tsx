@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { Compass, Home, Search } from "lucide-react";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
 
 /**
  * Shown for any address inside the app that no route matches: an old
@@ -32,14 +33,14 @@ export default function NotFoundPage() {
       <div className="flex items-center justify-center gap-2">
         <Link
           to="/"
-          className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm flex items-center gap-2 hover:opacity-90 transition-opacity"
+          className={buttonVariants({ variant: "primary", size: "md" })}
         >
           <Home className="w-4 h-4" /> Go to Home
         </Link>
         <button
           type="button"
           onClick={openSearch}
-          className="h-9 px-4 rounded-md bg-secondary text-secondary-foreground text-sm flex items-center gap-2 hover:bg-secondary/80 transition-colors"
+          className={buttonVariants({ variant: "secondary", size: "md" })}
         >
           <Search className="w-4 h-4" /> Search pages
         </button>

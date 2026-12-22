@@ -41,6 +41,8 @@ import {
   userMessage,
   type BackgroundStatus,
 } from "@/lib/background-jobs";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -603,7 +605,7 @@ function IdleRow({
       </div>
       <button
         onClick={onTrigger}
-        className="h-8 px-4 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-secondary/80 transition-colors flex items-center gap-2 shrink-0"
+        className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
       >
         <RefreshCw className="w-3.5 h-3.5" />
         Sync Now
@@ -676,7 +678,7 @@ function ActiveRunRow({
         {current.status !== "cancelling" && (
           <button
             onClick={() => onCancel(current.run_id)}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-danger/20 hover:text-danger-foreground transition-colors flex items-center gap-1.5 shrink-0"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
           >
             <XCircle className="w-3.5 h-3.5" />
             Cancel
@@ -844,13 +846,13 @@ function ScheduleEditor({
             max={intervalUnit === "minutes" ? 59 : intervalUnit === "hours" ? 23 : 31}
             value={intervalValue}
             onChange={(e) => setIntervalValue(Math.max(1, parseInt(e.target.value, 10) || 1))}
-            className="w-16 h-7 px-2 rounded-md bg-background border border-border text-center text-foreground"
+            className={cn(inputVariants({ size: "xs" }), "w-16 text-center")}
             disabled={saving}
           />
           <select
             value={intervalUnit}
             onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)}
-            className="h-7 px-2 rounded-md bg-background border border-border text-foreground"
+            className={inputVariants({ size: "xs" })}
             disabled={saving}
           >
             <option value="minutes">Minutes</option>
@@ -866,7 +868,7 @@ function ScheduleEditor({
             onChange={(e) => setCronText(e.target.value)}
             placeholder={schedule.manifest_cron || "0 */6 * * *"}
             disabled={saving}
-            className="w-full h-7 px-2 rounded-md bg-background border border-border text-foreground font-mono-deck"
+            className={cn(inputVariants({ size: "xs" }), "w-full font-mono-deck")}
           />
           <p className="text-[11px] text-muted-foreground">
             5-field cron expression. Leave empty + save to clear the override.
@@ -879,7 +881,7 @@ function ScheduleEditor({
           type="button"
           onClick={save}
           disabled={saving}
-          className="h-7 px-3 rounded-md bg-primary text-xs text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+          className={buttonVariants({ variant: "primary", size: "sm" })}
         >
           {saving ? "Saving…" : "Save"}
         </button>
@@ -888,7 +890,7 @@ function ScheduleEditor({
             type="button"
             onClick={resetToDefault}
             disabled={saving}
-            className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
             Reset to default
           </button>

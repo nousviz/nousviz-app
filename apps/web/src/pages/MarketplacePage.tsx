@@ -19,6 +19,10 @@ import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/DataGuide";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import PluginAvatar from "@/components/plugins/PluginAvatar";
+import { badgeVariants } from "@/components/ui/Badge";
 
 type PluginCategory = "all" | "analytics" | "marketing" | "finance" | "monitoring" | "content" | "integration" | "premium";
 
@@ -77,7 +81,7 @@ function CommunityTrustModal({ pluginName, onConfirm, onCancel }: {
         <div className="flex items-center gap-3 pt-2">
           <button
             onClick={onCancel}
-            className="flex-1 h-9 rounded-md bg-secondary text-muted-foreground hover:text-foreground text-sm font-body transition-colors"
+            className={cn(buttonVariants({ variant: "secondary", size: "md" }), "flex-1")}
           >
             Cancel
           </button>
@@ -206,22 +210,15 @@ function PluginCard({
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
-          <div className={cn(
-            "h-10 w-10 rounded-lg flex items-center justify-center shrink-0",
-            isPremium ? "bg-warning/10 text-warning-foreground"
-              : plugin.installed ? "bg-success/10 text-success-foreground"
-              : featured ? "bg-primary/10 text-primary"
-              : "bg-info/10 text-info-foreground"
-          )}>
-            <Package className="w-5 h-5" />
-          </div>
+          {/* The plugin's own icon, like the Installed page; state shows as text and badges. */}
+          <PluginAvatar icon={plugin.icon} />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-display text-sm text-foreground">{plugin.display_name}</h3>
               {plugin.publisher?.verified && <CheckCircle2 className="w-3.5 h-3.5 text-info-foreground" />}
               {isPremium && <Lock className="w-3.5 h-3.5 text-warning-foreground" />}
               {isCommunity && (
-                <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning-foreground border border-warning/20">
+                <span className={badgeVariants({ tone: "warning" })}>
                   <Users className="w-2.5 h-2.5" /> community
                 </span>
               )}
@@ -243,7 +240,7 @@ function PluginCard({
       {plugin.tags && plugin.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-4">
           {plugin.tags.slice(0, 4).map((tag) => (
-            <span key={tag} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+            <span key={tag} className={badgeVariants({ tone: "neutral" })}>
               {tag}
             </span>
           ))}
@@ -364,13 +361,13 @@ export default function MarketplacePage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => navigate("/install-plugin")}
-              className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
+              className={buttonVariants({ variant: "primary", size: "md" })}
             >
               <Download className="w-3.5 h-3.5" /> Install Plugin
             </button>
             <button
               onClick={() => navigate("/build-a-plugin")}
-              className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className={buttonVariants({ variant: "secondary", size: "md" })}
             >
               Build a plugin <ArrowUpRight className="w-3 h-3" />
             </button>
@@ -383,7 +380,7 @@ export default function MarketplacePage() {
             placeholder="Search plugins…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-9 pl-9 pr-4 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+            className={cn(inputVariants({ size: "md" }), "w-full pl-9 pr-4")}
           />
         </div>
         <div className="flex items-center gap-2">
@@ -527,7 +524,7 @@ export default function MarketplacePage() {
         <div className="flex items-center justify-center gap-3">
           <button
             onClick={() => navigate("/build-a-plugin")}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             Plugin Developer Guide <ArrowUpRight className="w-3 h-3" />
           </button>

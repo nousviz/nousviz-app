@@ -32,6 +32,7 @@ import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { DataTable } from "@/components/ui/DataTable";
 import { MobileCard, MobileCardRow } from "@/components/ui/MobileCard";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface RetentionPolicyState {
   key: string;
@@ -222,7 +223,7 @@ export default function MaintenancePanel() {
           <button
             onClick={load}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh
@@ -558,14 +559,14 @@ export default function MaintenancePanel() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setConfirmRun(null)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={() => runPolicy(confirmRun.key)}
                 disabled={actionInFlight !== null}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 <Play className="w-3 h-3" />
                 Run now
@@ -598,14 +599,14 @@ export default function MaintenancePanel() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setConfirmRunAll(false)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={runAll}
                 disabled={actionInFlight !== null}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 <Play className="w-3 h-3" />
                 Run all
@@ -754,7 +755,7 @@ function DiagnosticAlertSubscriptionsSection() {
           <button
             onClick={load}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh
@@ -1190,7 +1191,7 @@ function JobRunAlertsSection() {
           <button
             onClick={load}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh
@@ -1565,14 +1566,14 @@ function JobRunAlertsSection() {
                   resetForm();
                 }}
                 disabled={actionInFlight === "create"}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={submitCreate}
                 disabled={actionInFlight === "create"}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 <Plus className="w-3 h-3" />
                 Create subscription
@@ -1607,14 +1608,14 @@ function JobRunAlertsSection() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setConfirmDelete(null)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={() => deleteSubscription(confirmDelete)}
                 disabled={actionInFlight !== null}
-                className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs hover:bg-destructive/90 disabled:opacity-50 flex items-center gap-1.5"
+                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
                 <Trash2 className="w-3 h-3" />
                 Delete

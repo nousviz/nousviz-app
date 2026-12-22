@@ -8,6 +8,8 @@
  */
 
 import { Clock } from "lucide-react";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface Props {
   name: string;
@@ -65,7 +67,7 @@ export default function CronInput({ name, value, onChange, required }: Props) {
         onChange={(e) => onChange(e.target.value)}
         placeholder="0 */6 * * *"
         required={required}
-        className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56 font-mono-deck"
+        className={cn(inputVariants({ size: "sm" }), "w-full sm:w-56 font-mono-deck")}
       />
       <p
         className={

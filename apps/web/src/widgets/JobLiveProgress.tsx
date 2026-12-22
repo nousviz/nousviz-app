@@ -14,6 +14,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { RefreshCw, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface ProgressData {
   pct?: number;
@@ -174,7 +175,7 @@ export default function JobLiveProgress({ pluginSlug }: { pluginSlug: string }) 
               e.stopPropagation();
               cancelRun();
             }}
-            className="h-7 px-2.5 rounded-md bg-secondary text-[11px] text-foreground hover:bg-danger/20 hover:text-danger-foreground transition-colors flex items-center gap-1 shrink-0"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
           >
             <XCircle className="w-3 h-3" />
             Cancel

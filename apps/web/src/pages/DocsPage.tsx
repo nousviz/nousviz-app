@@ -6,6 +6,8 @@ import DocsNav, { flatDocList, groupBySection, SECTION_ORDER, SECTION_LABELS, ty
 import DocsContent from "@/components/docs/DocsContent";
 import DocsToc from "@/components/docs/DocsToc";
 import DocsNavPrevNext from "@/components/docs/DocsNavPrevNext";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface DocContent {
   slug: string;
@@ -88,7 +90,7 @@ export default function DocsPage() {
             <select
               value={slug || ""}
               onChange={e => navigate(`/docs/${e.target.value}`)}
-              className="w-full h-10 px-3 pr-8 rounded-lg bg-card border border-border text-sm text-foreground appearance-none focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "lg" }), "w-full pr-8 appearance-none")}
             >
               {SECTION_ORDER.map(section => {
                 const sectionDocs = groups[section];

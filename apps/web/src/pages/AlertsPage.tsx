@@ -8,6 +8,8 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AlertBuilder } from "@/components/alerts/AlertBuilder";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { buttonVariants } from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -177,19 +179,21 @@ export default function AlertsPage() {
       )}
 
       <div className="max-w-[1400px] space-y-6">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <p className="text-sm text-muted-foreground font-body">
-            Threshold and change alerts on any data source: Postgres, ClickHouse or MySQL.
-          </p>
-          {canWriteAlerts && (
-            <button
-              onClick={() => setShowCreate(true)}
-              className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> New Alert
-            </button>
-          )}
-        </div>
+        <PageHeader
+          description="Threshold and change alerts on any data source: Postgres, ClickHouse or MySQL."
+          actions={
+            <>
+              {canWriteAlerts && (
+                <button
+                  onClick={() => setShowCreate(true)}
+                  className={buttonVariants({ variant: "primary", size: "md" })}
+                >
+                  <Plus className="w-4 h-4" /> New Alert
+                </button>
+              )}
+            </>
+          }
+        />
 
         {/* Plugin filter pills */}
         {installedPlugins.length > 0 && (
@@ -256,7 +260,7 @@ export default function AlertsPage() {
             {canWriteAlerts && (
               <button
                 onClick={() => setShowCreate(true)}
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+                className={buttonVariants({ variant: "primary", size: "md" })}
               >
                 <Plus className="w-4 h-4" /> Create Alert
               </button>
@@ -319,7 +323,7 @@ export default function AlertsPage() {
                       onClick={() => testAlert(alert.id)}
                       disabled={testing === alert.id}
                       title="Test now (nothing is sent)"
-                      className="h-8 px-2 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs disabled:opacity-50"
+                      className={buttonVariants({ variant: "ghost", size: "sm" })}
                     >
                       <Play className="w-3 h-3" /> {testing === alert.id ? "Testing…" : "Test"}
                     </button>
@@ -335,7 +339,7 @@ export default function AlertsPage() {
                     <button
                       onClick={() => setPendingDelete(alert)}
                       title="Delete"
-                      className="h-8 w-8 rounded-md hover:bg-danger/10 hover:text-danger-foreground flex items-center justify-center text-muted-foreground transition-colors"
+                      className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "hover:text-danger-foreground hover:bg-danger/10")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

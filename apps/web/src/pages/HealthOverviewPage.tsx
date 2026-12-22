@@ -19,6 +19,8 @@ import SetupWizard from "@/components/SetupWizard";
 import ResourcesPanel from "@/components/system/ResourcesPanel";
 import JobsDashboard from "@/components/system/JobsDashboard";
 import SystemTabBar, { type SystemTabId } from "@/components/system/SystemTabBar";
+import { buttonVariants } from "@/components/ui/Button";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 // Local subset — only the tabs HealthOverviewPage actually renders inline.
 // Permissions and Users live in their own pages but appear in the SystemTabBar.
@@ -192,6 +194,9 @@ function GroupSection({
 }
 
 export default function HealthOverviewPage() {
+  // Every System tab has its own loading state, so the boot splash can go as
+  // soon as the page mounts (before, it waited out AuthGate's 3s timeout).
+  useMarkBootReadyOnMount();
   // Tab state via path param — matches /settings/:tab convention.
   // Route is /system/:tab; App.tsx redirects bare /system and
   // /health-overview → /system/health.
@@ -296,7 +301,7 @@ export default function HealthOverviewPage() {
           <button
             onClick={() => loadRef.current(true)}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors disabled:opacity-50 mb-2"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "mb-2")}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh

@@ -17,6 +17,8 @@ import {
   type HealthData,
   type ConfigData,
 } from "@/lib/health-checks";
+import { buttonVariants } from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -225,19 +227,21 @@ export default function DashboardPage() {
   return (
     <div className="max-w-[1200px] space-y-6">
       {/* Page header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground font-body">Your NousViz instance at a glance.</p>
-        </div>
-        <button
-          onClick={load}
-          disabled={refreshing}
-          className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        description="Your NousViz instance at a glance."
+        actions={
+          <>
+            <button
+              onClick={load}
+              disabled={refreshing}
+              className={buttonVariants({ variant: "secondary", size: "md" })}
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
       {/* ── Needs Attention (top — most urgent) ──────────────────── */}
       {lp.needs_attention.length > 0 && (

@@ -19,6 +19,7 @@ import { RefreshCw, HardDrive, Cpu, Database, AlertTriangle, ChevronDown, Chevro
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import FindingsPanel from "./FindingsPanel";
+import { buttonVariants } from "@/components/ui/Button";
 
 // ── Response shape (matches the backend ResourcesResponse model) ─────
 
@@ -329,7 +330,7 @@ export default function ResourcesPanel() {
         <button
           onClick={() => load(true)}
           disabled={loading}
-          className="h-8 px-3 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
           title="Force fresh collection (bypass 30s cache)"
         >
           <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />

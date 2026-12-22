@@ -23,6 +23,9 @@ import {
 import SslSetupModal from "@/components/SslSetupModal";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/useTheme";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 export const SETUP_KEY         = "nousviz:setup_complete";
 export const INSTANCE_NAME_KEY = "nousviz:instance_name";
@@ -141,7 +144,7 @@ function StepInstance({ name, setName }: { name: string; setName: (s: string) =>
           value={name}
           onChange={e => setName(e.target.value)}
           placeholder="e.g. Acme Analytics"
-          className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          className={cn(inputVariants({ size: "md" }), "w-full")}
         />
         <p className="text-[11px] text-muted-foreground mt-1.5">
           Preview: <span className="text-foreground">{(name.trim() || "NousViz")} — Data Intelligence Platform</span>
@@ -244,7 +247,7 @@ function StepPostgresPassword({
               value={pgPw}
               onChange={e => setPgPw(e.target.value)}
               placeholder="Min 8 characters"
-              className="w-full h-9 px-3 pr-9 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className={cn(inputVariants({ size: "md" }), "w-full pr-9")}
             />
             <button
               type="button"
@@ -270,7 +273,7 @@ function StepPostgresPassword({
               value={pgPwConfirm}
               onChange={e => setPgPwConfirm(e.target.value)}
               placeholder="Re-enter password"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className={cn(inputVariants({ size: "md" }), "w-full")}
             />
             {pgPwConfirm.length > 0 && pgPw !== pgPwConfirm && (
               <p className="text-[11px] text-danger-foreground mt-1">Passwords do not match</p>
@@ -419,7 +422,7 @@ function StepSecurity({
             <button
               onClick={generateKey}
               disabled={encSaving}
-              className="h-8 px-4 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-40"
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               {encSaving ? "Generating…" : "Generate encryption key"}
             </button>
@@ -462,13 +465,13 @@ function StepSecurity({
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Your name</label>
                 <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Admin"
                   autoComplete="name"
-                  className="w-full h-9 px-3 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                  className={cn(inputVariants({ size: "md" }), "w-full")} />
               </div>
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Email</label>
                 <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@yourdomain.com"
                   autoComplete="email"
-                  className="w-full h-9 px-3 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                  className={cn(inputVariants({ size: "md" }), "w-full")} />
               </div>
             </div>
 
@@ -480,7 +483,7 @@ function StepSecurity({
                   value={pw}
                   onChange={e => setPw(e.target.value)}
                   placeholder="Min 8 characters"
-                  className="w-full h-9 px-3 pr-9 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className={cn(inputVariants({ size: "md" }), "w-full pr-9")}
                 />
                 <button
                   type="button"
@@ -505,7 +508,7 @@ function StepSecurity({
                 value={pwConfirm}
                 onChange={e => setPwConfirm(e.target.value)}
                 placeholder="Re-enter password"
-                className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "md" }), "w-full")}
               />
             </div>
 
@@ -638,7 +641,7 @@ function StepSsl({ onSetup, onSkip }: { onSetup: () => void; onSkip: () => void 
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium text-foreground">Configure HTTPS now</span>
-            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-success/10 text-success-foreground">Recommended</span>
+            <span className={badgeVariants({ tone: "success" })}>Recommended</span>
           </div>
           <p className="text-xs text-muted-foreground">
             Set up a free Let's Encrypt certificate. Requires a domain name pointed at this server.
@@ -934,7 +937,7 @@ export default function SetupWizard(_props: { onClose: () => void }) {
           <button
             onClick={isLast ? finish : () => setStepIdx(i => i + 1)}
             disabled={nextBlocked || pgNextBlocked}
-            className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             {isLast ? "Finish" : <>Next <ChevronRight className="w-4 h-4" /></>}
           </button>

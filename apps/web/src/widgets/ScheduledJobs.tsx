@@ -4,6 +4,7 @@ import { CheckCircle, AlertTriangle, XCircle, Copy, Check, Info, Play } from "lu
 import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import JobLiveProgress from "./JobLiveProgress";
+import { badgeVariants } from "@/components/ui/Badge";
 
 const API = import.meta.env.VITE_API_URL ?? "";
 
@@ -297,7 +298,7 @@ export default function ScheduledJobs() {
                       {scheduleLabel(job)}
                     </span>
                     {job.owner && (
-                      <span className="text-[11px] text-muted-foreground px-1.5 py-0.5 rounded-full bg-secondary/50 border border-border">
+                      <span className={badgeVariants({ tone: "neutral" })}>
                         {job.owner}
                       </span>
                     )}

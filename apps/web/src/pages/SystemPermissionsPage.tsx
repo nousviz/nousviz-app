@@ -27,6 +27,8 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import SystemTabBar from "@/components/system/SystemTabBar";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -663,7 +665,7 @@ export default function SystemPermissionsPage() {
                 }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
               />
             </div>
           </div>
@@ -959,7 +961,7 @@ function Filter({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 px-2 rounded-md border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+        className={inputVariants({ size: "sm" })}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
@@ -2018,7 +2020,7 @@ function ResourceDefaultsView({ canEdit }: { canEdit: boolean }) {
             <div className="flex items-center gap-2 justify-end">
               <button
                 onClick={() => setConfirmFlip(null)}
-                className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 Cancel
               </button>
@@ -2027,7 +2029,7 @@ function ResourceDefaultsView({ canEdit }: { canEdit: boolean }) {
                   void applyFlip(confirmFlip.rt, confirmFlip.next);
                   setConfirmFlip(null);
                 }}
-                className="h-8 px-3 rounded-md bg-destructive text-xs text-destructive-foreground hover:bg-destructive/90"
+                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
                 Switch to deny
               </button>

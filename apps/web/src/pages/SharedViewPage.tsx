@@ -3,6 +3,10 @@ import { useParams } from "react-router-dom";
 import { Lock, AlertTriangle, Clock, CheckCircle2 } from "lucide-react";
 import DashboardRenderer from "@/widgets/DashboardRenderer";
 import { PublicViewContext } from "@/widgets/publicViewContext";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface ShareMeta {
   share_id: string;
@@ -128,13 +132,13 @@ export default function SharedViewPage() {
               onChange={e => setPassword(e.target.value)}
               onKeyDown={e => e.key === "Enter" && password && accessShare(password)}
               placeholder="Enter password"
-              className="w-full h-10 px-3 rounded-md bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className={cn(inputVariants({ size: "lg" }), "w-full")}
             />
             {pwError && <p className="text-xs text-danger-foreground">{pwError}</p>}
             <button
               onClick={() => accessShare(password)}
               disabled={!password || submitting}
-              className="w-full h-10 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+              className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}
             >
               {submitting ? "Verifying..." : "View"}
             </button>
@@ -166,7 +170,7 @@ export default function SharedViewPage() {
           <div className="flex items-center gap-3">
             <CheckCircle2 className="w-4 h-4 text-success-foreground" />
             <span className="font-display text-sm text-foreground">{content.title}</span>
-            <span className="text-[11px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">Shared view</span>
+            <span className={badgeVariants({ tone: "neutral" })}>Shared view</span>
           </div>
           {meta?.expires_at && (
             <span className="text-[11px] text-muted-foreground flex items-center gap-1">

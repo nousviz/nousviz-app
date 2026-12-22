@@ -13,6 +13,8 @@ import {
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 const API_BASE = "/api";
 
@@ -146,7 +148,7 @@ export default function AnalyticsPage() {
         <p className="text-sm text-muted-foreground mb-4">{error || "Could not load analytics data."}</p>
         <button
           onClick={loadData}
-          className="h-9 px-4 rounded-md bg-secondary text-sm text-foreground hover:bg-secondary/80 flex items-center gap-2 mx-auto"
+          className={cn(buttonVariants({ variant: "secondary", size: "md" }), "mx-auto")}
         >
           <RefreshCw className="w-3.5 h-3.5" /> Retry
         </button>
@@ -174,7 +176,7 @@ export default function AnalyticsPage() {
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
-          className="h-9 px-3 rounded-md bg-secondary border border-border text-sm text-foreground shrink-0"
+          className={cn(inputVariants({ size: "md" }), "shrink-0")}
         >
           <option value={7}>Last 7 days</option>
           <option value={30}>Last 30 days</option>

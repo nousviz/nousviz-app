@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { defaultAlertChannels, fetchSmtpConfigured } from "@/lib/email-status";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -149,8 +151,7 @@ const FREQUENCIES = [
 
 const ENGINE_LABEL: Record<string, string> = { postgres: "Postgres", clickhouse: "ClickHouse", mysql: "MySQL" };
 
-const inputCls =
-  "w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary";
+const inputCls = cn(inputVariants({ size: "md" }), "w-full");
 const labelCls = "block text-xs font-medium text-muted-foreground mb-1.5";
 
 async function errorText(res: Response): Promise<string> {
@@ -679,7 +680,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                             {groupCols.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                           </select>
                           <select value={f.op} onChange={e => setFilters(v => v.map((x, j) => (j === i ? { ...x, op: e.target.value } : x)))}
-                            className="h-9 px-2 rounded-md bg-background border border-border text-sm text-foreground">
+                            className={inputVariants({ size: "md" })}>
                             {FILTER_OPS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </select>
                           {f.op === "empty" || f.op === "not_empty" ? <span /> : (
@@ -714,7 +715,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                         </select>
                         {minVolumeColumn && (
                           <input type="number" value={minVolume} onChange={e => setMinVolume(e.target.value)} placeholder="100"
-                            className="w-24 h-9 px-2 rounded-md bg-background border border-border text-sm text-foreground" />
+                            className={cn(inputVariants({ size: "md" }), "w-24")} />
                         )}
                       </div>
                     </div>
@@ -818,7 +819,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                 <div className="flex items-center justify-between px-3 py-2 border-b border-border">
                   <span className="text-xs font-medium text-foreground">Preview on live data</span>
                   <button type="button" onClick={runPreview} disabled={previewing}
-                    className="h-7 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 flex items-center gap-1.5 disabled:opacity-50">
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}>
                     <Play className="w-3 h-3" /> {previewing ? "Running…" : "Preview"}
                   </button>
                 </div>
@@ -880,12 +881,12 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
           {step < 3 ? (
             <button type="button" disabled={step === 1 ? !step1Ready : !mappingReady}
               onClick={() => { setError(null); setStep(s => (s + 1) as 2 | 3); }}
-              className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+              className={buttonVariants({ variant: "primary", size: "md" })}>
               Continue
             </button>
           ) : (
             <button type="submit" form="alert-form" disabled={saving || !label.trim()}
-              className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+              className={buttonVariants({ variant: "primary", size: "md" })}>
               {saving ? "Creating…" : "Create alert"}
             </button>
           )}

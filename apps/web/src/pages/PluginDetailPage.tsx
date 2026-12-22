@@ -33,6 +33,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
+import { buttonVariants } from "@/components/ui/Button";
+import { badgeVariants } from "@/components/ui/Badge";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -103,7 +105,7 @@ function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalle
     <button
       onClick={install}
       disabled={state === "installing"}
-      className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+      className={buttonVariants({ variant: "primary", size: "lg" })}
       title={state === "error" ? errorMsg : undefined}
     >
       <Download className="w-4 h-4" />
@@ -170,7 +172,7 @@ export default function PluginDetailPage() {
 
   if (!plugin) {
     return (
-      <div className="max-w-[1000px] space-y-4">
+      <div className="max-w-[1000px] space-y-6">
         <button onClick={() => navigate(-1)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
@@ -223,17 +225,17 @@ export default function PluginDetailPage() {
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="font-display text-2xl text-foreground">{plugin.display_name}</h1>
               {plugin.publisher?.verified && (
-                <span className="flex items-center gap-1 text-xs text-info-foreground bg-info/10 px-2 py-0.5 rounded-full">
+                <span className={badgeVariants({ tone: "info" })}>
                   <CheckCircle2 className="w-3 h-3" /> Verified
                 </span>
               )}
               {isPremium && (
-                <span className="flex items-center gap-1 text-xs text-warning-foreground bg-warning/10 px-2 py-0.5 rounded-full">
+                <span className={badgeVariants({ tone: "warning" })}>
                   <Lock className="w-3 h-3" /> Premium
                 </span>
               )}
               {plugin.installed && (
-                <span className="flex items-center gap-1 text-xs text-success-foreground bg-success/10 px-2 py-0.5 rounded-full">
+                <span className={badgeVariants({ tone: "success" })}>
                   <CheckCircle2 className="w-3 h-3" /> Installed
                 </span>
               )}
@@ -254,7 +256,7 @@ export default function PluginDetailPage() {
             {plugin.tags && plugin.tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {plugin.tags.map(tag => (
-                  <span key={tag} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                  <span key={tag} className={badgeVariants({ tone: "neutral" })}>
                     {tag}
                   </span>
                 ))}
@@ -268,13 +270,13 @@ export default function PluginDetailPage() {
               <>
                 <Link
                   to={`/plugin/${plugin.id}/dashboards/${plugin.dashboards?.[0]?.name || "overview"}`}
-                  className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors"
+                  className={buttonVariants({ variant: "primary", size: "lg" })}
                 >
                   Open <ArrowUpRight className="w-4 h-4" />
                 </Link>
                 <button
                   onClick={() => setUninstalling(true)}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "hover:text-danger-foreground hover:bg-danger/10")}
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Uninstall
                 </button>
@@ -487,25 +489,25 @@ export default function PluginDetailPage() {
           <div className="flex flex-wrap gap-3">
             {plugin.homepage && (
               <a href={plugin.homepage} target="_blank" rel="noopener noreferrer"
-                className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-sm text-foreground flex items-center gap-2 transition-colors">
+                className={buttonVariants({ variant: "secondary", size: "md" })}>
                 <Globe className="w-3.5 h-3.5" /> Homepage <ExternalLink className="w-3 h-3 text-muted-foreground" />
               </a>
             )}
             {plugin.repository && (
               <a href={plugin.repository} target="_blank" rel="noopener noreferrer"
-                className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-sm text-foreground flex items-center gap-2 transition-colors">
+                className={buttonVariants({ variant: "secondary", size: "md" })}>
                 <GitBranch className="w-3.5 h-3.5" /> Repository <ExternalLink className="w-3 h-3 text-muted-foreground" />
               </a>
             )}
             {plugin.changelog_url && (
               <a href={plugin.changelog_url} target="_blank" rel="noopener noreferrer"
-                className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-sm text-foreground flex items-center gap-2 transition-colors">
+                className={buttonVariants({ variant: "secondary", size: "md" })}>
                 Changelog <ExternalLink className="w-3 h-3 text-muted-foreground" />
               </a>
             )}
             {plugin.support_url && (
               <a href={plugin.support_url} target="_blank" rel="noopener noreferrer"
-                className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-sm text-foreground flex items-center gap-2 transition-colors">
+                className={buttonVariants({ variant: "secondary", size: "md" })}>
                 Support <ExternalLink className="w-3 h-3 text-muted-foreground" />
               </a>
             )}

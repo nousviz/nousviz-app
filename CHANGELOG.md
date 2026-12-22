@@ -50,8 +50,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     had before (fixed status shades, 8-10px text, retired corner sizes) and
     the build always includes them (+0.8 kB compressed CSS). No plugin
     changes needed.
+  - The rest of the app moved onto the shared pieces:
+    - About 165 action buttons and links in 53 files use the shared Button
+      styles (primary, secondary, ghost, danger; new `lg` size for page
+      actions), so the same action looks the same on every page.
+    - New shared text field, `components/ui/Input.tsx`: about 145 inputs,
+      selects and text areas in 41 files share one height scale, border and
+      focus ring.
+    - Alerts, Annotations, Connections, Data, Datasets, Home, Dashboards,
+      Install Plugin and Shared Links use the shared page header
+      (description on the left, actions on the right). Dashboards and
+      Install Plugin no longer show their title twice.
+    - About 30 static status pills use the shared Badge.
+    - Marketplace cards show each plugin's own icon, like the sidebar.
+    - Every page body uses the same 24px gap between sections.
+  - Keyboard focus: every link, button, tab and field shows the same
+    outline when reached with Tab.
 
 ### Fixed
+
+- **System pages kept the loading screen up for 3 seconds.** The Health,
+  Resources, Jobs and Logs tabs never told the loading screen they were
+  ready, so it waited for its 3-second fallback. They do now.
+- **An annotation with a category the app doesn't list showed an empty
+  pill.** It shows the category's name now ("Release").
 
 - **Sidebar hover and selected highlight never showed.** Classes such as
   `hover:bg-[hsl(var(--sidebar-accent))/0.5]` compile to invalid CSS, which

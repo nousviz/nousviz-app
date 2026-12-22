@@ -22,6 +22,9 @@ import {
 import { apiFetch } from "@/lib/api";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { cn, formatNumber } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 // ── Shapes (nousviz_sdk/schemas/inventory.schema.json) ───────────────
 
@@ -233,7 +236,7 @@ function Metrics({ guide }: { guide: Guide }) {
           <input
             type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a number..."
             aria-label="Find a key number"
-            className="h-8 w-full pl-8 pr-3 rounded-md bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+            className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
           />
         </div>
       )}
@@ -243,8 +246,8 @@ function Metrics({ guide }: { guide: Guide }) {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm text-foreground font-body">{m.label}</span>
               <code className="text-[11px] font-mono-deck text-muted-foreground">{m.id}</code>
-              {m.unit && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">{m.unit}</span>}
-              {m.certified && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-success/15 text-success-foreground" title="One certified SQL expression in metrics.yaml">certified</span>}
+              {m.unit && <span className={badgeVariants({ tone: "neutral" })}>{m.unit}</span>}
+              {m.certified && <span className={badgeVariants({ tone: "success" })} title="One certified SQL expression in metrics.yaml">certified</span>}
             </div>
             {m.description && <p className="text-sm text-muted-foreground font-body mt-0.5">{m.description}</p>}
             {(m.sql || m.formula) && <code className="block text-xs font-mono-deck text-muted-foreground mt-1 break-words">{m.sql || m.formula}</code>}
@@ -279,8 +282,8 @@ function Tables({ guide, pluginId }: { guide: Guide; pluginId: string }) {
                 <Database className="w-3.5 h-3.5 text-info-foreground shrink-0" />
                 <span className="text-sm text-foreground font-body">{d.label || d.name}</span>
                 <code className="text-[11px] font-mono-deck text-muted-foreground">{d.name}</code>
-                {d.db && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">{d.db}</span>}
-                {d.semantic_type && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">{d.semantic_type}</span>}
+                {d.db && <span className={badgeVariants({ tone: "neutral" })}>{d.db}</span>}
+                {d.semantic_type && <span className={badgeVariants({ tone: "neutral" })}>{d.semantic_type}</span>}
                 {(!d.db || d.db === "postgres") && (
                   <Link to={`/datasets/${pluginId}/${encodeURIComponent(d.name)}`} className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline font-body">
                     View rows <ExternalLink className="w-3 h-3" />
@@ -315,7 +318,7 @@ function Tables({ guide, pluginId }: { guide: Guide; pluginId: string }) {
                             </td>
                             <td className="py-1.5 align-top text-right whitespace-nowrap">
                               {c.unit && <span className="text-[11px] font-mono-deck text-muted-foreground">{c.unit}</span>}
-                              {c.sensitive && <span className="ml-1 text-[11px] px-1.5 py-0.5 rounded-full bg-danger/15 text-danger-foreground">sensitive</span>}
+                              {c.sensitive && <span className={cn(badgeVariants({ tone: "danger" }), "ml-1")}>sensitive</span>}
                             </td>
                           </tr>
                         ))}
@@ -479,7 +482,7 @@ function TestNow({ pluginId, guide }: { pluginId: string; guide: Guide }) {
       </p>
       <button
         onClick={run} disabled={running}
-        className="inline-flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-body hover:opacity-90 disabled:opacity-60"
+        className={buttonVariants({ variant: "primary", size: "sm" })}
       >
         {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
         {running ? "Testing…" : checks ? "Test again" : "Test now"}

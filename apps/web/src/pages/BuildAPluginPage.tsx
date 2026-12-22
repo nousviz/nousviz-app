@@ -13,6 +13,7 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/Button";
 
 // ── Code block with copy button ───────────────────────────────────────────────
 
@@ -159,7 +160,7 @@ export default function BuildAPluginPage() {
             href="https://github.com/nousviz/nousviz-app/tree/testing/sdk/examples/starter-plugin"
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}
           >
             <GitBranch className="w-4 h-4" />
             Starter Template
@@ -854,7 +855,7 @@ LIMIT 90`}
             href="https://github.com/nousviz/nousviz-app/tree/testing/sdk/examples/starter-plugin"
             target="_blank"
             rel="noopener noreferrer"
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             <GitBranch className="w-4 h-4" />
             Starter Template
@@ -864,7 +865,7 @@ LIMIT 90`}
             href="https://github.com/nousviz/nousviz-app/tree/testing/docs/plugin-architecture.md"
             target="_blank"
             rel="noopener noreferrer"
-            className="h-9 px-4 rounded-md bg-secondary text-foreground text-sm font-body hover:bg-secondary/80 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             Full Spec
             <ExternalLink className="w-3 h-3" />

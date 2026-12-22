@@ -4,6 +4,10 @@ import { CheckCircle2, AlertCircle, RefreshCw, Database, Server, Settings, Plus,
 import { cn, formatStatus, formatRelativeTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface Connection {
   id: string;
@@ -140,14 +144,18 @@ export default function ConnectionsPage() {
 
   return (
     <div className="max-w-[1000px] space-y-6">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground font-body">Database connections, services, and integrations.</p>
-        <button onClick={load} disabled={loading}
-          className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50">
-          <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        description="Database connections, services, and integrations."
+        actions={
+          <>
+            <button onClick={load} disabled={loading}
+              className={buttonVariants({ variant: "secondary", size: "md" })}>
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
       {/* Core PostgreSQL */}
       <div className="bg-card rounded-lg border border-border p-5">
@@ -194,10 +202,10 @@ export default function ConnectionsPage() {
             </div>
             {/* B165 D3 (scoped to utility services where the plugin slug is known —
                 see ticket "D3 limitation" for why named connections don't get this yet) */}
-            <Link to={`/datasets?plugin=${name}`} className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors shrink-0">
+            <Link to={`/datasets?plugin=${name}`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
               <Database className="w-3 h-3" /> Datasets
             </Link>
-            <Link to={`/plugin/${name}/settings`} className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors shrink-0">
+            <Link to={`/plugin/${name}/settings`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
               <Settings className="w-3 h-3" /> Configure
             </Link>
           </div>
@@ -235,7 +243,7 @@ export default function ConnectionsPage() {
               <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Connection Name</label>
               <input value={createName} onChange={e => setCreateName(e.target.value)} placeholder={`e.g. ${TYPE_LABELS[showCreate]} Production`}
                 autoComplete="off" autoFocus
-                className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                className={cn(inputVariants({ size: "md" }), "w-full")} />
             </div>
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
               {(TYPE_FIELDS[showCreate] || []).map(f => (
@@ -247,7 +255,7 @@ export default function ConnectionsPage() {
                     onChange={e => setCreateConfig(c => ({ ...c, [f.name]: e.target.value }))}
                     placeholder={f.default || ""}
                     autoComplete="off"
-                    className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                    className={cn(inputVariants({ size: "md" }), "w-full")}
                   />
                 </div>
               ))}
@@ -258,7 +266,7 @@ export default function ConnectionsPage() {
                 Set as default for {TYPE_LABELS[showCreate]}
               </label>
               <button onClick={handleCreate} disabled={saving || !createName.trim()}
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50">
+                className={buttonVariants({ variant: "primary", size: "md" })}>
                 {saving ? "Creating..." : "Create"}
               </button>
             </div>
@@ -328,13 +336,13 @@ export default function ConnectionsPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-foreground font-medium">{c.name}</span>
-                      <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">Plugin</span>
+                      <span className={badgeVariants({ tone: "neutral" })}>Plugin</span>
                     </div>
                     <p className="text-muted-foreground font-mono-deck truncate">
                       Credentials managed in plugin settings
                     </p>
                   </div>
-                  <Link to={`/plugin/${slug}/settings`} className="h-7 px-2.5 rounded-md bg-secondary text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors shrink-0">
+                  <Link to={`/plugin/${slug}/settings`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
                     <Settings className="w-3 h-3" /> Open plugin →
                   </Link>
                 </div>
@@ -357,7 +365,7 @@ export default function ConnectionsPage() {
                 <p className="text-xs text-muted-foreground mt-0.5">{webhooks.length} endpoint{webhooks.length !== 1 ? "s" : ""}</p>
               </div>
             </div>
-            <Link to="/plugin/webhooks" className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors shrink-0">
+            <Link to="/plugin/webhooks" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
               <Settings className="w-3 h-3" /> Manage
             </Link>
           </div>

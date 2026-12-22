@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { X, Shield, Globe, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
@@ -287,7 +290,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                   value={domain}
                   onChange={e => setDomain(e.target.value)}
                   placeholder="app.example.com"
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
                 <p className="text-[11px] text-muted-foreground mt-1">
                   The domain's A record must point to this server's IP.
@@ -300,20 +303,20 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="admin@example.com (optional)"
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
               </div>
               <div className="flex items-center gap-3 pt-1">
                 <button
                   onClick={() => setMode("choose")}
-                  className="h-9 px-4 rounded-lg bg-secondary text-sm text-foreground hover:bg-secondary/80 transition-colors"
+                  className={buttonVariants({ variant: "secondary", size: "md" })}
                 >
                   Back
                 </button>
                 <button
                   onClick={runSetup}
                   disabled={!domain.trim()}
-                  className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className={buttonVariants({ variant: "primary", size: "md" })}
                 >
                   Set up HTTPS
                 </button>
@@ -353,7 +356,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                   onClose();
                   window.location.href = `https://${domain}/`;
                 }}
-                className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+                className={buttonVariants({ variant: "primary", size: "md" })}
               >
                 Go to https://{domain}
               </button>
@@ -418,7 +421,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => setMode("choose")}
-                    className="h-9 px-4 rounded-lg bg-secondary text-sm text-foreground hover:bg-secondary/80 transition-colors"
+                    className={buttonVariants({ variant: "secondary", size: "md" })}
                   >
                     Try again
                   </button>

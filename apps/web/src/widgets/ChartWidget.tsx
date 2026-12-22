@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { AXIS_TICK, BAR_CURSOR, GRID_PROPS, LINE_CURSOR, formatAxisLabel } from "./chartStyle";
 import { MoreHorizontal, Image, FileCode, FileSpreadsheet, Link2 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
 
 const COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4"];
 
@@ -163,7 +164,7 @@ function ChartMenu({
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+        className={buttonVariants({ variant: "ghost", size: "icon" })}
       >
         <MoreHorizontal className="w-4 h-4" />
       </button>

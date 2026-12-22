@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
 
 type Severity = "critical" | "warn" | "info";
 
@@ -216,7 +217,7 @@ export default function FindingsPanel() {
             <button
               onClick={() => load(true)}
               disabled={refreshing}
-              className="h-7 px-2 rounded-md bg-secondary text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
             >
               <RefreshCw className={cn("w-3 h-3", refreshing && "animate-spin")} />
               Refresh
@@ -263,7 +264,7 @@ export default function FindingsPanel() {
               <h3 className="text-sm font-display text-foreground">{manualAction.label}</h3>
               <button
                 onClick={() => setManualAction(null)}
-                className="h-7 w-7 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "icon" })}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -279,7 +280,7 @@ export default function FindingsPanel() {
             <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-border/50">
               <button
                 onClick={() => handleCopy((manualAction.sql || manualAction.shell || ""))}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:bg-primary/90 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 {copyState === "copied" ? (
                   <>
@@ -295,7 +296,7 @@ export default function FindingsPanel() {
               </button>
               <button
                 onClick={() => setManualAction(null)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Close
               </button>

@@ -4,6 +4,9 @@ import { cn } from "@/lib/utils";
 import { Download, Key, Check, Copy, AlertTriangle, CheckCircle2, ArrowLeft, Globe, Lock, RefreshCw, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import RestrictedUsersGrantBanner from "@/components/plugins/RestrictedUsersGrantBanner";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 type Method = "public" | "private-ssh" | "private-https";
 
@@ -153,15 +156,14 @@ export default function InstallPluginPage() {
 
   return (
     <div className="max-w-[700px] space-y-6">
-      <div className="flex items-center gap-3">
-        <Link to="/marketplace" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <div>
-          <h1 className="font-display text-lg text-foreground">Install Plugin</h1>
-          <p className="text-sm text-muted-foreground font-body">Install a plugin from a Git repository.</p>
-        </div>
-      </div>
+      <PageHeader
+        description="Install a plugin from a Git repository."
+        actions={
+          <Link to="/marketplace" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <ArrowLeft /> Marketplace
+          </Link>
+        }
+      />
 
       {/* Method selector */}
       <div className="bg-card rounded-lg border border-border p-5 space-y-4">
@@ -204,7 +206,7 @@ export default function InstallPluginPage() {
               onChange={e => { setRepoUrl(e.target.value); setResult(null); }}
               placeholder={urlPlaceholder()}
               autoComplete="off"
-              className="w-full h-10 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 font-mono-deck"
+              className={cn(inputVariants({ size: "lg" }), "w-full font-mono-deck")}
             />
           </div>
 
@@ -220,7 +222,7 @@ export default function InstallPluginPage() {
               <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Plugin ID (override)</label>
               <div className="flex items-center gap-2">
                 <input value={pluginId} onChange={e => setPluginId(e.target.value)} autoComplete="off"
-                  className="w-full sm:w-64 h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                  className={cn(inputVariants({ size: "md" }), "w-full sm:w-64")} />
                 <button onClick={() => setPluginIdEditing(false)} className="text-xs text-primary hover:underline">done</button>
               </div>
             </div>
@@ -250,7 +252,7 @@ export default function InstallPluginPage() {
               </div>
               {/* Test button */}
               <button onClick={testConnection} disabled={testing}
-                className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 {testing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Key className="w-3 h-3" />}
                 {testing ? "Testing…" : "Test Connection"}
               </button>
@@ -269,12 +271,12 @@ export default function InstallPluginPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={testConnection} disabled={testing}
-                  className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   {testing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Key className="w-3 h-3" />}
                   {testing ? "Testing…" : "Test Connection"}
                 </button>
                 <button onClick={generateKey} disabled={generating}
-                  className="h-8 px-3 rounded-md bg-primary text-xs text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                  className={buttonVariants({ variant: "primary", size: "sm" })}>
                   <Key className="w-3 h-3" />
                   {generating ? "Generating…" : "Generate New Key for This Repo"}
                 </button>
@@ -290,7 +292,7 @@ export default function InstallPluginPage() {
                 <span className="text-warning-foreground">No deploy key found. Generate one to authenticate with this repository.</span>
               </div>
               <button onClick={generateKey} disabled={generating}
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2">
+                className={buttonVariants({ variant: "primary", size: "md" })}>
                 <Key className="w-3.5 h-3.5" /> {generating ? "Generating…" : "Generate SSH Key"}
               </button>
             </div>
@@ -308,7 +310,7 @@ export default function InstallPluginPage() {
               {testResult.ok && !result?.ok && (
                 <div className="px-3 pb-3">
                   <button onClick={install} disabled={installing}
-                    className="h-10 w-full rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
+                    className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}>
                     <Download className="w-4 h-4" /> {installing ? "Installing…" : `Install ${testResult.message.split(" — ")[1] || pluginId}`}
                   </button>
                 </div>
@@ -348,7 +350,7 @@ export default function InstallPluginPage() {
               <div className="flex items-center gap-2">
                 <code className="flex-1 bg-background px-2 py-1.5 rounded-md text-[11px] font-mono-deck text-foreground truncate select-all">{newPublicKey}</code>
                 <button onClick={() => { navigator.clipboard.writeText(newPublicKey); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-                  className="shrink-0 h-7 px-2.5 rounded-md bg-secondary text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
                   {copied ? <><Check className="w-3 h-3 text-success-foreground" /> Copied</> : <><Copy className="w-3 h-3" /> Copy</>}
                 </button>
               </div>
@@ -358,7 +360,7 @@ export default function InstallPluginPage() {
               </label>
               {keyAdded && (
                 <button onClick={testConnection} disabled={testing}
-                  className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   {testing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
                   {testing ? "Verifying…" : "Verify Connection"}
                 </button>
@@ -372,7 +374,7 @@ export default function InstallPluginPage() {
       {method && method !== "private-ssh" && repoUrl && readyToInstall && (
         <div className="bg-card rounded-lg border border-border p-5 space-y-4">
           <button onClick={install} disabled={installing}
-            className="h-10 w-full rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
+            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}>
             <Download className="w-4 h-4" /> {installing ? "Installing…" : "Install Plugin"}
           </button>
           <p className="text-[11px] text-muted-foreground text-center">

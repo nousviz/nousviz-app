@@ -32,6 +32,8 @@ import { DividerWidget } from "@/widgets/TextWidget";
 import { compileFusionGraph } from "@/lib/fusion-compiler";
 import { sharedFusionSchemaCache } from "@/lib/fusion-schema-cache";
 import type { FusionGraph } from "@/lib/fusion-graph-types";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -385,7 +387,7 @@ export default function DashboardBuilderPage() {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               <Save className="w-3.5 h-3.5" />
               {saving ? "Saving…" : isEdit ? "Update" : "Save"}
@@ -1100,7 +1102,7 @@ function WidgetConfigPanel({
               updateConfig("label", e.target.value);
               updateConfig("title", e.target.value);
             }}
-            className="w-full h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className={cn(inputVariants({ size: "sm" }), "w-full")}
           />
         </div>
       )}
@@ -1112,7 +1114,7 @@ function WidgetConfigPanel({
           <select
             value={(widget.config.component || "") as string}
             onChange={(e) => updateConfig("component", e.target.value)}
-            className="w-full h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className={cn(inputVariants({ size: "sm" }), "w-full")}
           >
             <option value="">Select component…</option>
             {customComponents.map((name) => (
@@ -1164,7 +1166,7 @@ function WidgetConfigPanel({
               value={(widget.config.custom_sql || "") as string}
               onChange={(e) => updateConfig("custom_sql", e.target.value)}
               rows={5}
-              className="w-full px-3 py-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary resize-y"
+              className={cn(inputVariants({ size: "area" }), "w-full font-mono-deck resize-y")}
               placeholder="SELECT count(*) AS value FROM table_name"
             />
           )}
@@ -1190,7 +1192,7 @@ function WidgetConfigPanel({
                     <select
                       value={xValue}
                       onChange={(e) => updateConfig("x", e.target.value)}
-                      className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
+                      className={cn(inputVariants({ size: "xs" }), "w-full font-mono-deck")}
                     >
                       <option value="">Pick column…</option>
                       {columns.map((col) => (
@@ -1203,7 +1205,7 @@ function WidgetConfigPanel({
                       value={xValue}
                       onChange={(e) => updateConfig("x", e.target.value)}
                       placeholder="date"
-                      className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
+                      className={cn(inputVariants({ size: "xs" }), "w-full font-mono-deck")}
                     />
                   )}
                 </div>
@@ -1239,7 +1241,7 @@ function WidgetConfigPanel({
                       value={yValues.join(", ")}
                       onChange={(e) => updateConfig("y", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}
                       placeholder="value"
-                      className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
+                      className={cn(inputVariants({ size: "xs" }), "w-full font-mono-deck")}
                     />
                   )}
                 </div>

@@ -11,6 +11,9 @@ import {
 import { apiFetch } from "@/lib/api";
 import { cn, formatNumber } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface TableEntry {
   name: string;
@@ -89,7 +92,7 @@ export default function ConnectionDetailPage() {
       .filter((s) => s.tables.length > 0) ?? [];
 
   return (
-    <div className="max-w-[1200px] space-y-5">
+    <div className="max-w-[1200px] space-y-6">
       <Link
         to="/connections"
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -109,7 +112,7 @@ export default function ConnectionDetailPage() {
                 {data?.connection.name ?? id}
               </span>
               {data && (
-                <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground uppercase tracking-wider">
+                <span className={badgeVariants({ tone: "neutral" })}>
                   {data.connection.type}
                 </span>
               )}
@@ -126,7 +129,7 @@ export default function ConnectionDetailPage() {
           <button
             onClick={load}
             disabled={loading}
-            className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "icon" })}
             title="Refresh"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
@@ -173,7 +176,7 @@ export default function ConnectionDetailPage() {
                 placeholder="Filter tables…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-8 pl-8 pr-3 w-56 rounded-md bg-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "sm" }), "pl-8 pr-3 w-56")}
               />
             </div>
           </div>
@@ -231,7 +234,7 @@ export default function ConnectionDetailPage() {
                             {t.name}
                           </span>
                           {t.table_type !== "BASE TABLE" && (
-                            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                            <span className={badgeVariants({ tone: "neutral" })}>
                               {t.table_type.toLowerCase()}
                             </span>
                           )}

@@ -2,6 +2,8 @@ import { useState, useMemo } from "react";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import MethodBadge from "./MethodBadge";
 import type { OpenApiSpec, HttpMethod, Operation } from "./types";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 export interface OperationEntry {
   method: HttpMethod;
@@ -104,7 +106,7 @@ export default function OperationList({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search operations…"
-          className="w-full h-8 pl-8 pr-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+          className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
         />
       </div>
 

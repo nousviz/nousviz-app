@@ -39,6 +39,8 @@ import {
   serializeFilter,
   parseFilter,
 } from "@/components/datasets/FilterChips";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types matching /api/catalog response shapes ───────────────────────
 
@@ -467,7 +469,7 @@ export default function DatasetDetailPage() {
           </p>
           <Link
             to={`/plugin/${pluginSlug}`}
-            className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             <Package className="w-4 h-4" /> View plugin
           </Link>
@@ -480,7 +482,7 @@ export default function DatasetDetailPage() {
 
   if (loadingMeta) {
     return (
-      <div className="max-w-[1400px] space-y-4">
+      <div className="max-w-[1400px] space-y-6">
         <div className="h-4 w-32 bg-secondary rounded-md animate-pulse" />
         <div className="h-16 bg-secondary rounded-md animate-pulse" />
       </div>
@@ -535,7 +537,7 @@ export default function DatasetDetailPage() {
   // ── Render: dataset detail ───────────────────────────────────────────────
 
   return (
-    <div className="max-w-[1400px] space-y-4">
+    <div className="max-w-[1400px] space-y-6">
       <Link
         to="/datasets"
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -575,14 +577,14 @@ export default function DatasetDetailPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               maxLength={100}
-              className="h-8 pl-8 pr-3 w-56 rounded-md bg-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className={cn(inputVariants({ size: "sm" }), "pl-8 pr-3 w-56")}
             />
           </div>
 
           <button
             onClick={fetchData}
             disabled={loadingData}
-            className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "icon" })}
             title="Refresh"
           >
             <RefreshCw
@@ -749,7 +751,7 @@ export default function DatasetDetailPage() {
                     )
                   }
                   disabled={page === 1}
-                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -761,7 +763,7 @@ export default function DatasetDetailPage() {
                     )
                   }
                   disabled={page === totalPages}
-                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>

@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import { Share2, Link2, Lock, Check, X, Copy, Clock, Trash2, Plus, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 interface ExistingShare {
   share_id: string;
@@ -218,7 +220,7 @@ export default function ShareButton() {
                           type="text"
                           readOnly
                           value={`${window.location.origin}/shared/${share.share_id}`}
-                          className="flex-1 h-7 px-2 rounded-md bg-background border border-border text-[11px] font-mono-deck text-foreground"
+                          className={cn(inputVariants({ size: "xs" }), "flex-1 font-mono-deck")}
                         />
                         <button
                           onClick={() => handleCopy(`/shared/${share.share_id}`)}
@@ -232,7 +234,7 @@ export default function ShareButton() {
                         </button>
                         <button
                           onClick={() => handleRevoke(share.share_id, share.access_count)}
-                          className="h-7 w-7 rounded-md bg-danger/10 hover:bg-danger/20 flex items-center justify-center text-danger-foreground transition-colors"
+                          className={buttonVariants({ variant: "danger", size: "icon" })}
                           title="Revoke this link"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -247,14 +249,14 @@ export default function ShareButton() {
                             value={editTitle}
                             onChange={e => setEditTitle(e.target.value)}
                             placeholder="Title"
-                            className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+                            className={cn(inputVariants({ size: "xs" }), "w-full")}
                           />
                           <input
                             type="text"
                             value={editNotes}
                             onChange={e => setEditNotes(e.target.value)}
                             placeholder="Add a note (e.g. For Q2 board review)"
-                            className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground"
+                            className={cn(inputVariants({ size: "xs" }), "w-full")}
                           />
                           <button
                             onClick={() => handleSaveEdit(share.share_id)}
@@ -294,7 +296,7 @@ export default function ShareButton() {
 
                 <button
                   onClick={() => setMode("create")}
-                  className="w-full h-8 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 transition-colors"
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "w-full")}
                 >
                   <Plus className="w-3 h-3" /> Create new link
                 </button>
@@ -344,7 +346,7 @@ export default function ShareButton() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password..."
-                    className="w-full h-8 px-3 rounded-md bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className={cn(inputVariants({ size: "sm" }), "w-full")}
                   />
                 )}
 
@@ -353,7 +355,7 @@ export default function ShareButton() {
                   <select
                     value={expireHours}
                     onChange={(e) => setExpireHours(Number(e.target.value))}
-                    className="h-8 px-2 rounded-md bg-background border border-border text-xs text-foreground flex-1"
+                    className={cn(inputVariants({ size: "sm" }), "flex-1")}
                   >
                     <option value={24}>Expires in 1 day</option>
                     <option value={168}>Expires in 7 days</option>
@@ -365,7 +367,7 @@ export default function ShareButton() {
                 <button
                   onClick={handleCreate}
                   disabled={creating || (usePassword && !password)}
-                  className="w-full h-9 rounded-md bg-primary text-primary-foreground text-xs font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+                  className={cn(buttonVariants({ variant: "primary", size: "md" }), "w-full")}
                 >
                   {creating ? "Creating..." : "Generate Link"}
                 </button>
@@ -390,7 +392,7 @@ export default function ShareButton() {
                     type="text"
                     readOnly
                     value={`${window.location.origin}${result.url}`}
-                    className="flex-1 h-8 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+                    className={cn(inputVariants({ size: "sm" }), "flex-1 font-mono-deck")}
                   />
                   <button
                     onClick={() => handleCopy(result.url)}

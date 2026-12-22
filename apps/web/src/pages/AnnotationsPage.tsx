@@ -18,7 +18,7 @@ import {
   Globe,
   RotateCcw,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatStatus } from "@/lib/utils";
 import {
   listAnnotations,
   createAnnotation,
@@ -27,6 +27,10 @@ import {
   type Annotation,
   type AnnotationCreate,
 } from "@/lib/annotations";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { badgeVariants } from "@/components/ui/Badge";
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -143,7 +147,7 @@ function CreateAnnotationForm({
         value={form.title}
         onChange={(e) => setForm({ ...form, title: e.target.value })}
         placeholder="What happened?"
-        className="w-full h-10 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+        className={cn(inputVariants({ size: "lg" }), "w-full")}
       />
 
       {/* Description */}
@@ -152,7 +156,7 @@ function CreateAnnotationForm({
         onChange={(e) => setForm({ ...form, description: e.target.value })}
         placeholder="Add details (optional)..."
         rows={3}
-        className="w-full px-3 py-2 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body resize-none"
+        className={cn(inputVariants({ size: "area" }), "w-full resize-none")}
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -162,7 +166,7 @@ function CreateAnnotationForm({
           <select
             value={form.category}
             onChange={(e) => setForm({ ...form, category: e.target.value })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           >
             {CATEGORIES.map((c) => (
               <option key={c.value} value={c.value}>{c.label}</option>
@@ -176,7 +180,7 @@ function CreateAnnotationForm({
           <select
             value={form.severity}
             onChange={(e) => setForm({ ...form, severity: e.target.value })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           >
             {SEVERITIES.map((s) => (
               <option key={s.value} value={s.value}>{s.label}</option>
@@ -191,7 +195,7 @@ function CreateAnnotationForm({
             type="date"
             value={form.date_start}
             onChange={(e) => setForm({ ...form, date_start: e.target.value })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           />
         </div>
 
@@ -202,7 +206,7 @@ function CreateAnnotationForm({
             type="date"
             value={form.date_end || ""}
             onChange={(e) => setForm({ ...form, date_end: e.target.value || undefined })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           />
         </div>
       </div>
@@ -214,7 +218,7 @@ function CreateAnnotationForm({
           <select
             value={form.plugin_id || ""}
             onChange={(e) => setForm({ ...form, plugin_id: e.target.value })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           >
             <option value="">Global (all plugins)</option>
             {installedPlugins.map((p) => (
@@ -230,7 +234,7 @@ function CreateAnnotationForm({
             <select
               value={form.dataset || ""}
               onChange={(e) => setForm({ ...form, dataset: e.target.value })}
-              className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck"
+              className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
             >
               <option value="">— none —</option>
               {pluginDatasets.map(ds => (
@@ -244,7 +248,7 @@ function CreateAnnotationForm({
               onChange={(e) => setForm({ ...form, dataset: e.target.value })}
               placeholder={form.plugin_id ? "No datasets declared" : "Select a plugin first"}
               disabled={!!form.plugin_id && pluginDatasets.length === 0}
-              className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground font-mono-deck disabled:opacity-50"
+              className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
             />
           )}
         </div>
@@ -272,12 +276,12 @@ function CreateAnnotationForm({
               onChange={(e) => setTagInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())}
               placeholder="Add tag..."
-              className="h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground w-[100px]"
+              className={cn(inputVariants({ size: "xs" }), "w-[100px]")}
             />
             {tagInput.trim() && (
               <button
                 onClick={addTag}
-                className="h-7 px-2 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground border border-border"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 +
               </button>
@@ -298,13 +302,13 @@ function CreateAnnotationForm({
           <Pin className="w-3 h-3" /> Pin to dashboards
         </label>
         <div className="flex items-center gap-2">
-          <button onClick={onCancel} className="h-9 px-4 rounded-md text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={onCancel} className={buttonVariants({ variant: "ghost", size: "md" })}>
             Cancel
           </button>
           <button
             onClick={handleSubmit}
             disabled={!form.title || saving}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             {saving ? "Saving..." : "Create Annotation"}
           </button>
@@ -371,7 +375,7 @@ function AnnotationCard({
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className={cn("font-display text-sm", annotation.archived ? "text-muted-foreground line-through" : "text-foreground")}>{annotation.title}</h3>
             {annotation.archived && (
-              <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground flex items-center gap-1">
+              <span className={badgeVariants({ tone: "neutral" })}>
                 <Archive className="w-2.5 h-2.5" /> Archived
               </span>
             )}
@@ -381,9 +385,11 @@ function AnnotationCard({
                 {annotation.severity}
               </span>
             )}
-            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
-              {cat?.label}
-            </span>
+            {(cat?.label || annotation.category) && (
+              <span className={badgeVariants({ tone: "neutral" })}>
+                {cat?.label ?? formatStatus(annotation.category)}
+              </span>
+            )}
           </div>
 
           {annotation.description && (
@@ -436,7 +442,7 @@ function AnnotationCard({
             <>
               <button
                 onClick={handleRestore}
-                className="h-7 px-2 rounded-md flex items-center gap-1 text-xs text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
                 title="Restore annotation"
               >
                 <RotateCcw className="w-3 h-3" /> Restore
@@ -470,7 +476,7 @@ function AnnotationCard({
               </button>
               <button
                 onClick={handleArchive}
-                className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                className={buttonVariants({ variant: "ghost", size: "icon" })}
                 title="Archive"
               >
                 <Archive className="w-3.5 h-3.5" />
@@ -536,21 +542,21 @@ export default function AnnotationsPage() {
 
   return (
     <div className="max-w-[1000px] space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground font-body">
-            Add context to your data — mark events, incidents, and changes that affect your metrics.
-          </p>
-        </div>
-        {!showForm && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" /> Add Annotation
-          </button>
-        )}
-      </div>
+      <PageHeader
+        description="Add context to your data — mark events, incidents, and changes that affect your metrics."
+        actions={
+          <>
+            {!showForm && (
+              <button
+                onClick={() => setShowForm(true)}
+                className={buttonVariants({ variant: "primary", size: "md" })}
+              >
+                <Plus className="w-4 h-4" /> Add Annotation
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Create form */}
       {showForm && (
@@ -565,7 +571,7 @@ export default function AnnotationsPage() {
         <select
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
-          className="h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground"
+          className={inputVariants({ size: "sm" })}
         >
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
@@ -575,7 +581,7 @@ export default function AnnotationsPage() {
         <select
           value={filterPlugin}
           onChange={(e) => setFilterPlugin(e.target.value)}
-          className="h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground"
+          className={inputVariants({ size: "sm" })}
         >
           <option value="">All plugins</option>
           {installedPlugins.map((p) => (
@@ -629,7 +635,7 @@ export default function AnnotationsPage() {
           </p>
           <button
             onClick={() => setShowForm(true)}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             <Plus className="w-4 h-4" /> Create Annotation
           </button>

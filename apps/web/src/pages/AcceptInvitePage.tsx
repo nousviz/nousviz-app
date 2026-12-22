@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { UserPlus, Loader2, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import SidebarLogo from "@/components/layout/SidebarLogo";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
+import { inputVariants } from "@/components/ui/Input";
 
 const TOKEN_KEY = "nousviz_auth_token";
 
@@ -115,7 +118,7 @@ export default function AcceptInvitePage() {
                 placeholder="Your name"
                 autoComplete="name"
                 autoFocus
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
             </div>
             <div>
@@ -125,7 +128,7 @@ export default function AcceptInvitePage() {
                 onChange={(e) => { setPassword(e.target.value); setError(""); }}
                 placeholder="Password"
                 autoComplete="new-password"
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
               {passwordTooShort && (
                 <p className="text-[11px] text-warning-foreground mt-1 ml-1">Must be at least 8 characters</p>
@@ -139,7 +142,7 @@ export default function AcceptInvitePage() {
                 onKeyDown={(e) => e.key === "Enter" && canSubmit && handleAccept()}
                 placeholder="Confirm password"
                 autoComplete="new-password"
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
               {passwordsNoMatch && (
                 <p className="text-[11px] text-warning-foreground mt-1 ml-1">Passwords don't match</p>
@@ -152,7 +155,7 @@ export default function AcceptInvitePage() {
           <button
             onClick={handleAccept}
             disabled={!canSubmit}
-            className="w-full h-10 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Create Account <ArrowRight className="w-4 h-4" /></>}
           </button>

@@ -158,6 +158,13 @@ html {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-body);
   }
+  /* Phase 2: every control shows where keyboard focus is, in the theme's
+     ring colour. :where() has no specificity, so controls with their own
+     focus style (Button, Input) keep it. */
+  :where(a, button, [role="button"], [role="tab"], summary, input, select, textarea):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
   /* P232: digits of equal width in tables, so number columns line up. */
   td, th {
     font-variant-numeric: tabular-nums;

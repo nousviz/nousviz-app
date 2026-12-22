@@ -41,6 +41,8 @@ import {
   type JoinRef,
   type OrderByRef,
 } from "@/lib/fusion-graph-types";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types from the catalog API ───────────────────────────────────────
 
@@ -392,7 +394,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     next[idx] = { ...s, pluginId, table };
                     onChange({ ...graph, sources: next });
                   }}
-                  className="flex-1 h-7 px-2 rounded-md bg-secondary border border-border text-xs"
+                  className={cn(inputVariants({ size: "xs" }), "flex-1")}
                 >
                   <option value="::">Pick a table…</option>
                   {allTables.map((t) => (
@@ -445,7 +447,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <select
                       value={j.kind}
                       onChange={(e) => updateJoin(idx, { kind: e.target.value as JoinKind })}
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
+                      className={inputVariants({ size: "xs" })}
                     >
                       {JOIN_KINDS.map((k) => (
                         <option key={k.value} value={k.value}>{k.label}</option>
@@ -454,7 +456,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <select
                       value={j.leftAlias}
                       onChange={(e) => updateJoin(idx, { leftAlias: e.target.value })}
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
+                      className={cn(inputVariants({ size: "xs" }), "font-mono-deck")}
                     >
                       {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                     </select>
@@ -471,7 +473,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <select
                       value={j.rightAlias}
                       onChange={(e) => updateJoin(idx, { rightAlias: e.target.value })}
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
+                      className={cn(inputVariants({ size: "xs" }), "font-mono-deck")}
                     >
                       {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                     </select>
@@ -526,7 +528,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   <select
                     value={f.alias}
                     onChange={(e) => updateFilter(idx, { alias: e.target.value })}
-                    className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
+                    className={cn(inputVariants({ size: "xs" }), "font-mono-deck")}
                   >
                     {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                   </select>
@@ -542,7 +544,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   <select
                     value={f.op}
                     onChange={(e) => updateFilter(idx, { op: e.target.value as FilterOp })}
-                    className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
+                    className={inputVariants({ size: "xs" })}
                   >
                     {FILTER_OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
@@ -552,7 +554,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                       value={f.value ?? ""}
                       onChange={(e) => updateFilter(idx, { value: e.target.value })}
                       placeholder="value"
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs flex-1 min-w-[100px]"
+                      className={cn(inputVariants({ size: "xs" }), "flex-1 min-w-[100px]")}
                     />
                   )}
                   <button
@@ -612,7 +614,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                         next[idx] = { ...c, alias: e.target.value };
                         updateGroupBy({ cols: next });
                       }}
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
+                      className={cn(inputVariants({ size: "xs" }), "font-mono-deck")}
                     >
                       {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                     </select>
@@ -643,7 +645,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 type="button"
                 onClick={addGroupCol}
                 disabled={graph.sources.length === 0}
-                className="h-7 px-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 <Plus className="w-3 h-3" /> Add group column
               </button>
@@ -662,7 +664,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                         next[idx] = { ...a, fn: e.target.value as AggregationFn };
                         updateGroupBy({ aggregations: next });
                       }}
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
+                      className={inputVariants({ size: "xs" })}
                     >
                       {AGG_FUNCTIONS.map((fn) => <option key={fn.value} value={fn.value}>{fn.label}</option>)}
                     </select>
@@ -675,7 +677,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                             next[idx] = { ...a, alias: e.target.value };
                             updateGroupBy({ aggregations: next });
                           }}
-                          className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
+                          className={cn(inputVariants({ size: "xs" }), "font-mono-deck")}
                         >
                           <option value="">(alias)</option>
                           {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
@@ -705,7 +707,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                         updateGroupBy({ aggregations: next });
                       }}
                       placeholder="output_name"
-                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs flex-1 min-w-[120px] font-mono-deck"
+                      className={cn(inputVariants({ size: "xs" }), "flex-1 min-w-[120px] font-mono-deck")}
                     />
                     <button
                       type="button"
@@ -753,7 +755,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   }
                 }}
                 placeholder="output_name or s1.col"
-                className="h-7 px-2 rounded-md bg-secondary border border-border text-xs flex-1 font-mono-deck"
+                className={cn(inputVariants({ size: "xs" }), "flex-1 font-mono-deck")}
               />
               <select
                 value={graph.orderBy?.direction ?? "asc"}
@@ -761,7 +763,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   graph.orderBy &&
                   setOrderBy({ ...graph.orderBy, direction: e.target.value as "asc" | "desc" })
                 }
-                className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
+                className={inputVariants({ size: "xs" })}
                 disabled={!graph.orderBy}
               >
                 <option value="asc">ASC</option>
@@ -777,7 +779,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 max={MAX_LIMIT}
                 onChange={(e) => setLimit(e.target.value)}
                 placeholder="(none)"
-                className="h-7 px-2 rounded-md bg-secondary border border-border text-xs w-32 font-mono-deck"
+                className={cn(inputVariants({ size: "xs" }), "w-32 font-mono-deck")}
               />
             </div>
           </div>

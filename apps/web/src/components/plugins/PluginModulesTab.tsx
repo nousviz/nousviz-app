@@ -5,6 +5,8 @@ import {
   Layers, Database, BarChart3, Plug, Settings, AlertTriangle,
   CheckCircle2, Package, XCircle,
 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface ModuleInfo {
   name: string;
@@ -129,22 +131,22 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
             <div className="px-5 pb-3">
               <div className="flex flex-wrap gap-2">
                 {mod.dashboards.map((d) => (
-                  <span key={d.name} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span key={d.name} className={badgeVariants({ tone: "neutral" })}>
                     <BarChart3 className="w-2.5 h-2.5" />{d.label}
                   </span>
                 ))}
                 {mod.has_routes && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span className={badgeVariants({ tone: "neutral" })}>
                     <Plug className="w-2.5 h-2.5" />API
                   </span>
                 )}
                 {mod.tables.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span className={badgeVariants({ tone: "neutral" })}>
                     <Database className="w-2.5 h-2.5" />{mod.tables.length} table{mod.tables.length > 1 ? "s" : ""}
                   </span>
                 )}
                 {mod.has_settings && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span className={badgeVariants({ tone: "neutral" })}>
                     <Settings className="w-2.5 h-2.5" />Config
                   </span>
                 )}
@@ -156,7 +158,7 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
                 <>
                   {mod.has_settings && (
                     <a href={`/plugin/${pluginId}/settings`}
-                      className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors inline-flex items-center gap-1.5 flex-1 justify-center">
+                      className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "flex-1")}>
                       <Settings className="w-3 h-3" />Configure
                     </a>
                   )}
@@ -167,7 +169,7 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
                 </>
               ) : (
                 <button onClick={() => toggle(mod.name, true)} disabled={toggling === mod.name}
-                  className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground hover:bg-primary/90 transition-colors flex-1 flex items-center justify-center gap-1.5 disabled:opacity-50">
+                  className={cn(buttonVariants({ variant: "primary", size: "sm" }), "flex-1")}>
                   {toggling === mod.name ? "Enabling…" : "Enable Module"}
                 </button>
               )}
@@ -214,9 +216,9 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
             </div>
             <div className="flex items-center gap-2 justify-end">
               <button onClick={() => setDisableTarget(null)}
-                className="h-9 px-4 rounded-md bg-secondary text-sm text-foreground hover:bg-secondary/80 transition-colors">Cancel</button>
+                className={buttonVariants({ variant: "secondary", size: "md" })}>Cancel</button>
               <button onClick={() => toggle(disableTarget.name, false)} disabled={toggling === disableTarget.name}
-                className="h-9 px-4 rounded-md bg-destructive text-sm text-destructive-foreground hover:bg-destructive/90 transition-colors disabled:opacity-50">
+                className={cn(buttonVariants({ variant: "primary", size: "md" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
                 {toggling === disableTarget.name ? "Disabling…" : "Disable Module"}
               </button>
             </div>

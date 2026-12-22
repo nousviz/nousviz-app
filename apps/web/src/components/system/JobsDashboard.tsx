@@ -47,6 +47,7 @@ import {
 import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import ScheduledJobs from "@/widgets/ScheduledJobs";
+import { buttonVariants } from "@/components/ui/Button";
 
 // ── Response shape (mirrors JobsDashboardResponse on the backend) ────
 
@@ -539,7 +540,7 @@ export default function JobsDashboard() {
           <button
             onClick={() => load(true)}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             {refreshing ? "Refreshing…" : "Refresh"}

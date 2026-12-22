@@ -4,6 +4,7 @@ import { apiFetch } from "@/lib/api";
 import DashboardRenderer, { type DashboardSpec } from "@/widgets/DashboardRenderer";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface UserDashboard {
   name: string;
@@ -35,7 +36,7 @@ export default function DashboardViewPage() {
 
   if (loading) {
     return (
-      <div className="max-w-[1400px] space-y-4">
+      <div className="max-w-[1400px] space-y-6">
         <div className="h-8 w-48 bg-secondary rounded-md animate-pulse" />
         <div className="grid grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
@@ -92,7 +93,7 @@ export default function DashboardViewPage() {
         </div>
         <Link
           to={`/dashboards/edit/${slug}`}
-          className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-secondary/80 transition-colors flex items-center gap-1.5"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
           <Pencil className="w-3.5 h-3.5" />
           Edit

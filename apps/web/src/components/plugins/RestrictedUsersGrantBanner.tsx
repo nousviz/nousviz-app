@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Users, Check } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface RestrictedUser {
   user_id: string;
@@ -178,7 +179,7 @@ export default function RestrictedUsersGrantBanner({ pluginSlug }: Props) {
               type="button"
               onClick={grantTicked}
               disabled={saving || picked.size === 0}
-              className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               {saving ? "Granting..." : `Grant access (${picked.size})`}
             </button>

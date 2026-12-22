@@ -17,6 +17,7 @@ import { apiFetch } from "@/lib/api";
 import NotesPanel from "@/widgets/NotesPanel";
 import ShareButton from "@/widgets/ShareButton";
 import CommandPalette from "@/widgets/CommandPalette";
+import { buttonVariants } from "@/components/ui/Button";
 
 const API_BASE = "/api";
 const TOKEN_KEY = "nousviz_auth_token";
@@ -241,7 +242,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* Search */}
           <button
             onClick={() => setSearchOpen(true)}
-            className="h-9 px-3 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-sm text-muted-foreground transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             <Search className="h-4 w-4" />
             <span className="hidden sm:inline">Search</span>
@@ -253,7 +254,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* Notes — hidden on mobile */}
           <button
             onClick={() => setNotesOpen(true)}
-            className="hidden sm:flex h-9 px-3 rounded-md bg-secondary hover:bg-secondary/80 items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className={cn(buttonVariants({ variant: "secondary", size: "md" }), "hidden sm:flex")}
             title="Page notes"
           >
             <MessageSquare className="h-4 w-4" />

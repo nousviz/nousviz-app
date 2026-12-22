@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Send, Terminal, AlertTriangle, Loader2 } from "lucide-react";
 import type { HttpMethod, Operation, Parameter } from "./types";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface Props {
   method: HttpMethod;
@@ -205,7 +207,7 @@ export default function TryItOut({ method, path, op }: Props) {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             spellCheck={false}
-            className="w-full h-40 text-xs font-mono-deck bg-background/60 border border-border rounded-md p-3 focus:outline-none focus:ring-1 focus:ring-primary/30"
+            className={cn(inputVariants({ size: "area" }), "w-full font-mono-deck")}
           />
           {bodyError && (
             <div className="flex items-center gap-2 text-xs text-warning-foreground">

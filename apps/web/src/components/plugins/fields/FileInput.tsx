@@ -12,6 +12,7 @@
 import { useRef, useState } from "react";
 import { UploadCloud, CheckCircle2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { inputVariants } from "@/components/ui/Input";
 
 interface Props {
   name: string;
@@ -130,7 +131,7 @@ export default function FileInput({ name, value, onChange, accept, format_hint, 
           onChange={(e) => onChange(e.target.value)}
           rows={4}
           required={required}
-          className="w-full px-3 py-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+          className={cn(inputVariants({ size: "area" }), "w-full font-mono-deck")}
         />
       </div>
     </div>

@@ -18,6 +18,9 @@ import FileInput from "@/components/plugins/fields/FileInput";
 import PortInput from "@/components/plugins/fields/PortInput";
 import CronInput from "@/components/plugins/fields/CronInput";
 import UrlInput from "@/components/plugins/fields/UrlInput";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 
 
@@ -70,7 +73,7 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-display text-xl text-foreground">{manifest.display_name}</h2>
               {manifest.publisher?.verified && (
-                <span className="flex items-center gap-1 text-xs text-info-foreground bg-info/10 px-2 py-0.5 rounded-full">
+                <span className={badgeVariants({ tone: "info" })}>
                   <CheckCircle2 className="w-3 h-3" /> Verified
                 </span>
               )}
@@ -89,7 +92,7 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
             {manifest.tags && manifest.tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {manifest.tags.map(tag => (
-                  <span key={tag} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                  <span key={tag} className={badgeVariants({ tone: "neutral" })}>
                     {tag}
                   </span>
                 ))}
@@ -176,13 +179,13 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
         <div className="flex gap-3">
           {manifest.homepage && (
             <a href={manifest.homepage} target="_blank" rel="noopener noreferrer"
-              className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-sm text-foreground flex items-center gap-2 transition-colors">
+              className={buttonVariants({ variant: "secondary", size: "md" })}>
               <Globe className="w-3.5 h-3.5" /> Homepage
             </a>
           )}
           {manifest.repository && (
             <a href={manifest.repository} target="_blank" rel="noopener noreferrer"
-              className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-sm text-foreground flex items-center gap-2 transition-colors">
+              className={buttonVariants({ variant: "secondary", size: "md" })}>
               <GitBranch className="w-3.5 h-3.5" /> Repository
             </a>
           )}
@@ -453,7 +456,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 <input type={field.secret ? "password" : "text"} value={strVal}
                   onChange={e => setVal(e.target.value)}
                   placeholder={field.required ? "Required" : "Optional"}
-                  className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56" />
+                  className={cn(inputVariants({ size: "sm" }), "w-full sm:w-56")} />
               )}
             </div>
           );
@@ -468,7 +471,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 <h3 className="font-display text-sm text-foreground">Credentials</h3>
                 {coreCreds.map(renderCredField)}
                 <div className="flex items-center gap-3 pt-2">
-                  <button onClick={save} disabled={saving} className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  <button onClick={save} disabled={saving} className={buttonVariants({ variant: "primary", size: "sm" })}>
                     {saving ? "Saving\u2026" : "Save Credentials"}
                   </button>
                   {result && <span className={cn("text-xs font-body", result.ok ? "text-success-foreground" : "text-danger-foreground")}>{result.message}</span>}
@@ -481,7 +484,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 <h3 className="font-display text-sm text-foreground">{group.label} Credentials</h3>
                 {group.fields.map(renderCredField)}
                 <div className="flex items-center gap-3 pt-2">
-                  <button onClick={save} disabled={saving} className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  <button onClick={save} disabled={saving} className={buttonVariants({ variant: "primary", size: "sm" })}>
                     {saving ? "Saving\u2026" : "Save"}
                   </button>
                 </div>
@@ -519,7 +522,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 </button>
               ) : field.type === "select" ? (
                 <select value={strVal} onChange={e => setVal(e.target.value)}
-                  className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary">
+                  className={inputVariants({ size: "sm" })}>
                   {(field.options || []).map(opt => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               ) : field.type === "file" ? (
@@ -534,7 +537,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 <input type={field.type === "number" ? "number" : field.type === "password" ? "password" : "text"}
                   value={strVal}
                   onChange={e => setVal(field.type === "number" ? Number(e.target.value) : e.target.value)}
-                  className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56" />
+                  className={cn(inputVariants({ size: "sm" }), "w-full sm:w-56")} />
               )}
             </div>
           );
@@ -547,7 +550,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 <h3 className="font-display text-sm text-foreground">Plugin Settings</h3>
                 {coreFields.map(renderField)}
                 <div className="flex items-center gap-3 pt-2">
-                  <button onClick={save} disabled={saving} className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  <button onClick={save} disabled={saving} className={buttonVariants({ variant: "primary", size: "sm" })}>
                     {saving ? "Saving\u2026" : "Save"}
                   </button>
                   {result && <span className={cn("text-xs font-body", result.ok ? "text-success-foreground" : "text-danger-foreground")}>{result.message}</span>}
@@ -559,7 +562,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 <h3 className="font-display text-sm text-foreground">{group.label} Settings</h3>
                 {group.fields.map(renderField)}
                 <div className="flex items-center gap-3 pt-2">
-                  <button onClick={save} disabled={saving} className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  <button onClick={save} disabled={saving} className={buttonVariants({ variant: "primary", size: "sm" })}>
                     {saving ? "Saving\u2026" : "Save"}
                   </button>
                 </div>

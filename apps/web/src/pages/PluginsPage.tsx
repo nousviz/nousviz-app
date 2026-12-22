@@ -188,7 +188,7 @@ export default function PluginsPage() {
   const updatesAvailable = plugins.filter((p) => p.update_status?.update_available).length;
 
   return (
-    <div className="max-w-[1400px] space-y-5">
+    <div className="max-w-[1400px] space-y-6">
       <PageHeader
         description={
           plugins.length > 0

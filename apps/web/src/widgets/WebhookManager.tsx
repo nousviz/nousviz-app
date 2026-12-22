@@ -3,6 +3,8 @@ import { apiFetch } from "@/lib/api";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Plus, Trash2, Copy, Check, Zap, ArrowUpRight, ArrowDownLeft, Play, Settings, X } from "lucide-react";
 import type { CustomWidgetProps } from "./plugin-components";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 type ChannelType = "generic" | "slack" | "discord" | "teams";
 
@@ -275,7 +277,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
           </div>
           <button
             onClick={() => setShowCreate(showCreate === "inbound" ? null : "inbound")}
-            className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors flex items-center gap-1.5"
+            className={buttonVariants({ variant: "primary", size: "sm" })}
           >
             <Plus className="w-3.5 h-3.5" /> New
           </button>
@@ -293,14 +295,14 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                   placeholder="e.g. GitHub Events"
                   autoComplete="off"
                   autoFocus
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
               </div>
               <label className="flex items-center gap-2 h-9 text-xs text-muted-foreground cursor-pointer">
                 <input type="checkbox" checked={createSecret} onChange={e => setCreateSecret(e.target.checked)} className="rounded-md border-border" />
                 Signing secret
               </label>
-              <button onClick={handleCreate} disabled={creating || !createName.trim()} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50">
+              <button onClick={handleCreate} disabled={creating || !createName.trim()} className={buttonVariants({ variant: "primary", size: "md" })}>
                 {creating ? "Creating..." : "Create"}
               </button>
             </div>
@@ -394,13 +396,13 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                       </div>
                     )}
                     <div className="flex items-center justify-end gap-2 pt-1">
-                      <button onClick={closeInboundEditor} className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground">
+                      <button onClick={closeInboundEditor} className={buttonVariants({ variant: "ghost", size: "sm" })}>
                         Cancel
                       </button>
                       <button
                         onClick={() => saveInboundSettings(ep.id)}
                         disabled={savingInbound || !ep.has_secret}
-                        className="h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50"
+                        className={buttonVariants({ variant: "primary", size: "sm" })}
                       >
                         {savingInbound ? "Saving…" : "Save"}
                       </button>
@@ -447,7 +449,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
           </div>
           <button
             onClick={() => setShowCreate(showCreate === "outbound" ? null : "outbound")}
-            className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors flex items-center gap-1.5"
+            className={buttonVariants({ variant: "primary", size: "sm" })}
           >
             <Plus className="w-3.5 h-3.5" /> New
           </button>
@@ -465,7 +467,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                   placeholder="e.g. Slack Ops"
                   autoComplete="off"
                   autoFocus
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
               </div>
               <div>
@@ -475,7 +477,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                   onChange={e => setCreateUrl(e.target.value)}
                   placeholder="https://hooks.slack.com/services/..."
                   autoComplete="off"
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
               </div>
             </div>
@@ -484,7 +486,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                 <input type="checkbox" checked={createSecret} onChange={e => setCreateSecret(e.target.checked)} className="rounded-md border-border" />
                 Include signing secret (HMAC-SHA256)
               </label>
-              <button onClick={handleCreate} disabled={creating || !createName.trim() || !createUrl.trim()} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50">
+              <button onClick={handleCreate} disabled={creating || !createName.trim() || !createUrl.trim()} className={buttonVariants({ variant: "primary", size: "md" })}>
                 {creating ? "Creating..." : "Create"}
               </button>
             </div>
@@ -541,7 +543,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                       <select
                         value={editChannelType}
                         onChange={(e) => setEditChannelType(e.target.value as ChannelType)}
-                        className="w-full h-8 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+                        className={cn(inputVariants({ size: "sm" }), "w-full")}
                       >
                         <option value="generic">Generic webhook (today's flat payload)</option>
                         <option value="slack">Slack (Block Kit formatting)</option>
@@ -562,7 +564,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                             value={editMentionIds}
                             onChange={(e) => setEditMentionIds(e.target.value)}
                             placeholder="U06ABC123, U07XYZ789"
-                            className="w-full h-8 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+                            className={cn(inputVariants({ size: "sm" }), "w-full font-mono-deck")}
                           />
                           <p className="text-[11px] text-muted-foreground mt-1">
                             Slack member IDs (start with U). Find yours: Slack profile menu → "Copy member ID".
@@ -599,7 +601,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                             value={editChannelOverride}
                             onChange={(e) => setEditChannelOverride(e.target.value)}
                             placeholder="#data-eng"
-                            className="w-full h-8 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+                            className={cn(inputVariants({ size: "sm" }), "w-full font-mono-deck")}
                           />
                           <p className="text-[11px] text-muted-foreground mt-1">
                             Only honored if the Slack incoming webhook is configured for cross-channel posting.
@@ -615,14 +617,14 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
                         onClick={closeChannelEditor}
-                        className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                        className={buttonVariants({ variant: "ghost", size: "sm" })}
                       >
                         Cancel
                       </button>
                       <button
                         onClick={() => saveChannelConfig(ep.id)}
                         disabled={savingChannel}
-                        className="h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50"
+                        className={buttonVariants({ variant: "primary", size: "sm" })}
                       >
                         {savingChannel ? "Saving…" : "Save"}
                       </button>

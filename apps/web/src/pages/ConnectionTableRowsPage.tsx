@@ -15,6 +15,9 @@ import {
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface Column {
   name: string;
@@ -214,7 +217,7 @@ export default function ConnectionTableRowsPage() {
 
   if (loadingMeta) {
     return (
-      <div className="max-w-[1400px] space-y-4">
+      <div className="max-w-[1400px] space-y-6">
         <div className="h-4 w-32 bg-secondary rounded-md animate-pulse" />
         <div className="h-16 bg-secondary rounded-md animate-pulse" />
       </div>
@@ -240,7 +243,7 @@ export default function ConnectionTableRowsPage() {
   if (!meta) return null;
 
   return (
-    <div className="max-w-[1400px] space-y-4">
+    <div className="max-w-[1400px] space-y-6">
       <Link
         to={`/connections/${id}`}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -281,13 +284,13 @@ export default function ConnectionTableRowsPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               maxLength={100}
-              className="h-8 pl-8 pr-3 w-56 rounded-md bg-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className={cn(inputVariants({ size: "sm" }), "pl-8 pr-3 w-56")}
             />
           </div>
           <button
             onClick={fetchRows}
             disabled={loadingData}
-            className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "icon" })}
             title="Refresh"
           >
             <RefreshCw
@@ -450,7 +453,7 @@ export default function ConnectionTableRowsPage() {
                     updateParams({ page: String(Math.max(1, page - 1)) })
                   }
                   disabled={page === 1}
-                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -461,7 +464,7 @@ export default function ConnectionTableRowsPage() {
                     })
                   }
                   disabled={page === totalPages}
-                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -506,7 +509,7 @@ export default function ConnectionTableRowsPage() {
               </div>
               <button
                 onClick={() => setSelectedRow(null)}
-                className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "shrink-0")}
                 title="Close (Esc)"
               >
                 <X className="w-3.5 h-3.5" />
@@ -528,7 +531,7 @@ export default function ConnectionTableRowsPage() {
                       <span className="text-xs font-mono-deck text-foreground">
                         {col.name}
                       </span>
-                      <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                      <span className={badgeVariants({ tone: "neutral" })}>
                         {col.data_type}
                       </span>
                       {col.is_nullable && (

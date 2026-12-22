@@ -26,6 +26,8 @@ import {
   X,
   Search,
 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 interface LogEntry {
   id: number;
@@ -257,7 +259,7 @@ export default function LogsPanel() {
           <select
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           >
             {SOURCES.map((s) => (
               <option key={s} value={s}>
@@ -273,7 +275,7 @@ export default function LogsPanel() {
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           >
             {LEVELS.map((l) => (
               <option key={l} value={l}>
@@ -289,7 +291,7 @@ export default function LogsPanel() {
           <select
             value={pluginId}
             onChange={(e) => setPluginId(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           >
             <option value="">All Plugins</option>
             {filterOptions.plugins.map((p) => (
@@ -306,7 +308,7 @@ export default function LogsPanel() {
           <select
             value={actorUserId}
             onChange={(e) => setActorUserId(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground w-full sm:w-auto sm:min-w-[180px]"
+            className={cn(inputVariants({ size: "sm" }), "w-full sm:w-auto sm:min-w-[180px]")}
           >
             <option value="">All Users</option>
             {filterOptions.users.map((u) => (
@@ -325,7 +327,7 @@ export default function LogsPanel() {
             value={runId}
             onChange={(e) => setRunId(e.target.value)}
             placeholder="run_id"
-            className="h-8 px-2 rounded-md bg-background border border-border text-sm text-foreground font-mono-deck w-24"
+            className={cn(inputVariants({ size: "sm" }), "font-mono-deck w-24")}
           />
         </div>
 
@@ -342,7 +344,7 @@ export default function LogsPanel() {
           <button
             onClick={load}
             disabled={loading}
-            className="h-8 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
             title="Refresh"
           >
             <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
@@ -363,7 +365,7 @@ export default function LogsPanel() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="filter by message text…"
-              className="w-full h-8 pl-8 pr-3 rounded-md bg-background border border-border text-sm text-foreground"
+              className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
             />
           </div>
         </div>
@@ -377,7 +379,7 @@ export default function LogsPanel() {
             type="date"
             value={since}
             onChange={(e) => setSince(e.target.value)}
-            className="h-8 px-2 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           />
         </div>
         <div>
@@ -390,13 +392,13 @@ export default function LogsPanel() {
             type="date"
             value={until}
             onChange={(e) => setUntil(e.target.value)}
-            className="h-8 px-2 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           />
         </div>
         {anyFilterActive && (
           <button
             onClick={clearAll}
-            className="h-8 px-3 rounded-md bg-secondary/50 hover:bg-secondary text-xs text-foreground flex items-center gap-1"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <X className="w-3 h-3" />
             Clear all
@@ -449,7 +451,7 @@ export default function LogsPanel() {
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="h-8 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-xs text-foreground transition-colors disabled:opacity-50"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
