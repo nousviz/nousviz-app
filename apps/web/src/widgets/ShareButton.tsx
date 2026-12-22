@@ -5,6 +5,9 @@ import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 interface ExistingShare {
   share_id: string;
@@ -26,6 +29,8 @@ interface AccessLogEntry {
 }
 
 export default function ShareButton() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"loading" | "existing" | "create" | "result">("loading");
@@ -119,11 +124,17 @@ export default function ShareButton() {
   };
 
   const handleRevoke = async (shareId: string, accessCount: number) => {
-    const msg = accessCount > 0
-      ? `Revoke this link? It has been viewed ${accessCount} time${accessCount !== 1 ? "s" : ""}.`
-      : "Revoke this link?";
-    if (!confirm(msg)) return;
-    await apiFetch(`/api/shares/${shareId}`, { method: "DELETE" });
+    const viewed = accessCount > 0
+      ? `It has been viewed ${accessCount} time${accessCount !== 1 ? "s" : ""}. `
+      : "";
+    if (!(await confirm({
+      title: "Revoke this link?",
+      message: `${viewed}Anyone who has it loses access immediately.`,
+      confirmLabel: "Revoke",
+    }))) return;
+    const res = await apiFetch(`/api/shares/${shareId}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't revoke the link", await apiErrorMessage(res)); return; }
+    toast.success("Link revoked");
     setExisting(prev => prev.filter(s => s.share_id !== shareId));
     if (existing.length <= 1) setMode("create");
   };

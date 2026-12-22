@@ -7,8 +7,10 @@ import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { Plus, LayoutDashboard, Trash2, Pencil, Clock, Layers, Shield, X } from "lucide-react";
 import { AccessTab } from "@/components/access/AccessTab";
 import { buttonVariants } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 interface UserDashboard {
   id: string;
@@ -26,9 +28,10 @@ interface UserDashboard {
 export const DASHBOARDS_LIST_QUERY_KEY = ["dashboards", "list"] as const;
 
 export default function DashboardManagerPage() {
+  const confirm = useConfirm();
+  const toast = useToast();
   useMarkBootReadyOnMount();
   const queryClient = useQueryClient();
-  const [deleteSlug, setDeleteSlug] = useState<string | null>(null);
   const [accessSlug, setAccessSlug] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -41,12 +44,19 @@ export default function DashboardManagerPage() {
   const loading = isLoading;
 
   async function handleDelete(slug: string) {
+    const name = dashboards.find((d) => d.slug === slug)?.name ?? slug;
+    if (!(await confirm({
+      title: "Delete this dashboard?",
+      message: `"${name}" will be deleted permanently. This can't be undone.`,
+      confirmLabel: "Delete",
+    }))) return;
     try {
-      await apiFetch(`/api/dashboards/${slug}`, { method: "DELETE" });
-      setDeleteSlug(null);
+      const res = await apiFetch(`/api/dashboards/${slug}`, { method: "DELETE" });
+      if (!res.ok) { toast.error("Couldn't delete the dashboard", await apiErrorMessage(res)); return; }
+      toast.success("Dashboard deleted", name);
       queryClient.invalidateQueries({ queryKey: DASHBOARDS_LIST_QUERY_KEY });
     } catch (e) {
-      console.error("Delete failed:", e);
+      toast.error("Couldn't delete the dashboard", e instanceof Error ? e.message : undefined);
     }
   }
 
@@ -122,7 +132,7 @@ export default function DashboardManagerPage() {
                     <Shield className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={(e) => { e.stopPropagation(); setDeleteSlug(d.slug); }}
+                    onClick={(e) => { e.stopPropagation(); handleDelete(d.slug); }}
                     className="p-1.5 rounded-md hover:bg-danger/10 text-muted-foreground hover:text-danger-foreground transition-colors"
                     title="Delete"
                   >
@@ -172,31 +182,6 @@ export default function DashboardManagerPage() {
         </div>
       )}
 
-      {/* Delete confirmation modal */}
-      {deleteSlug && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeleteSlug(null)}>
-          <div className="bg-card border border-border rounded-lg p-6 max-w-sm mx-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-base text-foreground mb-2">Delete dashboard?</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              This will permanently delete "{dashboards.find((d) => d.slug === deleteSlug)?.name}". This cannot be undone.
-            </p>
-            <div className="flex items-center gap-2 justify-end">
-              <button
-                onClick={() => setDeleteSlug(null)}
-                className={buttonVariants({ variant: "secondary", size: "sm" })}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleDelete(deleteSlug)}
-                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

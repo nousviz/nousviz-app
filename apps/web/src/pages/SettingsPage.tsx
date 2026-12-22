@@ -16,6 +16,9 @@ import SetupWizard, { SETUP_KEY } from "@/components/SetupWizard";
 import { ScrollableTabs } from "@/components/ui/ScrollableTabs";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 // ── Palette definitions ──────────────────────────────────────────────
 
@@ -730,6 +733,8 @@ interface DeployKey {
 }
 
 function DeployKeysSection() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [keys, setKeys] = useState<DeployKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [createName, setCreateName] = useState("");
@@ -766,8 +771,10 @@ function DeployKeysSection() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this deploy key?")) return;
-    await apiFetch(`/api/settings/deploy-keys/${id}`, { method: "DELETE" });
+    if (!(await confirm({ title: "Delete this deploy key?", message: "This can't be undone.", confirmLabel: "Delete" }))) return;
+    const res = await apiFetch(`/api/settings/deploy-keys/${id}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't delete the deploy key", await apiErrorMessage(res)); return; }
+    toast.success("Deploy key deleted");
     load();
   }
 

@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import PluginAvatar from "@/components/plugins/PluginAvatar";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
 
 interface UpdateStatus {
   source_class: string;
@@ -66,6 +67,7 @@ type PluginsResponse = Plugin[] | { plugins: Plugin[] };
 export const PLUGINS_QUERY_KEY = ["plugins", "list"] as const;
 
 export default function PluginsPage() {
+  const confirm = useConfirm();
   useMarkBootReadyOnMount();
   const queryClient = useQueryClient();
 
@@ -120,7 +122,11 @@ export default function PluginsPage() {
   };
 
   const handleRevokeFrontend = async (pluginId: string) => {
-    if (!confirm(`Revoke frontend code trust for ${pluginId}? Custom widgets from this plugin will stop loading on next page load.`)) {
+    if (!(await confirm({
+      title: `Revoke code trust for ${pluginId}?`,
+      message: "Custom widgets from this plugin stop loading on the next page load.",
+      confirmLabel: "Revoke trust",
+    }))) {
       return;
     }
     try {

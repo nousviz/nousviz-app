@@ -13,6 +13,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Trash2, Plus, Shield, AlertTriangle } from "lucide-react";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 interface AclGrant {
   id: number;
@@ -41,6 +44,8 @@ interface Props {
 }
 
 export function AccessTab({ resourceType, resourceId, permissions }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [data, setData] = useState<AclList | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,15 +80,20 @@ export function AccessTab({ resourceType, resourceId, permissions }: Props) {
   }, [load]);
 
   const onRevoke = async (grantId: number) => {
-    if (!confirm("Revoke this grant?")) return;
+    if (!(await confirm({
+      title: "Revoke this grant?",
+      message: "The access it gives ends immediately.",
+      confirmLabel: "Revoke",
+    }))) return;
     const res = await apiFetch(
       `/api/resource-acls/${resourceType}/${encodeURIComponent(resourceId)}/${grantId}`,
       { method: "DELETE" },
     );
     if (!res.ok) {
-      alert(`Revoke failed: ${res.status} ${res.statusText}`);
+      toast.error("Couldn't revoke the grant", await apiErrorMessage(res));
       return;
     }
+    toast.success("Grant revoked");
     await load();
   };
 

@@ -10,6 +10,8 @@ import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { buttonVariants } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -71,6 +73,7 @@ export const ALERTS_LIST_QUERY_KEY = ["alerts", "list"] as const;
 export const OUTBOUND_WEBHOOKS_QUERY_KEY = ["plugins", "webhooks", "endpoints", "outbound"] as const;
 
 export default function AlertsPage() {
+  const toast = useToast();
   useMarkBootReadyOnMount();
   // B305 (v0.10.0.6): viewers can read alerts but the backend 403s
   // writes. Hide the write-action buttons so the UI matches reality.
@@ -145,8 +148,10 @@ export default function AlertsPage() {
 
   async function deleteAlert(id: string) {
     setAlertsCache(prev => prev.filter(a => a.id !== id));
-    await apiFetch(`/api/alerts/${id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/alerts/${id}`, { method: "DELETE" });
     queryClient.invalidateQueries({ queryKey: ALERTS_LIST_QUERY_KEY });
+    if (res.ok) toast.success("Alert deleted");
+    else toast.error("Couldn't delete the alert", await apiErrorMessage(res));
   }
 
   async function confirmDelete() {

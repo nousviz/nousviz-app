@@ -5,6 +5,9 @@ import { Plus, Trash2, Copy, Check, Zap, ArrowUpRight, ArrowDownLeft, Play, Sett
 import type { CustomWidgetProps } from "./plugin-components";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 type ChannelType = "generic" | "slack" | "discord" | "teams";
 
@@ -47,6 +50,8 @@ interface WebhookEvent {
 }
 
 export default function WebhookManager(_props: CustomWidgetProps) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState<"inbound" | "outbound" | null>(null);
@@ -115,10 +120,12 @@ export default function WebhookManager(_props: CustomWidgetProps) {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this webhook? This cannot be undone.")) return;
-    await apiFetch(`/api/plugins/webhooks/endpoints/${id}`, { method: "DELETE" });
+    if (!(await confirm({ title: "Delete this webhook?", message: "This can't be undone.", confirmLabel: "Delete" }))) return;
+    const res = await apiFetch(`/api/plugins/webhooks/endpoints/${id}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't delete the webhook", await apiErrorMessage(res)); return; }
     setEndpoints(prev => prev.filter(e => e.id !== id));
     if (expandedId === id) setExpandedId(null);
+    toast.success("Webhook deleted");
   }
 
   async function handleToggle(id: string, active: boolean) {

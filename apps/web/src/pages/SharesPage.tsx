@@ -8,6 +8,9 @@ import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { badgeVariants } from "@/components/ui/Badge";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 interface ShareLink {
   share_id: string;
@@ -30,6 +33,8 @@ interface AccessLogEntry {
 }
 
 export default function SharesPage() {
+  const confirm = useConfirm();
+  const toast = useToast();
   useMarkBootReadyOnMount();
   const [links, setLinks] = useState<ShareLink[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,9 +60,15 @@ export default function SharesPage() {
   const expiredCount = links.filter(l => l.expired || l.revoked).length;
 
   const handleRevoke = async (shareId: string, views: number) => {
-    const msg = views > 0 ? `Revoke? Viewed ${views} time${views !== 1 ? "s" : ""}.` : "Revoke this link?";
-    if (!confirm(msg)) return;
-    await apiFetch(`/api/shares/${shareId}`, { method: "DELETE" });
+    const viewed = views > 0 ? `It has been viewed ${views} time${views !== 1 ? "s" : ""}. ` : "";
+    if (!(await confirm({
+      title: "Revoke this link?",
+      message: `${viewed}Anyone who has it loses access immediately.`,
+      confirmLabel: "Revoke",
+    }))) return;
+    const res = await apiFetch(`/api/shares/${shareId}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't revoke the link", await apiErrorMessage(res)); return; }
+    toast.success("Link revoked");
     setLinks(prev => prev.map(l => l.share_id === shareId ? { ...l, revoked: true } : l));
   };
 

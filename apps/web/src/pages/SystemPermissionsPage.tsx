@@ -29,6 +29,8 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import SystemTabBar from "@/components/system/SystemTabBar";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -126,6 +128,8 @@ function resourceOf(permission: string): string {
 // ── Page ─────────────────────────────────────────────────────────────
 
 export default function SystemPermissionsPage() {
+  const confirm = useConfirm();
+  const toast = useToast();
   useMarkBootReadyOnMount();
   const { hasPermission, loading: userLoading } = useCurrentUser();
   const canEdit = hasPermission("rbac.edit");
@@ -318,9 +322,9 @@ export default function SystemPermissionsPage() {
     // If sensitive and would be a grant on a non-admin role, block.
     const wouldGrant = state.overrideKind === null && !state.default;
     if (wouldGrant && isSensitive && !["admin", "superadmin"].includes(role)) {
-      window.alert(
-        `Cannot grant sensitive permission "${permission}" to role "${role}". ` +
-        "Sensitive permissions can only be held by admin or superadmin roles."
+      toast.error(
+        `Can't grant "${permission}" to ${role}`,
+        "Sensitive permissions can only be held by the admin and superadmin roles.",
       );
       return;
     }
@@ -331,10 +335,13 @@ export default function SystemPermissionsPage() {
         ? "clear the override on"
         : (state.default ? "revoke the default permission" : "grant the permission")
           + " on";
-      const ok = window.confirm(
-        `You're about to ${action} the built-in "${role}" role for permission "${permission}". ` +
-        "This affects every user with this role across the platform. Continue?"
-      );
+      const ok = await confirm({
+        title: `Change the built-in ${role} role?`,
+        message: `You're about to ${action} the built-in "${role}" role for "${permission}". ` +
+          "This affects every user with this role across the platform.",
+        confirmLabel: "Continue",
+        tone: "default",
+      });
       if (!ok) return;
     }
 
@@ -368,9 +375,9 @@ export default function SystemPermissionsPage() {
       // Reload to pick up the change.
       await load();
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : "Failed to update permission");
+      toast.error("Couldn't update the permission", e instanceof Error ? e.message : undefined);
     }
-  }, [canEdit, roleData]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canEdit, roleData, confirm, toast]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Permissions filtered by role + resource + search.
   const filteredPermissions = useMemo(() => {

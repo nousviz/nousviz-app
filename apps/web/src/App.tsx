@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { ThemeProvider } from "@/hooks/useTheme";
 import { CompactNumbersProvider } from "@/hooks/useCompactNumbers";
 import { CurrentUserProvider } from "@/hooks/useCurrentUser";
+import { ToastProvider } from "@/components/ui/Toast";
+import { ConfirmProvider } from "@/components/ui/ConfirmProvider";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -84,6 +86,10 @@ export default function App() {
   return (
     <ThemeProvider>
     <CompactNumbersProvider>
+    {/* In-app confirm dialog and notifications, used instead of the
+        browser's confirm() and alert() boxes. */}
+    <ToastProvider>
+    <ConfirmProvider>
     {showWizard && (
       <Suspense fallback={null}>
         <SetupWizard onClose={() => setShowWizard(false)} />
@@ -191,6 +197,8 @@ export default function App() {
     </BrowserRouter>
     </CurrentUserProvider>
     </AuthGate>
+    </ConfirmProvider>
+    </ToastProvider>
     </CompactNumbersProvider>
     </ThemeProvider>
   );

@@ -8,6 +8,9 @@ import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { badgeVariants } from "@/components/ui/Badge";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 interface Connection {
   id: string;
@@ -62,6 +65,8 @@ const TYPE_FIELDS: Record<string, { name: string; label: string; type: string; d
 };
 
 export default function ConnectionsPage() {
+  const confirm = useConfirm();
+  const toast = useToast();
   useMarkBootReadyOnMount();
   const [connections, setConnections] = useState<Connection[]>([]);
   const [services, setServices] = useState<Record<string, ServiceStatus>>({});
@@ -109,8 +114,15 @@ export default function ConnectionsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this connection?")) return;
-    await apiFetch(`/api/connections/${id}`, { method: "DELETE" });
+    const name = connections.find(c => c.id === id)?.name;
+    if (!(await confirm({
+      title: "Delete this connection?",
+      message: name ? `"${name}" will be deleted. This can't be undone.` : "This can't be undone.",
+      confirmLabel: "Delete",
+    }))) return;
+    const res = await apiFetch(`/api/connections/${id}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't delete the connection", await apiErrorMessage(res)); return; }
+    toast.success("Connection deleted", name);
     load();
   }
 
@@ -305,7 +317,7 @@ export default function ConnectionsPage() {
                 >
                   <Star className={cn("w-3 h-3", c.is_default && "fill-warning text-warning")} />
                 </button>
-                <button onClick={() => handleDelete(c.id)} className="text-muted-foreground hover:text-danger-foreground shrink-0">
+                <button onClick={() => handleDelete(c.id)} className="text-muted-foreground hover:text-danger-foreground shrink-0" title="Delete connection" aria-label={`Delete ${c.name}`}>
                   <Trash2 className="w-3 h-3" />
                 </button>
               </div>

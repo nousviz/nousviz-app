@@ -21,6 +21,9 @@ import UrlInput from "@/components/plugins/fields/UrlInput";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { badgeVariants } from "@/components/ui/Badge";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 
 
@@ -217,6 +220,8 @@ interface SettingField {
 }
 
 function PluginSettingsTab({ pluginId }: { pluginId: string }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   // v1.0.2: the entire Settings tab is admin-only — all its data fetches
   // (`/api/plugins/{slug}/settings`, `/api/plugins/{slug}/sync-schedule`,
   // `/api/plugins/{slug}/connections`) require plugins.configure. A viewer
@@ -247,8 +252,14 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
   useEffect(() => { loadShares(); }, [loadShares]);
 
   async function revokeShare(shareId: string) {
-    if (!confirm("Revoke this shared link? It will stop working immediately.")) return;
-    await apiFetch(`/api/shares/${shareId}`, { method: "DELETE" });
+    if (!(await confirm({
+      title: "Revoke this shared link?",
+      message: "It stops working immediately.",
+      confirmLabel: "Revoke",
+    }))) return;
+    const res = await apiFetch(`/api/shares/${shareId}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't revoke the link", await apiErrorMessage(res)); return; }
+    toast.success("Link revoked");
     loadShares();
   }
 

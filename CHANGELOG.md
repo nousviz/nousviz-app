@@ -8,6 +8,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Changed
 
+- **In-app confirmations and notifications instead of browser pop-ups.**
+  The 14 grey "localhost says…" boxes (deleting a connection, webhook,
+  deploy key, revoking a shared link or grant, deactivating a user,
+  changing a built-in role's permission, …) are now the app's own dialog,
+  and actions report back with a short notification in the corner.
+  - The dialog names what it acts on ("Demo data" will be deleted) and has
+    a red button for deletes and revokes. Those dialogs open on Cancel, so
+    a stray Enter can't delete anything; Escape or a click outside cancels.
+  - Notifications: "Connection deleted", "Link revoked", "Role changed", or
+    the server's own reason when an action fails ("Couldn't delete the
+    connection: Connection is used by 2 dashboards."). Success closes after
+    4s, errors after 7s; hovering keeps one open.
+  - Before, several of these actions reported nothing, and some carried on
+    as if a failed request had worked (deleting a connection, a deploy key,
+    a webhook or a dashboard). They check the answer now.
+  - Deleting a page note and revoking a user invite now ask first; they
+    used to act on one click. The Dashboards delete dialog is the shared
+    one (it gained Escape to cancel).
+  - New: `useConfirm()` (components/ui/ConfirmProvider), `useToast()`
+    (components/ui/Toast) and `apiErrorMessage()` (lib/apiError). A guard
+    test, `no-browser-popups.test.ts`, keeps confirm(), alert() and prompt()
+    out of the app.
+
 - **UI refresh, phase 2: a sharper, more consistent look across the app.**
   - New shared components in `components/ui/`: Button (primary, secondary,
     ghost, danger), Badge, Card, PageHeader and EmptyState. The Installed

@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const API_BASE = "/api";
 
@@ -57,6 +60,8 @@ export default function NotesPanel({
   onClose: () => void;
   activeDateRange?: { from: string; to: string } | null;
 }) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const location = useLocation();
   const pagePath = location.pathname;
   const [notes, setNotes] = useState<Note[]>([]);
@@ -120,7 +125,10 @@ export default function NotesPanel({
   };
 
   const handleDelete = async (id: string) => {
-    await apiFetch(`${API_BASE}/notes/${id}`, { method: "DELETE" });
+    if (!(await confirm({ title: "Delete this note?", message: "This can't be undone.", confirmLabel: "Delete" }))) return;
+    const res = await apiFetch(`${API_BASE}/notes/${id}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't delete the note", await apiErrorMessage(res)); return; }
+    toast.success("Note deleted");
     fetchNotes();
   };
 

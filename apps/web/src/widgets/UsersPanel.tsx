@@ -6,6 +6,9 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import PluginAccessPicker, { PluginAccessValue } from "@/widgets/PluginAccessPicker";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const BUILTIN_ROLE_RANK: Record<string, number> = {
   viewer: 1,
@@ -91,6 +94,8 @@ async function startImpersonation(targetUserId: string): Promise<void> {
 
 
 export default function UsersPanel() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -248,32 +253,47 @@ export default function UsersPanel() {
   }
 
   async function handleRevokeInvite(id: string) {
-    await apiFetch(`/api/auth/users/invite/${id}`, { method: "DELETE" });
+    if (!(await confirm({
+      title: "Revoke this invite?",
+      message: "The invite link stops working. You can send a new invite later.",
+      confirmLabel: "Revoke",
+    }))) return;
+    const res = await apiFetch(`/api/auth/users/invite/${id}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't revoke the invite", await apiErrorMessage(res)); return; }
+    toast.success("Invite revoked");
     load();
   }
 
   async function handleRoleChange(userId: string, newRole: string) {
-    await apiFetch(`/api/auth/users/${userId}`, {
+    const res = await apiFetch(`/api/auth/users/${userId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role: newRole }),
     });
+    if (res.ok) toast.success("Role changed", `The user is now ${newRole}.`);
+    else toast.error("Couldn't change the role", await apiErrorMessage(res));
     load();
   }
 
   async function handleDeactivate(userId: string) {
-    if (!confirm("Deactivate this user? They won't be able to log in.")) return;
+    if (!(await confirm({
+      title: "Deactivate this user?",
+      message: "They won't be able to sign in until they are reactivated.",
+      confirmLabel: "Deactivate",
+    }))) return;
     const res = await apiFetch(`/api/auth/users/${userId}`, { method: "DELETE" });
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      alert(data.detail || "Failed to deactivate.");
+      toast.error("Couldn't deactivate the user", await apiErrorMessage(res));
       return;
     }
+    toast.success("User deactivated");
     load();
   }
 
   async function handleReactivate(userId: string) {
-    await apiFetch(`/api/auth/users/${userId}/reactivate`, { method: "POST" });
+    const res = await apiFetch(`/api/auth/users/${userId}/reactivate`, { method: "POST" });
+    if (res.ok) toast.success("User reactivated");
+    else toast.error("Couldn't reactivate the user", await apiErrorMessage(res));
     load();
   }
 
