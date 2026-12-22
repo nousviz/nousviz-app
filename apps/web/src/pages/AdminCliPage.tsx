@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { Terminal } from "lucide-react";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 interface HistoryEntry {
   command: string;
@@ -9,6 +10,7 @@ interface HistoryEntry {
 }
 
 export default function AdminCliPage() {
+  useMarkBootReadyOnMount();
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [running, setRunning] = useState(false);

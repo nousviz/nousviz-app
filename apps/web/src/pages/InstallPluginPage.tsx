@@ -7,10 +7,12 @@ import RestrictedUsersGrantBanner from "@/components/plugins/RestrictedUsersGran
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 type Method = "public" | "private-ssh" | "private-https";
 
 export default function InstallPluginPage() {
+  useMarkBootReadyOnMount();
   const [method, setMethod] = useState<Method | null>(null);
   const [repoUrl, setRepoUrl] = useState("");
   const [pluginId, setPluginId] = useState("");

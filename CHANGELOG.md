@@ -87,9 +87,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
-- **System pages kept the loading screen up for 3 seconds.** The Health,
-  Resources, Jobs and Logs tabs never told the loading screen they were
-  ready, so it waited for its 3-second fallback. They do now.
+- **Some pages kept the loading screen up for 3 seconds.** The Health,
+  Resources, Jobs and Logs tabs, Admin CLI, Analytics, API reference, Docs,
+  Build a plugin, Install Plugin and plugin details never told the loading
+  screen they were ready, so it waited for its 3-second fallback. They do
+  now.
 - **An annotation with a category the app doesn't list showed an empty
   pill.** It shows the category's name now ("Release").
 

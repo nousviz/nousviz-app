@@ -8,6 +8,7 @@ import DocsToc from "@/components/docs/DocsToc";
 import DocsNavPrevNext from "@/components/docs/DocsNavPrevNext";
 import { inputVariants } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 interface DocContent {
   slug: string;
@@ -28,6 +29,7 @@ interface DocContent {
  * delegated to the four components under components/docs/.
  */
 export default function DocsPage() {
+  useMarkBootReadyOnMount();
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
 

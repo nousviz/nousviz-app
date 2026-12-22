@@ -15,6 +15,7 @@ import { apiFetch } from "@/lib/api";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 const API_BASE = "/api";
 
@@ -103,6 +104,7 @@ function cleanPath(path: string): string {
 }
 
 export default function AnalyticsPage() {
+  useMarkBootReadyOnMount();
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [usage, setUsage] = useState<DashboardUsage | null>(null);
   const [days, setDays] = useState(30);

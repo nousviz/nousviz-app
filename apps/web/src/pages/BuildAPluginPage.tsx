@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/Button";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 // ── Code block with copy button ───────────────────────────────────────────────
 
@@ -126,6 +127,7 @@ const TOC_ITEMS = [
 ];
 
 export default function BuildAPluginPage() {
+  useMarkBootReadyOnMount();
   return (
     <div className="flex gap-6 max-w-[1200px]">
       {/* Sticky sidebar TOC */}

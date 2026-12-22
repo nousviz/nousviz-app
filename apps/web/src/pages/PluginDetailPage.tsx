@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
 import { buttonVariants } from "@/components/ui/Button";
 import { badgeVariants } from "@/components/ui/Badge";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -128,6 +129,7 @@ function SectionHeading({ icon: Icon, label }: { icon: React.ElementType; label:
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function PluginDetailPage() {
+  useMarkBootReadyOnMount();
   const { pluginId } = useParams<{ pluginId: string }>();
   const navigate = useNavigate();
   const [plugin, setPlugin] = useState<PluginDetail | null>(null);
