@@ -66,6 +66,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     - Every page body uses the same 24px gap between sections.
   - Keyboard focus: every link, button, tab and field shows the same
     outline when reached with Tab.
+- **Faster first load: pages download only when opened.** The app's main
+  file drops from 531 kB to 123 kB compressed (1.97 MB to 400 kB). Before,
+  every visit downloaded every page, the charts library and the docs'
+  code highlighter. Now a visit downloads the app frame (sign-in, sidebar,
+  top bar) plus the page being opened: Home and most pages come to
+  121-175 kB; pages with charts, and Docs, 225-300 kB. Pages open later reuse
+  what is already downloaded, and nginx already caches these files for a
+  year (`/assets/`) while never caching `index.html`.
+  - The sidebar and top bar stay on screen while a page loads; if loading
+    takes over 200ms, the page area shows a skeleton.
+  - The setup wizard and the SSL setup dialog load only when opened.
+  - A tab left open across an update: the old page files are gone, so the
+    next page it opens would fail. It now reloads once onto the new
+    version instead. If a file is really missing, it shows the usual error
+    after one reload, never a reload loop.
+  - No plugin changes needed: plugin screens get React and the host
+    helpers from `window.NousViz`, which the app frame still publishes at
+    start.
 
 ### Fixed
 

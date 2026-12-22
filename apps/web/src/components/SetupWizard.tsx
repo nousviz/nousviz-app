@@ -27,7 +27,8 @@ import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { badgeVariants } from "@/components/ui/Badge";
 
-export const SETUP_KEY         = "nousviz:setup_complete";
+import { SETUP_KEY } from "@/lib/setup";
+export { SETUP_KEY };
 export const INSTANCE_NAME_KEY = "nousviz:instance_name";
 
 export function applyInstanceName(name: string) {

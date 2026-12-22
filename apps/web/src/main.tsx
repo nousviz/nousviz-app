@@ -15,6 +15,19 @@ import "react-resizable/css/styles.css";
 import { PrivacyProvider } from "./lib/privacy";
 import { queryClient } from "./lib/queryClient";
 
+// Pages load on demand from hashed files. After an update the old files are
+// gone, so a tab opened before the update fails to load its next page. Reload
+// once to pick up the new version. The 10s guard stops a reload loop if a
+// file is really missing; then the error shows as usual.
+const RELOAD_GUARD_KEY = "nousviz:chunk-reload-at";
+window.addEventListener("vite:preloadError", (event) => {
+  const last = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) || 0);
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 // react-grab: dev-only component inspector
 // Activate with ⌘+Shift+G (Mac) / Ctrl+Shift+G (Windows)
 if (import.meta.env.DEV) {

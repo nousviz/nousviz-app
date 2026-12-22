@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { refreshDocumentTitle } from "./lib/documentTitle";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@/hooks/useTheme";
@@ -11,48 +11,51 @@ function ScrollToTop() {
   return null;
 }
 import AuthGate from "./components/layout/AuthGate";
-import SetupWizard, { SETUP_KEY } from "./components/SetupWizard";
+// Pages and first-run dialogs load on demand, so the first visit downloads
+// only the app frame (sidebar, top bar, sign-in) and the page being opened.
+import { SETUP_KEY } from "./lib/setup";
+const SetupWizard = lazy(() => import("./components/SetupWizard"));
 import AppLayout from "./components/layout/AppLayout";
 import EmbedLayout from "./components/layout/EmbedLayout";
-import DashboardPage from "./pages/DashboardPage";
-import MarketplacePage from "./pages/MarketplacePage";
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const MarketplacePage = lazy(() => import("./pages/MarketplacePage"));
 
-import ConnectionsPage from "./pages/ConnectionsPage";
-import ConnectionDetailPage from "./pages/ConnectionDetailPage";
-import ConnectionTableRowsPage from "./pages/ConnectionTableRowsPage";
-import DataPage from "./pages/DataPage";
-import DatasetsPage from "./pages/DatasetsPage";
-import DatasetDetailPage from "./pages/DatasetDetailPage";
-import DataGuidePage from "./pages/DataGuidePage";
-import SharesPage from "./pages/SharesPage";
-import AlertsPage from "./pages/AlertsPage";
-import AnnotationsPage from "./pages/AnnotationsPage";
-import PluginsPage from "./pages/PluginsPage";
-import SettingsPage from "./pages/SettingsPage";
-import AnalyticsPage from "./pages/AnalyticsPage";
-import HealthOverviewPage from "./pages/HealthOverviewPage";
-import PluginPage from "./pages/PluginPage";
-import EmbedDashboardPage from "./pages/EmbedDashboardPage";
-import EmbedWidgetPage from "./pages/EmbedWidgetPage";
-import EmbedPluginPage from "./pages/EmbedPluginPage";
-import EmbedMultiPage from "./pages/EmbedMultiPage";
+const ConnectionsPage = lazy(() => import("./pages/ConnectionsPage"));
+const ConnectionDetailPage = lazy(() => import("./pages/ConnectionDetailPage"));
+const ConnectionTableRowsPage = lazy(() => import("./pages/ConnectionTableRowsPage"));
+const DataPage = lazy(() => import("./pages/DataPage"));
+const DatasetsPage = lazy(() => import("./pages/DatasetsPage"));
+const DatasetDetailPage = lazy(() => import("./pages/DatasetDetailPage"));
+const DataGuidePage = lazy(() => import("./pages/DataGuidePage"));
+const SharesPage = lazy(() => import("./pages/SharesPage"));
+const AlertsPage = lazy(() => import("./pages/AlertsPage"));
+const AnnotationsPage = lazy(() => import("./pages/AnnotationsPage"));
+const PluginsPage = lazy(() => import("./pages/PluginsPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const HealthOverviewPage = lazy(() => import("./pages/HealthOverviewPage"));
+const PluginPage = lazy(() => import("./pages/PluginPage"));
+const EmbedDashboardPage = lazy(() => import("./pages/EmbedDashboardPage"));
+const EmbedWidgetPage = lazy(() => import("./pages/EmbedWidgetPage"));
+const EmbedPluginPage = lazy(() => import("./pages/EmbedPluginPage"));
+const EmbedMultiPage = lazy(() => import("./pages/EmbedMultiPage"));
 import CanvasLayout from "./components/layout/CanvasLayout";
-import CanvasPage from "./pages/CanvasPage";
-import BuildAPluginPage from "./pages/BuildAPluginPage";
-import PluginDetailPage from "./pages/PluginDetailPage";
-import DocsPage from "./pages/DocsPage";
-import NotFoundPage from "./pages/NotFoundPage";
-import SharedViewPage from "./pages/SharedViewPage";
-import AcceptInvitePage from "./pages/AcceptInvitePage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import AdminCliPage from "./pages/AdminCliPage";
-import ApiReferencePage from "./pages/ApiReferencePage";
-import SystemPermissionsPage from "./pages/SystemPermissionsPage";
-import SystemUsersPage from "./pages/SystemUsersPage";
-import InstallPluginPage from "./pages/InstallPluginPage";
-import DashboardManagerPage from "./pages/DashboardManagerPage";
-import DashboardViewPage from "./pages/DashboardViewPage";
-import DashboardBuilderPage from "./pages/DashboardBuilderPage";
+const CanvasPage = lazy(() => import("./pages/CanvasPage"));
+const BuildAPluginPage = lazy(() => import("./pages/BuildAPluginPage"));
+const PluginDetailPage = lazy(() => import("./pages/PluginDetailPage"));
+const DocsPage = lazy(() => import("./pages/DocsPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
+const SharedViewPage = lazy(() => import("./pages/SharedViewPage"));
+const AcceptInvitePage = lazy(() => import("./pages/AcceptInvitePage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const AdminCliPage = lazy(() => import("./pages/AdminCliPage"));
+const ApiReferencePage = lazy(() => import("./pages/ApiReferencePage"));
+const SystemPermissionsPage = lazy(() => import("./pages/SystemPermissionsPage"));
+const SystemUsersPage = lazy(() => import("./pages/SystemUsersPage"));
+const InstallPluginPage = lazy(() => import("./pages/InstallPluginPage"));
+const DashboardManagerPage = lazy(() => import("./pages/DashboardManagerPage"));
+const DashboardViewPage = lazy(() => import("./pages/DashboardViewPage"));
+const DashboardBuilderPage = lazy(() => import("./pages/DashboardBuilderPage"));
 
 refreshDocumentTitle();
 
@@ -81,11 +84,16 @@ export default function App() {
   return (
     <ThemeProvider>
     <CompactNumbersProvider>
-    {showWizard && <SetupWizard onClose={() => setShowWizard(false)} />}
+    {showWizard && (
+      <Suspense fallback={null}>
+        <SetupWizard onClose={() => setShowWizard(false)} />
+      </Suspense>
+    )}
     <AuthGate>
     <CurrentUserProvider>
     <BrowserRouter>
       <ScrollToTop />
+      <Suspense fallback={null}>
       <Routes>
         {/* Main app — with sidebar + topbar */}
         <Route element={<AppLayout />}>
@@ -179,6 +187,7 @@ export default function App() {
             auth (token in URL validates and is consumed by /api/auth/reset-password). */}
         <Route path="reset-password" element={<ResetPasswordPage />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
     </CurrentUserProvider>
     </AuthGate>

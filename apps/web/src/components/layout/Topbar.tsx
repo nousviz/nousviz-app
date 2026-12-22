@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { setPageTitle } from "@/lib/documentTitle";
 import { pageTitle } from "@/lib/navigation";
 import { useApiQuery } from "@/hooks/useApiQuery";
@@ -6,8 +6,9 @@ import { useLocation, Link, NavLink } from "react-router-dom";
 import SidebarLogo from "./SidebarLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User } from "lucide-react";
-import SslSetupModal from "@/components/SslSetupModal";
-import SetupWizard from "@/components/SetupWizard";
+// Both dialogs load only when opened, keeping them out of the first download.
+const SslSetupModal = lazy(() => import("@/components/SslSetupModal"));
+const SetupWizard = lazy(() => import("@/components/SetupWizard"));
 import CheckAction from "@/components/health/CheckAction";
 import { evaluateChecks, summarize, type HealthData, type ConfigData } from "@/lib/health-checks";
 import { useCompactNumbers } from "@/hooks/useCompactNumbers";
@@ -175,15 +176,17 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
 
   return (
     <>
-      {showSslModal && (
-        <SslSetupModal
-          onClose={() => setShowSslModal(false)}
-          onComplete={() => { setShowBanner(false); }}
-        />
-      )}
-      {showWizard && (
-        <SetupWizard onClose={() => setShowWizard(false)} />
-      )}
+      <Suspense fallback={null}>
+        {showSslModal && (
+          <SslSetupModal
+            onClose={() => setShowSslModal(false)}
+            onComplete={() => { setShowBanner(false); }}
+          />
+        )}
+        {showWizard && (
+          <SetupWizard onClose={() => setShowWizard(false)} />
+        )}
+      </Suspense>
       <div className={cn(
         "fixed top-0 right-0 left-0 z-30 flex flex-col transition-all duration-200",
         sidebarCollapsed ? "md:left-16" : "md:left-[var(--sidebar-w)]"
