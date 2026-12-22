@@ -27,9 +27,9 @@ import {
 // ── Alert Sparkline ──────────────────────────────────────────────────
 
 const SCORE_COLOR: Record<string, string> = {
-  useful:  "bg-green-500",
-  neutral: "bg-yellow-500",
-  useless: "bg-red-500",
+  useful:  "bg-success",
+  neutral: "bg-warning",
+  useless: "bg-danger",
 };
 
 function AlertSparklineBar({ alertId }: { alertId: string }) {
@@ -55,7 +55,7 @@ function AlertSparklineBar({ alertId }: { alertId: string }) {
           title={`${day.date}: ${day.count} trigger${day.count !== 1 ? "s" : ""}${day.score ? ` · ${day.score}` : ""}`}
         >
           <div className={cn(
-            "w-full h-full rounded-sm",
+            "w-full h-full rounded-md",
             day.count === 0
               ? "bg-secondary/40"
               : day.score
@@ -273,7 +273,7 @@ function AlertBuilder({
       </div>
 
       {columnsError && (
-        <div className="flex items-center gap-2 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-danger-foreground text-xs">
+        <div className="flex items-center gap-2 p-3 rounded-md bg-danger/10 border border-danger/20 text-danger-foreground text-xs">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           Failed to load columns for <span className="font-mono-deck">{form.dataset}</span>: {columnsError}
         </div>
@@ -339,7 +339,7 @@ function AlertBuilder({
             onChange={(e) => setForm({ ...form, min_baseline: Number(e.target.value) })}
             className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
           />
-          <p className="text-[10px] text-muted-foreground mt-0.5">Ignore if avg below this</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Ignore if avg below this</p>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Cooldown (hours)</label>
@@ -349,7 +349,7 @@ function AlertBuilder({
             onChange={(e) => setForm({ ...form, cooldown_hours: Number(e.target.value) })}
             className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
           />
-          <p className="text-[10px] text-muted-foreground mt-0.5">Don't re-alert within</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Don't re-alert within</p>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Check frequency</label>
@@ -469,12 +469,12 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
             {alerts.map((alert) => (
               <div key={alert.id} className={cn(
                 "bg-card rounded-lg border p-4",
-                alert.enabled ? "border-green-500/20" : "border-border"
+                alert.enabled ? "border-success/20" : "border-border"
               )}>
                 <div className="flex items-start gap-3">
                   <button
                     onClick={async () => { await updateAlert(alert.id, { enabled: !alert.enabled }); fetchAlerts(); }}
-                    className={cn("mt-0.5 w-10 h-5 rounded-full transition-colors shrink-0 relative", alert.enabled ? "bg-green-500" : "bg-secondary")}
+                    className={cn("mt-0.5 w-10 h-5 rounded-full transition-colors shrink-0 relative", alert.enabled ? "bg-success" : "bg-secondary")}
                   >
                     <div className={cn("w-4 h-4 rounded-full bg-white absolute top-0.5 transition-transform", alert.enabled ? "translate-x-5" : "translate-x-0.5")} />
                   </button>
@@ -485,7 +485,7 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
                         <Clock className="w-3 h-3" />{FREQ_LABEL[alert.check_frequency] ?? alert.frequency_label} · {PERIOD_LABEL[alert.check_period] ?? alert.period_label}
                       </span>
                       {alert.enabled && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-success-foreground">
+                        <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-success/10 text-success-foreground">
                           Active
                         </span>
                       )}
@@ -506,14 +506,14 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
                         // Could show test result inline — for now just trigger
                         void result;
                       }}
-                      className="h-7 px-2 rounded text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                      className="h-7 px-2 rounded-md text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                     >
                       <Play className="w-3 h-3" /> Test
                     </button>
                     <button
                       onClick={() => setPendingDelete(alert)}
                       title="Delete"
-                      className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-danger-foreground"
+                      className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-danger-foreground"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

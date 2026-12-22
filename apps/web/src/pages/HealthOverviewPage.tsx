@@ -45,14 +45,14 @@ function StatusIcon({ status, className }: { status: string; className?: string 
 
 function LevelBadge({ level, label }: { level: string; label?: string }) {
   const styles: Record<string, string> = {
-    healthy: "bg-green-500/10 text-success-foreground",
-    warning: "bg-yellow-500/10 text-warning-foreground",
-    critical: "bg-red-500/10 text-danger-foreground",
+    healthy: "bg-success/10 text-success-foreground",
+    warning: "bg-warning/10 text-warning-foreground",
+    critical: "bg-danger/10 text-danger-foreground",
     loading: "bg-secondary text-muted-foreground",
   };
   const displayLabel = label || labelForLevel(level);
   return (
-    <span className={cn("text-[10px] px-2 py-0.5 rounded-full font-mono-deck", styles[level] || styles.warning)}>
+    <span className={cn("text-[11px] px-2 py-0.5 rounded-full", styles[level] || styles.warning)}>
       {displayLabel}
     </span>
   );
@@ -343,7 +343,7 @@ export default function HealthOverviewPage() {
       )}
 
       {liveError && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 text-warning-foreground text-xs">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-warning/10 text-warning-foreground text-xs">
           <Info className="w-3.5 h-3.5 shrink-0" />
           <span>{liveError}</span>
         </div>
@@ -416,16 +416,16 @@ export default function HealthOverviewPage() {
           </div>
           <div className="flex items-end gap-px h-8">
             {history.slice(0, 96).reverse().map((h) => {
-              const color = h.level === "healthy" ? "bg-green-400" : h.level === "warning" ? "bg-yellow-400" : "bg-red-400";
+              const color = h.level === "healthy" ? "bg-success" : h.level === "warning" ? "bg-warning" : "bg-danger";
               return (
-                <div key={h.id} className={cn("flex-1 min-w-[2px] rounded-sm cursor-pointer hover:opacity-70", color)}
+                <div key={h.id} className={cn("flex-1 min-w-[2px] rounded-md cursor-pointer hover:opacity-70", color)}
                   style={{ height: "100%" }}
                   title={`${formatAbsoluteTime(h.created_at)} — ${labelForLevel(h.level)}`}
                 />
               );
             })}
           </div>
-          <div className="flex justify-between text-[10px] text-muted-foreground">
+          <div className="flex justify-between text-[11px] text-muted-foreground">
             <span>{history.length > 0 ? formatRelativeTime(history[Math.min(history.length - 1, 95)].created_at) : ""}</span>
             <span>Now</span>
           </div>
@@ -436,19 +436,19 @@ export default function HealthOverviewPage() {
             if (checkIds.length === 0) return null;
             return (
               <div className="space-y-2 mt-4">
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">Per-check timeline</p>
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Per-check timeline</p>
                 {checkIds.map(cid => {
                   const label = history.find(h => h.checks?.find(c => c.id === cid))?.checks?.find(c => c.id === cid)?.label || cid;
                   return (
                     <div key={cid} className="flex items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground w-24 truncate shrink-0">{label}</span>
+                      <span className="text-[11px] text-muted-foreground w-24 truncate shrink-0">{label}</span>
                       <div className="flex items-center gap-px flex-1 h-3">
                         {history.slice(0, 96).reverse().map((h) => {
                           const check = (h.checks || []).find(c => c.id === cid);
                           const status = check?.status || "pass";
                           const detail = check?.detail || "";
-                          const color = (status === "pass" || status === "info") ? "bg-green-400/60" : status === "warn" ? "bg-yellow-400" : "bg-red-400";
-                          return <div key={h.id} className={cn("flex-1 min-w-[2px] rounded-sm cursor-pointer hover:opacity-70", color)} style={{ height: "100%" }}
+                          const color = (status === "pass" || status === "info") ? "bg-success/60" : status === "warn" ? "bg-warning" : "bg-danger";
+                          return <div key={h.id} className={cn("flex-1 min-w-[2px] rounded-md cursor-pointer hover:opacity-70", color)} style={{ height: "100%" }}
                             title={`${formatAbsoluteTime(h.created_at)} — ${status}${detail ? `: ${detail}` : ""}`} />;
                         })}
                       </div>

@@ -57,7 +57,7 @@ export default function LoadErrorScreen({ reason, onReload }: LoadErrorScreenPro
           <SidebarLogo collapsed={false} />
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
           <div className="flex flex-col items-center text-center space-y-3">
             <AlertTriangle className="w-8 h-8 text-warning-foreground" />
             <div className="space-y-1">

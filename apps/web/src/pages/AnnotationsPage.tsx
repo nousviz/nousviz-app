@@ -40,9 +40,9 @@ const CATEGORIES = [
 ];
 
 const SEVERITIES = [
-  { value: "info", label: "Info", color: "text-info-foreground bg-blue-500/10" },
-  { value: "warning", label: "Warning", color: "text-warning-foreground bg-orange-500/10" },
-  { value: "critical", label: "Critical", color: "text-danger-foreground bg-red-500/10" },
+  { value: "info", label: "Info", color: "text-info-foreground bg-info/10" },
+  { value: "warning", label: "Warning", color: "text-warning-foreground bg-warning/10" },
+  { value: "critical", label: "Critical", color: "text-danger-foreground bg-danger/10" },
 ];
 
 // PLUGINS loaded dynamically from API — see useEffect in CreateAnnotationForm
@@ -272,12 +272,12 @@ function CreateAnnotationForm({
               onChange={(e) => setTagInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())}
               placeholder="Add tag..."
-              className="h-7 px-2 rounded bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground w-[100px]"
+              className="h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground w-[100px]"
             />
             {tagInput.trim() && (
               <button
                 onClick={addTag}
-                className="h-7 px-2 rounded bg-secondary text-xs text-muted-foreground hover:text-foreground border border-border"
+                className="h-7 px-2 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground border border-border"
               >
                 +
               </button>
@@ -293,7 +293,7 @@ function CreateAnnotationForm({
             type="checkbox"
             checked={form.pinned}
             onChange={(e) => setForm({ ...form, pinned: e.target.checked })}
-            className="rounded"
+            className="rounded-md"
           />
           <Pin className="w-3 h-3" /> Pin to dashboards
         </label>
@@ -371,17 +371,17 @@ function AnnotationCard({
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className={cn("font-display text-sm", annotation.archived ? "text-muted-foreground line-through" : "text-foreground")}>{annotation.title}</h3>
             {annotation.archived && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground flex items-center gap-1">
+              <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground flex items-center gap-1">
                 <Archive className="w-2.5 h-2.5" /> Archived
               </span>
             )}
             {!annotation.archived && annotation.pinned && <Pin className="w-3 h-3 text-primary" />}
             {!annotation.archived && (
-              <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full", sev?.color)}>
+              <span className={cn("text-[11px] px-1.5 py-0.5 rounded-full", sev?.color)}>
                 {annotation.severity}
               </span>
             )}
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
+            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
               {cat?.label}
             </span>
           </div>
@@ -423,7 +423,7 @@ function AnnotationCard({
 
             {/* Tags */}
             {(annotation.tags || []).map((tag) => (
-              <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono-deck">
+              <span key={tag} className="text-[11px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
                 {tag}
               </span>
             ))}
@@ -436,7 +436,7 @@ function AnnotationCard({
             <>
               <button
                 onClick={handleRestore}
-                className="h-7 px-2 rounded flex items-center gap-1 text-xs text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                className="h-7 px-2 rounded-md flex items-center gap-1 text-xs text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                 title="Restore annotation"
               >
                 <RotateCcw className="w-3 h-3" /> Restore
@@ -444,10 +444,10 @@ function AnnotationCard({
               <button
                 onClick={handleDelete}
                 className={cn(
-                  "h-7 px-2 rounded flex items-center gap-1 text-xs transition-colors",
+                  "h-7 px-2 rounded-md flex items-center gap-1 text-xs transition-colors",
                   confirmDelete
-                    ? "bg-red-500/15 text-danger-foreground hover:bg-red-500/25"
-                    : "text-muted-foreground hover:text-danger-foreground hover:bg-red-500/10"
+                    ? "bg-danger/15 text-danger-foreground hover:bg-danger/25"
+                    : "text-muted-foreground hover:text-danger-foreground hover:bg-danger/10"
                 )}
                 title={confirmDelete ? "Click again to permanently delete" : "Delete permanently"}
                 onBlur={() => setConfirmDelete(false)}
@@ -461,7 +461,7 @@ function AnnotationCard({
               <button
                 onClick={handlePin}
                 className={cn(
-                  "h-7 w-7 rounded flex items-center justify-center transition-colors",
+                  "h-7 w-7 rounded-md flex items-center justify-center transition-colors",
                   annotation.pinned ? "text-primary" : "text-muted-foreground hover:text-foreground"
                 )}
                 title={annotation.pinned ? "Unpin" : "Pin to dashboards"}
@@ -470,14 +470,14 @@ function AnnotationCard({
               </button>
               <button
                 onClick={handleArchive}
-                className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
                 title="Archive"
               >
                 <Archive className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={handleDelete}
-                className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
+                className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
                 title="Delete"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -612,14 +612,14 @@ export default function AnnotationsPage() {
         <div className="space-y-3">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="bg-card rounded-lg border border-border p-4 animate-pulse">
-              <div className="h-4 w-48 bg-secondary rounded mb-2" />
-              <div className="h-3 w-32 bg-secondary rounded" />
+              <div className="h-4 w-48 bg-secondary rounded-md mb-2" />
+              <div className="h-3 w-32 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
       ) : annotations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="h-14 w-14 rounded-2xl bg-secondary flex items-center justify-center mb-4">
+          <div className="h-14 w-14 rounded-lg bg-secondary flex items-center justify-center mb-4">
             <MessageSquareText className="w-7 h-7 text-muted-foreground" />
           </div>
           <h3 className="font-display text-lg text-foreground mb-2">No annotations yet</h3>

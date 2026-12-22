@@ -58,9 +58,9 @@ function CommunityTrustModal({ pluginName, onConfirm, onCancel }: {
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="bg-card border border-border rounded-xl p-6 max-w-md w-full mx-4 space-y-4">
+      <div className="bg-card border border-border rounded-lg p-6 max-w-md w-full mx-4 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-lg bg-yellow-500/10 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-warning/10 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5 text-warning-foreground" />
           </div>
           <div>
@@ -83,7 +83,7 @@ function CommunityTrustModal({ pluginName, onConfirm, onCancel }: {
           </button>
           <button
             onClick={onConfirm}
-            className="flex-1 h-9 rounded-md bg-yellow-500/15 text-warning-foreground hover:bg-yellow-500/25 text-sm font-body transition-colors flex items-center justify-center gap-2"
+            className="flex-1 h-9 rounded-md bg-warning/15 text-warning-foreground hover:bg-warning/25 text-sm font-body transition-colors flex items-center justify-center gap-2"
           >
             <Download className="w-3.5 h-3.5" /> Install anyway
           </button>
@@ -159,7 +159,7 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
       className={cn(
         "text-xs font-body px-3 py-1.5 rounded-md flex items-center gap-1.5 transition-colors",
         state === "error"
-          ? "bg-red-500/10 text-danger-foreground hover:bg-red-500/20"
+          ? "bg-danger/10 text-danger-foreground hover:bg-danger/20"
           : "bg-primary/10 text-primary hover:bg-primary/20"
       )}
       title={state === "error" ? errorMsg : undefined}
@@ -199,7 +199,7 @@ function PluginCard({
       className={cn(
         "bg-card rounded-lg border p-5 flex flex-col transition-colors cursor-pointer group",
         featured ? "border-primary/30 hover:border-primary/60" : "border-border hover:border-primary/30",
-        plugin.installed && "ring-1 ring-green-500/20"
+        plugin.installed && "ring-1 ring-success/20"
       )}
       onClick={() => onClick(plugin)}
     >
@@ -208,10 +208,10 @@ function PluginCard({
         <div className="flex items-center gap-3">
           <div className={cn(
             "h-10 w-10 rounded-lg flex items-center justify-center shrink-0",
-            isPremium ? "bg-orange-500/10 text-warning-foreground"
-              : plugin.installed ? "bg-green-500/10 text-success-foreground"
+            isPremium ? "bg-warning/10 text-warning-foreground"
+              : plugin.installed ? "bg-success/10 text-success-foreground"
               : featured ? "bg-primary/10 text-primary"
-              : "bg-blue-500/10 text-info-foreground"
+              : "bg-info/10 text-info-foreground"
           )}>
             <Package className="w-5 h-5" />
           </div>
@@ -221,7 +221,7 @@ function PluginCard({
               {plugin.publisher?.verified && <CheckCircle2 className="w-3.5 h-3.5 text-info-foreground" />}
               {isPremium && <Lock className="w-3.5 h-3.5 text-warning-foreground" />}
               {isCommunity && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-warning-foreground border border-yellow-500/20">
+                <span className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning-foreground border border-warning/20">
                   <Users className="w-2.5 h-2.5" /> community
                 </span>
               )}
@@ -243,7 +243,7 @@ function PluginCard({
       {plugin.tags && plugin.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-4">
           {plugin.tags.slice(0, 4).map((tag) => (
-            <span key={tag} className="text-[10px] font-mono-deck px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+            <span key={tag} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
               {tag}
             </span>
           ))}
@@ -279,7 +279,7 @@ function PluginCard({
         ) : isPremium ? (
           <button
             disabled
-            className="text-xs font-body px-3 py-1.5 rounded-md bg-orange-500/10 text-warning-foreground flex items-center gap-1 cursor-not-allowed"
+            className="text-xs font-body px-3 py-1.5 rounded-md bg-warning/10 text-warning-foreground flex items-center gap-1 cursor-not-allowed"
             title="Premium — contact plugins@nousviz.com"
           >
             <Lock className="w-3 h-3" /> Premium
@@ -409,12 +409,12 @@ export default function MarketplacePage() {
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-lg bg-secondary" />
                 <div className="space-y-1.5 flex-1">
-                  <div className="h-4 w-32 bg-secondary rounded" />
-                  <div className="h-3 w-20 bg-secondary rounded" />
+                  <div className="h-4 w-32 bg-secondary rounded-md" />
+                  <div className="h-3 w-20 bg-secondary rounded-md" />
                 </div>
               </div>
-              <div className="h-3 w-full bg-secondary rounded" />
-              <div className="h-3 w-3/4 bg-secondary rounded" />
+              <div className="h-3 w-full bg-secondary rounded-md" />
+              <div className="h-3 w-3/4 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
@@ -491,7 +491,7 @@ export default function MarketplacePage() {
                 <h3 className="text-xs font-display text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                   <Users className="w-3.5 h-3.5 text-warning-foreground" /> Community
                 </h3>
-                <span className="text-[10px] font-body text-muted-foreground">
+                <span className="text-[11px] font-body text-muted-foreground">
                   — Third-party plugins. Review before installing.
                 </span>
               </div>

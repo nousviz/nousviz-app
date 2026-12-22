@@ -117,8 +117,8 @@ export default function SharesPage() {
           {filtered.map(link => (
             <div key={link.share_id} className={cn(
               "bg-card rounded-lg border p-4",
-              link.revoked ? "border-red-500/20" :
-              link.expired ? "border-yellow-500/20" :
+              link.revoked ? "border-danger/20" :
+              link.expired ? "border-warning/20" :
               "border-border"
             )}>
               {/* Header row */}
@@ -127,9 +127,9 @@ export default function SharesPage() {
                   <Share2 className="w-4 h-4 text-muted-foreground" />
                   <span className="font-display text-sm text-foreground">{link.title}</span>
                   {link.has_password && <Lock className="w-3 h-3 text-warning-foreground" />}
-                  {link.revoked && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/10 text-danger-foreground">Revoked</span>}
-                  {link.expired && !link.revoked && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-warning-foreground">Expired</span>}
-                  {!link.expired && !link.revoked && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-success-foreground">Active</span>}
+                  {link.revoked && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-danger/10 text-danger-foreground">Revoked</span>}
+                  {link.expired && !link.revoked && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning-foreground">Expired</span>}
+                  {!link.expired && !link.revoked && <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-success/10 text-success-foreground">Active</span>}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -149,7 +149,7 @@ export default function SharesPage() {
                   {!link.revoked && !link.expired && (
                     <button
                       onClick={() => handleRevoke(link.share_id, link.access_count)}
-                      className="h-8 w-8 rounded-md bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-danger-foreground transition-colors"
+                      className="h-8 w-8 rounded-md bg-danger/10 hover:bg-danger/20 flex items-center justify-center text-danger-foreground transition-colors"
                       title="Revoke"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -173,7 +173,7 @@ export default function SharesPage() {
               {/* Expanded: access log */}
               {expanded === link.share_id && (
                 <div className="mt-3 border-t border-border pt-3">
-                  <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-2">Access Log</p>
+                  <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mb-2">Access Log</p>
                   {accessLog.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No access recorded.</p>
                   ) : (
@@ -198,7 +198,7 @@ export default function SharesPage() {
                       type="text"
                       readOnly
                       value={`${window.location.origin}/shared/${link.share_id}`}
-                      className="flex-1 h-7 px-2 rounded bg-background border border-border text-[11px] font-mono-deck text-foreground"
+                      className="flex-1 h-7 px-2 rounded-md bg-background border border-border text-[11px] font-mono-deck text-foreground"
                     />
                   </div>
                 </div>

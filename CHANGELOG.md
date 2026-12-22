@@ -6,7 +6,62 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ## [Unreleased]
 
+### Changed
+
+- **UI refresh, phase 2: a sharper, more consistent look across the app.**
+  - New shared components in `components/ui/`: Button (primary, secondary,
+    ghost, danger), Badge, Card, PageHeader and EmptyState. The Installed
+    plugins page is rebuilt on them: one list with clear rows, quieter badges
+    in sentence case ("Custom UI" instead of a green "FRONTEND TRUSTED" on
+    most rows), consistent buttons, and a matching loading skeleton and empty
+    state.
+  - One typeface, Inter, in every theme. Before, the default theme used
+    Manrope and Inter and the others Instrument Sans; those two fonts are no
+    longer loaded.
+  - Each plugin shows the icon its manifest names (a plug when it names
+    none), drawn like every other menu icon in the theme's text colour.
+    Before, every plugin showed the same box or puzzle icon: manifests write
+    icon names in kebab-case (`bar-chart-2`), which the app didn't
+    recognise. Both spellings work now, and a test checks that every bundled
+    plugin's icons are known.
+  - Sidebar: plugin names stay on one line with the full name on hover, the
+    sidebar is 16px wider (240px), and Settings and Minimize are easier to
+    see.
+  - Every page: the smallest text (8-10px, about 370 places) is now 11px;
+    status colours come from the theme (`bg-danger/10`, `border-warning/30`,
+    ...) instead of about 515 fixed shades, so every palette restyles them;
+    corners use two sizes (8px for controls, 10px for cards, down from
+    10-16px); monospace is kept for code, ids, versions and numbers, and
+    dropped from labels, badges and status words.
+  - API status codes such as `not_configured` read as words ("Not
+    configured").
+  - Charts: gridlines and axis labels use theme colours, so they show in
+    light mode (they were white at 5% opacity), and date axes read "Dec 7"
+    instead of "2026-12-07T00:00:00+00:00".
+  - Dashboards on phones: number tiles sit two per row and other widgets
+    stack full width, in both row-based and builder-made dashboards. Before,
+    four tiles squeezed into one row and values were cut off.
+  - New guard test `status-colour-guard.test.ts` keeps fixed status shades
+    out of the app, alongside the existing contrast guard.
+  - Plugin screens keep the styles the app used to ship. A plugin installed
+    after the last `setup.sh` / `update.sh` build only gets the CSS classes
+    the app itself uses, and the app no longer uses fixed shades such as
+    `bg-red-500/15`. `tailwind.plugin-compat.ts` lists the 94 classes the app
+    had before (fixed status shades, 8-10px text, retired corner sizes) and
+    the build always includes them (+0.8 kB compressed CSS). No plugin
+    changes needed.
+
 ### Fixed
+
+- **Sidebar hover and selected highlight never showed.** Classes such as
+  `hover:bg-[hsl(var(--sidebar-accent))/0.5]` compile to invalid CSS, which
+  the browser drops. They use `bg-sidebar-accent/50` now, and a guard test
+  rejects the broken form.
+- **Plugin action buttons showed no icon.** The lookup treated lucide icons
+  as functions, but they are objects, so it never matched. It now uses the
+  shared plugin icon list. That also stops the app bundling every lucide
+  icon: the app's main file drops from 660 kB to 533 kB compressed
+  (2.73 MB to 2.00 MB).
 
 - **UI quick fixes: no more blank pages, dead search results or wrong titles.**
   - An address that matches no page (an old bookmark, the removed Fusions

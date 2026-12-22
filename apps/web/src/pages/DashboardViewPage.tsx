@@ -36,12 +36,12 @@ export default function DashboardViewPage() {
   if (loading) {
     return (
       <div className="max-w-[1400px] space-y-4">
-        <div className="h-8 w-48 bg-secondary rounded animate-pulse" />
+        <div className="h-8 w-48 bg-secondary rounded-md animate-pulse" />
         <div className="grid grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="bg-card rounded-lg border border-border p-4 animate-pulse">
-              <div className="h-3 w-20 bg-secondary rounded mb-3" />
-              <div className="h-7 w-24 bg-secondary rounded" />
+              <div className="h-3 w-20 bg-secondary rounded-md mb-3" />
+              <div className="h-7 w-24 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
@@ -79,7 +79,7 @@ export default function DashboardViewPage() {
         <div className="flex items-center gap-3">
           <Link
             to="/dashboards"
-            className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>

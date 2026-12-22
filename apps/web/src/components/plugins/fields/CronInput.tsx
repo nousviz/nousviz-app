@@ -84,7 +84,7 @@ export default function CronInput({ name, value, onChange, required }: Props) {
             key={p.value}
             type="button"
             onClick={() => onChange(p.value)}
-            className="text-[10px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
+            className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
           >
             {p.label}
           </button>

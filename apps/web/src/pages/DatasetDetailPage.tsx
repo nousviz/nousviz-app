@@ -183,7 +183,7 @@ function Cell({
       </button>
       <pre
         className={cn(
-          "whitespace-pre-wrap text-xs bg-secondary/40 rounded p-2 max-h-64 overflow-auto pr-6",
+          "whitespace-pre-wrap text-xs bg-secondary/40 rounded-md p-2 max-h-64 overflow-auto pr-6",
           looksJson ? "font-mono-deck" : "",
         )}
       >
@@ -452,7 +452,7 @@ export default function DatasetDetailPage() {
           <ArrowLeft className="w-3 h-3" /> Back to Datasets
         </Link>
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="h-16 w-16 rounded-2xl bg-secondary flex items-center justify-center mb-4">
+          <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center mb-4">
             <Database className="w-8 h-8 text-muted-foreground" />
           </div>
           <h3 className="font-display text-lg text-foreground mb-2">
@@ -481,8 +481,8 @@ export default function DatasetDetailPage() {
   if (loadingMeta) {
     return (
       <div className="max-w-[1400px] space-y-4">
-        <div className="h-4 w-32 bg-secondary rounded animate-pulse" />
-        <div className="h-16 bg-secondary rounded animate-pulse" />
+        <div className="h-4 w-32 bg-secondary rounded-md animate-pulse" />
+        <div className="h-16 bg-secondary rounded-md animate-pulse" />
       </div>
     );
   }
@@ -496,7 +496,7 @@ export default function DatasetDetailPage() {
         >
           <ArrowLeft className="w-3 h-3" /> Back to Datasets
         </Link>
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error ?? "Failed to load table."}
         </div>
       </div>
@@ -601,7 +601,7 @@ export default function DatasetDetailPage() {
 
       {/* Error */}
       {error && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error}
         </div>
       )}
@@ -686,7 +686,7 @@ export default function DatasetDetailPage() {
                             ci === 0 && "sticky left-0 bg-card shadow-[inset_-1px_0_0_var(--border)]",
                           )}
                         >
-                          <div className="h-3 bg-secondary rounded animate-pulse w-20" />
+                          <div className="h-3 bg-secondary rounded-md animate-pulse w-20" />
                         </td>
                       ))}
                     </tr>
@@ -749,7 +749,7 @@ export default function DatasetDetailPage() {
                     )
                   }
                   disabled={page === 1}
-                  className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -761,7 +761,7 @@ export default function DatasetDetailPage() {
                     )
                   }
                   disabled={page === totalPages}
-                  className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -776,7 +776,7 @@ export default function DatasetDetailPage() {
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="space-y-2">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="h-4 bg-secondary rounded animate-pulse" />
+              <div key={i} className="h-4 bg-secondary rounded-md animate-pulse" />
             ))}
           </div>
         </div>

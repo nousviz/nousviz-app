@@ -334,7 +334,7 @@ export default function CommandPalette({
       <div className="fixed inset-0 bg-black/40 z-[60]" onClick={onClose} />
 
       {/* Palette */}
-      <div className="fixed top-[15%] left-1/2 -translate-x-1/2 w-[560px] max-h-[500px] bg-card border border-border rounded-xl shadow-2xl z-[60] flex flex-col overflow-hidden">
+      <div className="fixed top-[15%] left-1/2 -translate-x-1/2 w-[560px] max-h-[500px] bg-card border border-border rounded-lg shadow-2xl z-[60] flex flex-col overflow-hidden">
         {/* Search input */}
         <div className="flex items-center gap-3 px-4 h-12 border-b border-border shrink-0">
           <Search className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -347,7 +347,7 @@ export default function CommandPalette({
             placeholder="Search pages, plugins, datasets, annotations..."
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none font-body"
           />
-          <kbd className="h-5 px-1.5 rounded border border-border bg-background text-[10px] font-mono-deck text-muted-foreground flex items-center">
+          <kbd className="h-5 px-1.5 rounded-md border border-border bg-background text-[11px] font-mono-deck text-muted-foreground flex items-center">
             ESC
           </kbd>
         </div>
@@ -375,7 +375,7 @@ export default function CommandPalette({
               <div key={section}>
                 <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
                   <SectionIcon className="w-3 h-3 text-muted-foreground" />
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">
                     {section}
                   </span>
                 </div>
@@ -423,15 +423,15 @@ export default function CommandPalette({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 border-t border-border flex items-center gap-4 text-[10px] text-muted-foreground shrink-0">
+        <div className="px-4 py-2 border-t border-border flex items-center gap-4 text-[11px] text-muted-foreground shrink-0">
           <span className="flex items-center gap-1">
-            <kbd className="h-4 px-1 rounded border border-border bg-background font-mono-deck">↑↓</kbd> Navigate
+            <kbd className="h-4 px-1 rounded-md border border-border bg-background font-mono-deck">↑↓</kbd> Navigate
           </span>
           <span className="flex items-center gap-1">
-            <kbd className="h-4 px-1 rounded border border-border bg-background font-mono-deck">↵</kbd> Open
+            <kbd className="h-4 px-1 rounded-md border border-border bg-background font-mono-deck">↵</kbd> Open
           </span>
           <span className="flex items-center gap-1">
-            <kbd className="h-4 px-1 rounded border border-border bg-background font-mono-deck">ESC</kbd> Close
+            <kbd className="h-4 px-1 rounded-md border border-border bg-background font-mono-deck">ESC</kbd> Close
           </span>
         </div>
       </div>

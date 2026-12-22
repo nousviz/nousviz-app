@@ -183,7 +183,7 @@ export default function NotesPanel({
                 type="date"
                 value={newDateStart}
                 onChange={(e) => setNewDateStart(e.target.value)}
-                className="h-7 px-2 rounded bg-background border border-border text-xs text-foreground flex-1"
+                className="h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground flex-1"
                 placeholder="From"
               />
               <span className="text-xs text-muted-foreground">to</span>
@@ -191,7 +191,7 @@ export default function NotesPanel({
                 type="date"
                 value={newDateEnd}
                 onChange={(e) => setNewDateEnd(e.target.value)}
-                className="h-7 px-2 rounded bg-background border border-border text-xs text-foreground flex-1"
+                className="h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground flex-1"
                 placeholder="To"
               />
             </div>
@@ -203,7 +203,7 @@ export default function NotesPanel({
           {loading ? (
             <div className="p-4 space-y-3">
               {[...Array(3)].map((_, i) => (
-                <div key={i} className="h-16 bg-secondary/30 rounded animate-pulse" />
+                <div key={i} className="h-16 bg-secondary/30 rounded-md animate-pulse" />
               ))}
             </div>
           ) : notes.length === 0 ? (
@@ -234,7 +234,7 @@ export default function NotesPanel({
                         <div className="flex items-center gap-2 mt-2 flex-wrap">
                           {note.date_start && (
                             <span className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-1",
+                              "text-[11px] px-1.5 py-0.5 rounded-full flex items-center gap-1",
                               relevant
                                 ? "bg-primary/10 text-primary"
                                 : "bg-secondary text-muted-foreground"
@@ -245,9 +245,9 @@ export default function NotesPanel({
                             </span>
                           )}
                           {note.pinned && (
-                            <span className="text-[10px] text-primary"><Pin className="w-2.5 h-2.5" /></span>
+                            <span className="text-[11px] text-primary"><Pin className="w-2.5 h-2.5" /></span>
                           )}
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             {new Date(note.created_at).toLocaleDateString()}
                           </span>
                         </div>
@@ -258,7 +258,7 @@ export default function NotesPanel({
                         <button
                           onClick={() => handleResolve(note.id, !note.resolved)}
                           className={cn(
-                            "h-6 w-6 rounded flex items-center justify-center transition-colors",
+                            "h-6 w-6 rounded-md flex items-center justify-center transition-colors",
                             note.resolved ? "text-success-foreground" : "text-muted-foreground hover:opacity-80"
                           )}
                           title={note.resolved ? "Unresolve" : "Mark resolved"}
@@ -268,7 +268,7 @@ export default function NotesPanel({
                         <button
                           onClick={() => handlePin(note.id, !note.pinned)}
                           className={cn(
-                            "h-6 w-6 rounded flex items-center justify-center transition-colors",
+                            "h-6 w-6 rounded-md flex items-center justify-center transition-colors",
                             note.pinned ? "text-primary" : "text-muted-foreground hover:text-primary"
                           )}
                           title={note.pinned ? "Unpin" : "Pin"}
@@ -277,7 +277,7 @@ export default function NotesPanel({
                         </button>
                         <button
                           onClick={() => handleDelete(note.id)}
-                          className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
+                          className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>

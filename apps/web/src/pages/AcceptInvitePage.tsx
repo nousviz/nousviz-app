@@ -65,7 +65,7 @@ export default function AcceptInvitePage() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-sm text-center">
           <SidebarLogo collapsed={false} />
-          <div className="bg-card border border-border rounded-xl p-6 mt-8 space-y-3">
+          <div className="bg-card border border-border rounded-lg p-6 mt-8 space-y-3">
             <XCircle className="w-8 h-8 text-danger-foreground mx-auto" />
             <h2 className="font-display text-base text-foreground">Invitation Expired</h2>
             <p className="text-xs text-muted-foreground">
@@ -82,7 +82,7 @@ export default function AcceptInvitePage() {
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-sm text-center">
           <SidebarLogo collapsed={false} />
-          <div className="bg-card border border-border rounded-xl p-6 mt-8 space-y-3">
+          <div className="bg-card border border-border rounded-lg p-6 mt-8 space-y-3">
             <CheckCircle2 className="w-8 h-8 text-success-foreground mx-auto" />
             <h2 className="font-display text-base text-foreground">Account Created</h2>
             <p className="text-xs text-muted-foreground">Redirecting to NousViz...</p>
@@ -99,7 +99,7 @@ export default function AcceptInvitePage() {
           <SidebarLogo collapsed={false} />
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
           <div className="text-center">
             <UserPlus className="w-5 h-5 text-primary mx-auto mb-2" />
             <h2 className="font-display text-base text-foreground">Accept Invitation</h2>

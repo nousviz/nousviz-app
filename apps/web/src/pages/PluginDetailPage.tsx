@@ -93,7 +93,7 @@ function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalle
 
   if (state === "done") {
     return (
-      <span className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-green-500/10 text-success-foreground text-sm">
+      <span className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-success/10 text-success-foreground text-sm">
         <CheckCircle2 className="w-4 h-4" /> Installed
       </span>
     );
@@ -157,12 +157,12 @@ export default function PluginDetailPage() {
   if (loading) {
     return (
       <div className="max-w-[1000px] space-y-6 animate-pulse">
-        <div className="h-8 w-48 bg-secondary rounded" />
+        <div className="h-8 w-48 bg-secondary rounded-md" />
         <div className="bg-card rounded-lg border border-border p-8 space-y-4">
-          <div className="h-12 w-12 rounded-xl bg-secondary" />
-          <div className="h-6 w-64 bg-secondary rounded" />
-          <div className="h-4 w-full bg-secondary rounded" />
-          <div className="h-4 w-3/4 bg-secondary rounded" />
+          <div className="h-12 w-12 rounded-lg bg-secondary" />
+          <div className="h-6 w-64 bg-secondary rounded-md" />
+          <div className="h-4 w-full bg-secondary rounded-md" />
+          <div className="h-4 w-3/4 bg-secondary rounded-md" />
         </div>
       </div>
     );
@@ -210,9 +210,9 @@ export default function PluginDetailPage() {
         <div className="flex items-start gap-5">
           {/* Icon */}
           <div className={cn(
-            "h-16 w-16 rounded-xl flex items-center justify-center shrink-0",
-            isPremium ? "bg-orange-500/10 text-warning-foreground"
-              : plugin.installed ? "bg-green-500/10 text-success-foreground"
+            "h-16 w-16 rounded-lg flex items-center justify-center shrink-0",
+            isPremium ? "bg-warning/10 text-warning-foreground"
+              : plugin.installed ? "bg-success/10 text-success-foreground"
               : "bg-primary/10 text-primary"
           )}>
             <Package className="w-8 h-8" />
@@ -223,17 +223,17 @@ export default function PluginDetailPage() {
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="font-display text-2xl text-foreground">{plugin.display_name}</h1>
               {plugin.publisher?.verified && (
-                <span className="flex items-center gap-1 text-xs text-info-foreground bg-blue-500/10 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-xs text-info-foreground bg-info/10 px-2 py-0.5 rounded-full">
                   <CheckCircle2 className="w-3 h-3" /> Verified
                 </span>
               )}
               {isPremium && (
-                <span className="flex items-center gap-1 text-xs text-warning-foreground bg-orange-500/10 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-xs text-warning-foreground bg-warning/10 px-2 py-0.5 rounded-full">
                   <Lock className="w-3 h-3" /> Premium
                 </span>
               )}
               {plugin.installed && (
-                <span className="flex items-center gap-1 text-xs text-success-foreground bg-green-500/10 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-xs text-success-foreground bg-success/10 px-2 py-0.5 rounded-full">
                   <CheckCircle2 className="w-3 h-3" /> Installed
                 </span>
               )}
@@ -254,7 +254,7 @@ export default function PluginDetailPage() {
             {plugin.tags && plugin.tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {plugin.tags.map(tag => (
-                  <span key={tag} className="text-[10px] font-mono-deck px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                  <span key={tag} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
                     {tag}
                   </span>
                 ))}
@@ -280,7 +280,7 @@ export default function PluginDetailPage() {
                 </button>
               </>
             ) : isPremium ? (
-              <button disabled className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-orange-500/10 text-warning-foreground text-sm cursor-not-allowed">
+              <button disabled className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-warning/10 text-warning-foreground text-sm cursor-not-allowed">
                 <Lock className="w-4 h-4" /> Premium only
               </button>
             ) : (
@@ -312,8 +312,8 @@ export default function PluginDetailPage() {
                 <div key={key} className="flex items-center justify-between text-sm">
                   <span className="font-mono-deck text-foreground capitalize">{key}</span>
                   <span className={cn(
-                    "text-xs px-2 py-0.5 rounded-full font-mono-deck",
-                    val === true ? "bg-green-500/10 text-success-foreground" : "bg-secondary text-muted-foreground"
+                    "text-xs px-2 py-0.5 rounded-full",
+                    val === true ? "bg-success/10 text-success-foreground" : "bg-secondary text-muted-foreground"
                   )}>
                     {String(val)}
                   </span>
@@ -334,7 +334,7 @@ export default function PluginDetailPage() {
                     <span className="text-foreground">{c.label || c.name}</span>
                     <div className="flex items-center gap-2">
                       <span className="font-mono-deck text-xs text-muted-foreground">{c.type}</span>
-                      {c.required && <span className="text-xs text-warning-foreground bg-orange-500/10 px-1.5 py-0.5 rounded">required</span>}
+                      {c.required && <span className="text-xs text-warning-foreground bg-warning/10 px-1.5 py-0.5 rounded-md">required</span>}
                     </div>
                   </div>
                   {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
@@ -352,7 +352,7 @@ export default function PluginDetailPage() {
               {pgTables.map(t => (
                 <div key={t} className="flex items-center justify-between text-sm">
                   <span className="font-mono-deck text-foreground">{t}</span>
-                  <span className="text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded">postgres</span>
+                  <span className="text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded-md">postgres</span>
                 </div>
               ))}
             </div>
@@ -375,7 +375,7 @@ export default function PluginDetailPage() {
 
         {/* Dependencies */}
         {plugin.depends_on && plugin.depends_on.length > 0 && (
-          <div className="bg-card rounded-lg border border-border border-orange-500/20 bg-orange-500/5 p-6">
+          <div className="bg-card rounded-lg border border-border border-warning/20 bg-warning/5 p-6">
             <SectionHeading icon={GitBranch} label="Depends on" />
             <div className="space-y-2">
               {plugin.depends_on.map(dep => (
@@ -419,7 +419,7 @@ export default function PluginDetailPage() {
             {plugin.navigation.map((n, i) => (
               <div key={i} className="flex items-center justify-between text-sm">
                 <span className="text-foreground">{n.label}</span>
-                <span className="font-mono-deck text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded">{n.href}</span>
+                <span className="font-mono-deck text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded-md">{n.href}</span>
               </div>
             ))}
           </div>
@@ -435,8 +435,8 @@ export default function PluginDetailPage() {
               <div key={ds.name} className="flex items-center justify-between text-sm">
                 <span className="font-mono-deck text-foreground">{ds.label || ds.name}</span>
                 <div className="flex items-center gap-1.5">
-                  {ds.grain && <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded font-mono-deck">{ds.grain}</span>}
-                  {ds.db && <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded font-mono-deck">{ds.db}</span>}
+                  {ds.grain && <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded-md font-mono-deck">{ds.grain}</span>}
+                  {ds.db && <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded-md font-mono-deck">{ds.db}</span>}
                 </div>
               </div>
             ))}
@@ -456,7 +456,7 @@ export default function PluginDetailPage() {
                   {s.description && <p className="text-xs text-muted-foreground mt-0.5">{s.description}</p>}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded font-mono-deck">{s.type}</span>
+                  <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded-md font-mono-deck">{s.type}</span>
                   {s.default != null && <span className="text-xs text-muted-foreground font-mono-deck">default: {String(s.default)}</span>}
                 </div>
               </div>

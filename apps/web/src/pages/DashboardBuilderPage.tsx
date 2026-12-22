@@ -356,7 +356,7 @@ export default function DashboardBuilderPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate("/dashboards")}
-              className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -395,7 +395,7 @@ export default function DashboardBuilderPage() {
       </div>
 
       {saveError && (
-        <div className="px-4 py-2 bg-red-500/10 border-b border-red-500/20 text-xs text-danger-foreground flex items-center gap-2">
+        <div className="px-4 py-2 bg-danger/10 border-b border-danger/20 text-xs text-danger-foreground flex items-center gap-2">
           <AlertCircle className="w-3.5 h-3.5" />
           {saveError}
         </div>
@@ -450,7 +450,7 @@ function WidgetPicker({
 
   return (
     <div className="space-y-4">
-      <p className="text-[10px] font-mono-deck text-muted-foreground uppercase tracking-wider">Widget Picker</p>
+      <p className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider">Widget Picker</p>
 
       {/* Widget types */}
       <div>
@@ -478,7 +478,7 @@ function WidgetPicker({
                 className="flex flex-col items-center gap-1 p-2.5 rounded-md border border-border hover:border-primary/30 hover:bg-primary/5 transition-colors text-muted-foreground hover:text-foreground"
               >
                 <Icon className="w-4 h-4" />
-                <span className="text-[10px] font-body">{opt.label}</span>
+                <span className="text-[11px] font-body">{opt.label}</span>
               </button>
             );
           })}
@@ -517,7 +517,7 @@ function WidgetPicker({
                 >
                   {expandedPlugins.has(p.slug) ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                   {p.display_name}
-                  <span className="text-muted-foreground ml-auto text-[10px]">{p.tables.length}</span>
+                  <span className="text-muted-foreground ml-auto text-[11px]">{p.tables.length}</span>
                 </button>
                 {expandedPlugins.has(p.slug) && (
                   <div className="ml-4 space-y-0.5 mt-0.5">
@@ -534,7 +534,7 @@ function WidgetPicker({
                             },
                           })
                         }
-                        className="w-full flex items-center gap-1.5 px-2 py-1 rounded text-[11px] text-muted-foreground hover:text-foreground hover:bg-secondary/30 transition-colors font-mono-deck"
+                        className="w-full flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] text-muted-foreground hover:text-foreground hover:bg-secondary/30 transition-colors font-mono-deck"
                       >
                         <Database className="w-3 h-3 shrink-0" />
                         {table}
@@ -587,7 +587,7 @@ function BuilderCanvas({
           <p className="text-sm text-muted-foreground font-body">
             Add widgets from the picker on the left
           </p>
-          <p className="text-[10px] text-muted-foreground mt-2 font-mono-deck">
+          <p className="text-[11px] text-muted-foreground mt-2 font-mono-deck">
             Drag to move · resize from edges · Del to remove · Cmd+D to duplicate · Esc to deselect
           </p>
         </div>
@@ -680,7 +680,7 @@ function LiveWidgetCard({
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <GripVertical className="w-3 h-3 text-muted-foreground shrink-0" />
-          <span className="text-[10px] font-mono-deck text-muted-foreground truncate">
+          <span className="text-[11px] font-mono-deck text-muted-foreground truncate">
             {label || widget.type}
           </span>
         </div>
@@ -688,7 +688,7 @@ function LiveWidgetCard({
           <button
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); dispatch({ type: "DUPLICATE_WIDGET", id: widget.id }); }}
-            className="p-1 text-muted-foreground hover:text-foreground transition-colors rounded hover:bg-background/60"
+            className="p-1 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-background/60"
             title="Duplicate (Cmd+D)"
           >
             <Copy className="w-3 h-3" />
@@ -696,7 +696,7 @@ function LiveWidgetCard({
           <button
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); dispatch({ type: "REMOVE_WIDGET", id: widget.id }); }}
-            className="p-1 text-muted-foreground hover:text-danger-foreground transition-colors rounded hover:bg-background/60"
+            className="p-1 text-muted-foreground hover:text-danger-foreground transition-colors rounded-md hover:bg-background/60"
             title="Delete (Del)"
           >
             <Trash2 className="w-3 h-3" />
@@ -837,7 +837,7 @@ function CustomWidgetPreview({
   const Comp = components[name];
   if (!Comp) {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-4 bg-card rounded-lg border border-red-500/30 text-danger-foreground text-xs">
+      <div className="h-full flex flex-col items-center justify-center p-4 bg-card rounded-lg border border-danger/30 text-danger-foreground text-xs">
         Unknown component: {name}
       </div>
     );
@@ -846,7 +846,7 @@ function CustomWidgetPreview({
     <ErrorBoundary
       context={`builder-preview:${name}`}
       fallback={(error, reset) => (
-        <div className="h-full p-4 bg-card rounded-lg border border-amber-500/30 text-xs space-y-2">
+        <div className="h-full p-4 bg-card rounded-lg border border-warning/30 text-xs space-y-2">
           <div className="text-warning-foreground font-medium">
             {name} failed to render
           </div>
@@ -904,7 +904,7 @@ function LiveWidgetPreview({ widget }: { widget: WidgetSpec }) {
 
   if (error) {
     return (
-      <div className="bg-card rounded-lg border border-red-500/20 p-3">
+      <div className="bg-card rounded-lg border border-danger/20 p-3">
         <div className="flex items-center gap-2 text-danger-foreground text-xs">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span className="truncate">{error}</span>
@@ -1034,11 +1034,11 @@ function WidgetConfigPanel({
 
   return (
     <div className="space-y-4">
-      <p className="text-[10px] font-mono-deck text-muted-foreground uppercase tracking-wider">Widget Config</p>
+      <p className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider">Widget Config</p>
 
       {/* Type — visual picker */}
       <div className="space-y-1.5">
-        <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Type</label>
+        <label className="text-[11px] text-muted-foreground uppercase font-medium">Type</label>
         <ChartTypePicker
           value={widget.type}
           onChange={(newType) => {
@@ -1059,7 +1059,7 @@ function WidgetConfigPanel({
           sidebar keeps only the level selector. */}
       {isHeading && (
         <div className="space-y-1">
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Level</label>
+          <label className="text-[11px] text-muted-foreground uppercase font-medium">Level</label>
           <div className="flex gap-1">
             {(["h1", "h2", "h3"] as const).map((lv) => (
               <button
@@ -1076,7 +1076,7 @@ function WidgetConfigPanel({
               </button>
             ))}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">
+          <p className="text-[11px] text-muted-foreground mt-1">
             Click the heading on the card to edit the text.
           </p>
         </div>
@@ -1084,7 +1084,7 @@ function WidgetConfigPanel({
 
       {/* Text-specific config — fully inline now; sidebar just guides. */}
       {isText && (
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-[11px] text-muted-foreground">
           Click the text on the card to edit. Supports <code className="text-foreground">**bold**</code> and <code className="text-foreground">`code`</code> in view mode.
         </p>
       )}
@@ -1092,7 +1092,7 @@ function WidgetConfigPanel({
       {/* Label — for data widgets */}
       {!isLayoutWidget && (
         <div className="space-y-1">
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Label</label>
+          <label className="text-[11px] text-muted-foreground uppercase font-medium">Label</label>
           <input
             type="text"
             value={(widget.config.label || widget.config.title || "") as string}
@@ -1108,7 +1108,7 @@ function WidgetConfigPanel({
       {/* Custom component selector */}
       {widget.type === "custom" && (
         <div className="space-y-1">
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Component</label>
+          <label className="text-[11px] text-muted-foreground uppercase font-medium">Component</label>
           <select
             value={(widget.config.component || "") as string}
             onChange={(e) => updateConfig("component", e.target.value)}
@@ -1128,13 +1128,13 @@ function WidgetConfigPanel({
       {!isLayoutWidget && widget.type !== "custom" && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Query</label>
+            <label className="text-[11px] text-muted-foreground uppercase font-medium">Query</label>
             <div className="flex bg-secondary rounded-md p-0.5">
               <button
                 type="button"
                 onClick={() => setEditorMode("builder")}
                 className={cn(
-                  "h-6 px-2 rounded text-[10px] font-semibold uppercase tracking-wider transition-colors",
+                  "h-6 px-2 rounded-md text-[11px] font-semibold uppercase tracking-wider transition-colors",
                   editorMode === "builder"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -1146,7 +1146,7 @@ function WidgetConfigPanel({
                 type="button"
                 onClick={() => setEditorMode("sql")}
                 className={cn(
-                  "h-6 px-2 rounded text-[10px] font-semibold uppercase tracking-wider transition-colors",
+                  "h-6 px-2 rounded-md text-[11px] font-semibold uppercase tracking-wider transition-colors",
                   editorMode === "sql"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -1185,12 +1185,12 @@ function WidgetConfigPanel({
             return (
               <div className="grid grid-cols-2 gap-2 mt-2">
                 <div>
-                  <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">X Axis</label>
+                  <label className="text-[11px] text-muted-foreground uppercase font-medium">X Axis</label>
                   {columns.length > 0 ? (
                     <select
                       value={xValue}
                       onChange={(e) => updateConfig("x", e.target.value)}
-                      className="w-full h-7 px-2 rounded bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
                     >
                       <option value="">Pick column…</option>
                       {columns.map((col) => (
@@ -1203,12 +1203,12 @@ function WidgetConfigPanel({
                       value={xValue}
                       onChange={(e) => updateConfig("x", e.target.value)}
                       placeholder="date"
-                      className="w-full h-7 px-2 rounded bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
                     />
                   )}
                 </div>
                 <div>
-                  <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Y Axis</label>
+                  <label className="text-[11px] text-muted-foreground uppercase font-medium">Y Axis</label>
                   {columns.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {columns.filter((c) => c !== xValue).map((col) => {
@@ -1222,7 +1222,7 @@ function WidgetConfigPanel({
                               updateConfig("y", next);
                             }}
                             className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded font-mono-deck border transition-colors",
+                              "text-[11px] px-1.5 py-0.5 rounded-md font-mono-deck border transition-colors",
                               selected
                                 ? "bg-primary/20 border-primary/50 text-primary"
                                 : "bg-background border-border text-muted-foreground hover:text-foreground",
@@ -1239,7 +1239,7 @@ function WidgetConfigPanel({
                       value={yValues.join(", ")}
                       onChange={(e) => updateConfig("y", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}
                       placeholder="value"
-                      className="w-full h-7 px-2 rounded bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full h-7 px-2 rounded-md bg-background border border-border text-xs text-foreground font-mono-deck focus:outline-none focus:ring-1 focus:ring-primary"
                     />
                   )}
                 </div>
@@ -1256,7 +1256,7 @@ function WidgetConfigPanel({
 
       {/* Preview result */}
       {previewError && (
-        <div className="p-2 rounded bg-red-500/10 text-xs text-danger-foreground flex items-center gap-1.5">
+        <div className="p-2 rounded-md bg-danger/10 text-xs text-danger-foreground flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           {previewError}
         </div>

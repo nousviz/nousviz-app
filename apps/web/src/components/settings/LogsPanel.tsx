@@ -251,7 +251,7 @@ export default function LogsPanel() {
       {/* Filter bar — row 1: dropdowns. B288 (v0.9.11.26): stacks vertically below sm so the refresh group doesn't strand on its own row via ml-auto. */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Source
           </label>
           <select
@@ -267,7 +267,7 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Level
           </label>
           <select
@@ -283,7 +283,7 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Plugin
           </label>
           <select
@@ -300,7 +300,7 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             User
           </label>
           <select
@@ -317,7 +317,7 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Run ID
           </label>
           <input
@@ -335,7 +335,7 @@ export default function LogsPanel() {
               type="checkbox"
               checked={autoRefresh}
               onChange={(e) => setAutoRefresh(e.target.checked)}
-              className="rounded"
+              className="rounded-md"
             />
             Auto-refresh
           </label>
@@ -353,7 +353,7 @@ export default function LogsPanel() {
       {/* Filter bar — row 2: text search + date range + clear. B288 (v0.9.11.26): stacks vertically below sm. */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
         <div className="w-full sm:flex-1 sm:min-w-[240px]">
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Search message
           </label>
           <div className="relative">
@@ -368,7 +368,7 @@ export default function LogsPanel() {
           </div>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Since
           </label>
           {/* B212 (v0.9.6.3): date-only precision. API normalizes to
@@ -381,7 +381,7 @@ export default function LogsPanel() {
           />
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Until
           </label>
           {/* B212: API normalizes to end-of-day UTC so until=2026-04-29
@@ -458,7 +458,7 @@ export default function LogsPanel() {
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-[11px] text-muted-foreground">
         Showing {logs.length} {logs.length === 1 ? "entry" : "entries"}
         {nextCursor != null ? " (more available)" : ""}.
       </p>
@@ -522,7 +522,7 @@ function LogRow({
           {new Date(log.created_at).toLocaleString()}
         </td>
         <td className="px-3 py-2">
-          <span className="font-mono-deck text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded text-[10px]">
+          <span className="font-mono-deck text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded-md text-[11px]">
             {log.source.replace(/_/g, " ")}
           </span>
         </td>
@@ -536,7 +536,7 @@ function LogRow({
           <div className="truncate">{log.message}</div>
           {log.error_summary && (
             <div
-              className="mt-0.5 text-[10px] text-danger-foreground truncate font-mono-deck"
+              className="mt-0.5 text-[11px] text-danger-foreground truncate font-mono-deck"
               title={log.error_summary}
             >
               {log.error_summary}
@@ -567,7 +567,7 @@ function DetailChips({
   return (
     <div className="space-y-2">
       {log.error_summary && (
-        <div className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-[11px] text-danger-foreground font-mono-deck">
+        <div className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11px] text-danger-foreground font-mono-deck">
           <span className="text-danger-foreground mr-1.5">error:</span>
           {log.error_summary}
         </div>
@@ -615,7 +615,7 @@ function DetailChips({
       </div>
 
       {otherDetails.length > 0 && (
-        <dl className="grid grid-cols-[max-content,1fr] gap-x-3 gap-y-1 text-[10px] font-mono-deck">
+        <dl className="grid grid-cols-[max-content,1fr] gap-x-3 gap-y-1 text-[11px] font-mono-deck">
           {otherDetails.map((k) => {
             const v = log.detail?.[k];
             return (
@@ -649,7 +649,7 @@ function Chip({
   title?: string;
 }) {
   const inner = (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-secondary/40 text-[10px] font-mono-deck">
+    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-secondary/40 text-[11px] font-mono-deck">
       <span className="text-muted-foreground">{label}:</span>
       <span className="text-foreground">{value}</span>
     </span>

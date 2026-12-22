@@ -56,10 +56,10 @@ function StatCard({
   color?: "blue" | "green" | "purple" | "orange";
 }) {
   const colorMap = {
-    blue: "bg-blue-500/10 text-info-foreground",
-    green: "bg-green-500/10 text-success-foreground",
+    blue: "bg-info/10 text-info-foreground",
+    green: "bg-success/10 text-success-foreground",
     purple: "bg-purple-500/10 text-purple-700 dark:text-purple-400",
-    orange: "bg-orange-500/10 text-warning-foreground",
+    orange: "bg-warning/10 text-warning-foreground",
   };
   return (
     <div className="bg-card rounded-lg border border-border p-4 flex items-start gap-3">
@@ -235,7 +235,7 @@ export default function AnalyticsPage() {
                   </span>
                   <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 rounded-full transition-all"
+                      className="h-full bg-info rounded-full transition-all"
                       style={{ width: `${Math.max(pct, 2)}%` }}
                     />
                   </div>

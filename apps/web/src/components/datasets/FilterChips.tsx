@@ -223,7 +223,7 @@ export function FilterChips({
           <button
             type="button"
             onClick={() => removeFilter(idx)}
-            className="ml-0.5 h-5 w-5 rounded hover:bg-background flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className="ml-0.5 h-5 w-5 rounded-md hover:bg-background flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
             title="Remove filter"
           >
             <X className="w-3 h-3" />
@@ -253,13 +253,13 @@ export function FilterChips({
             className="absolute z-30 left-0 mt-1 w-72 rounded-lg bg-card border border-border shadow-lg p-3 space-y-2"
           >
             <label className="block">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Column
               </span>
               <select
                 value={draftCol}
                 onChange={(e) => setDraftCol(e.target.value)}
-                className="mt-1 w-full h-8 px-2 rounded bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="mt-1 w-full h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               >
                 {columns.map((c) => (
                   <option key={c.name} value={c.name}>
@@ -270,13 +270,13 @@ export function FilterChips({
             </label>
 
             <label className="block">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Operator
               </span>
               <select
                 value={draftOp}
                 onChange={(e) => setDraftOp(e.target.value as FilterOp)}
-                className="mt-1 w-full h-8 px-2 rounded bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="mt-1 w-full h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               >
                 {draftOps.map((op) => (
                   <option key={op} value={op}>
@@ -288,7 +288,7 @@ export function FilterChips({
 
             {!isDraftNullOp && (
               <label className="block">
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   Value
                 </span>
                 <input
@@ -301,7 +301,7 @@ export function FilterChips({
                       addFilter();
                     }
                   }}
-                  className="mt-1 w-full h-8 px-2 rounded bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="mt-1 w-full h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   autoFocus
                 />
               </label>
@@ -311,7 +311,7 @@ export function FilterChips({
               <button
                 type="button"
                 onClick={() => setPopoverOpen(false)}
-                className="h-7 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors"
+                className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Cancel
               </button>
@@ -319,7 +319,7 @@ export function FilterChips({
                 type="button"
                 onClick={addFilter}
                 disabled={!isDraftNullOp && !draftValue.trim()}
-                className="h-7 px-3 rounded bg-primary text-primary-foreground text-xs hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                className="h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
               >
                 Add
               </button>

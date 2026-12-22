@@ -321,7 +321,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
             <SidebarLogo collapsed={false} />
           </div>
 
-          <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+          <div className="bg-card border border-border rounded-lg p-6 space-y-4">
             <div className="text-center">
               <UserPlus className="w-5 h-5 text-primary mx-auto mb-2" />
               <h2 className="font-display text-base text-foreground">Create Admin Account</h2>
@@ -384,7 +384,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           <SidebarLogo collapsed={false} />
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
           <div className="text-center">
             <Lock className="w-5 h-5 text-muted-foreground mx-auto mb-2" />
             <h2 className="font-display text-base text-foreground">Sign In</h2>

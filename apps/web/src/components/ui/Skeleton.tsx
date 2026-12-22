@@ -17,7 +17,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded bg-secondary/60",
+        "animate-pulse rounded-md bg-secondary/60",
         "h-4 w-full",
         className,
       )}

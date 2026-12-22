@@ -83,8 +83,8 @@ function StepWelcome({ health, checks }: { health: HealthData | null; checks: Ch
     <div className="space-y-5">
       <div className="flex items-start gap-4">
         <div className={cn(
-          "h-12 w-12 rounded-xl flex items-center justify-center shrink-0",
-          loading ? "bg-secondary" : allOk ? "bg-green-500/10" : "bg-primary/10"
+          "h-12 w-12 rounded-lg flex items-center justify-center shrink-0",
+          loading ? "bg-secondary" : allOk ? "bg-success/10" : "bg-primary/10"
         )}>
           <Rocket className={cn("w-6 h-6", loading ? "text-muted-foreground animate-pulse" : allOk ? "text-success-foreground" : "text-primary")} />
         </div>
@@ -157,7 +157,7 @@ function StepDatabase({ check }: { check: CheckItem }) {
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3">
-        <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center shrink-0", ok ? "bg-green-500/10" : "bg-red-500/10")}>
+        <div className={cn("h-10 w-10 rounded-lg flex items-center justify-center shrink-0", ok ? "bg-success/10" : "bg-danger/10")}>
           <Database className={cn("w-5 h-5", ok ? "text-success-foreground" : "text-danger-foreground")} />
         </div>
         <div>
@@ -167,12 +167,12 @@ function StepDatabase({ check }: { check: CheckItem }) {
       </div>
 
       {ok ? (
-        <div className="rounded-lg border border-green-500/20 bg-green-500/5 px-4 py-3 text-sm text-success-foreground flex items-center gap-2">
+        <div className="rounded-lg border border-success/20 bg-success/5 px-4 py-3 text-sm text-success-foreground flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" /> Database is connected and migrations are applied.
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+          <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
             Cannot connect to Postgres. The API won't work without a database.
           </div>
           <div className="rounded-lg border border-border p-4 space-y-3 text-sm">
@@ -183,7 +183,7 @@ function StepDatabase({ check }: { check: CheckItem }) {
                 <span className="text-foreground">local install, RDS, Supabase, Neon, etc.</span>
               </li>
               <li>
-                Check <span className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded text-xs text-foreground">.env</span> has the correct{" "}
+                Check <span className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded-md text-xs text-foreground">.env</span> has the correct{" "}
                 <span className="font-mono-deck text-xs">POSTGRES_HOST</span>,{" "}
                 <span className="font-mono-deck text-xs">POSTGRES_DB</span>,{" "}
                 <span className="font-mono-deck text-xs">POSTGRES_USER</span>,{" "}
@@ -191,13 +191,13 @@ function StepDatabase({ check }: { check: CheckItem }) {
               </li>
               <li>
                 Run migrations:{" "}
-                <span className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded text-xs text-foreground">./scripts/setup.sh</span>
+                <span className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded-md text-xs text-foreground">./scripts/setup.sh</span>
               </li>
               <li>Restart the API, then reload this page</li>
             </ol>
           </div>
           <p className="text-xs text-muted-foreground">
-            Run <span className="font-mono-deck bg-secondary px-1 rounded">./scripts/setup.sh</span> to install and start Postgres automatically.
+            Run <span className="font-mono-deck bg-secondary px-1 rounded-md">./scripts/setup.sh</span> to install and start Postgres automatically.
           </p>
         </div>
       )}
@@ -218,7 +218,7 @@ function StepPostgresPassword({
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3">
-        <div className="h-10 w-10 rounded-lg bg-yellow-500/10 flex items-center justify-center shrink-0">
+        <div className="h-10 w-10 rounded-lg bg-warning/10 flex items-center justify-center shrink-0">
           <Database className="w-5 h-5 text-warning-foreground" />
         </div>
         <div>
@@ -229,10 +229,10 @@ function StepPostgresPassword({
         </div>
       </div>
 
-      <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-4 space-y-3">
+      <div className="rounded-lg border border-danger/20 bg-danger/5 p-4 space-y-3">
         <p className="text-xs text-danger-foreground">
-          <span className="font-mono-deck bg-secondary px-1 rounded">POSTGRES_PASSWORD</span> is set to the publicly known default{" "}
-          <span className="font-mono-deck bg-secondary px-1 rounded">nousviz_dev</span>.{" "}
+          <span className="font-mono-deck bg-secondary px-1 rounded-md">POSTGRES_PASSWORD</span> is set to the publicly known default{" "}
+          <span className="font-mono-deck bg-secondary px-1 rounded-md">nousviz_dev</span>.{" "}
           Set a unique password to secure your database.
         </p>
 
@@ -386,7 +386,7 @@ function StepSecurity({
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3">
-        <div className="h-10 w-10 rounded-lg bg-yellow-500/10 flex items-center justify-center shrink-0">
+        <div className="h-10 w-10 rounded-lg bg-warning/10 flex items-center justify-center shrink-0">
           <Shield className="w-5 h-5 text-warning-foreground" />
         </div>
         <div>
@@ -400,7 +400,7 @@ function StepSecurity({
       {/* Card 1: Encryption key */}
       <div className={cn(
         "rounded-lg border p-4 space-y-3",
-        encGenerated ? "border-green-500/20 bg-green-500/5" : "border-yellow-500/20 bg-yellow-500/5"
+        encGenerated ? "border-success/20 bg-success/5" : "border-warning/20 bg-warning/5"
       )}>
         <div className="flex items-center gap-2">
           <Key className={cn("w-4 h-4 shrink-0", encGenerated ? "text-success-foreground" : "text-warning-foreground")} />
@@ -431,9 +431,9 @@ function StepSecurity({
       <div className={cn(
         "rounded-lg border p-4 space-y-3",
         authDone
-          ? "border-green-500/20 bg-green-500/5"
+          ? "border-success/20 bg-success/5"
           : isPublic
-            ? "border-red-500/20 bg-red-500/5"
+            ? "border-danger/20 bg-danger/5"
             : "border-border bg-secondary/20"
       )}>
         <div className="flex items-center gap-2">
@@ -514,7 +514,7 @@ function StepSecurity({
                 type="checkbox"
                 checked={authOn}
                 onChange={e => setAuthOn(e.target.checked)}
-                className="w-4 h-4 rounded border-border accent-primary"
+                className="w-4 h-4 rounded-md border-border accent-primary"
               />
               <span className="text-sm text-foreground">Enable authentication (recommended)</span>
             </label>
@@ -602,7 +602,7 @@ function StepSsl({ onSetup, onSkip }: { onSetup: () => void; onSkip: () => void 
     return (
       <div className="space-y-5">
         <div className="flex items-start gap-3">
-          <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-success/10 flex items-center justify-center shrink-0">
             <Lock className="w-5 h-5 text-success-foreground" />
           </div>
           <div>
@@ -619,7 +619,7 @@ function StepSsl({ onSetup, onSkip }: { onSetup: () => void; onSkip: () => void 
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3">
-        <div className="h-10 w-10 rounded-lg bg-yellow-500/10 flex items-center justify-center shrink-0">
+        <div className="h-10 w-10 rounded-lg bg-warning/10 flex items-center justify-center shrink-0">
           <Lock className="w-5 h-5 text-warning-foreground" />
         </div>
         <div>
@@ -638,7 +638,7 @@ function StepSsl({ onSetup, onSkip }: { onSetup: () => void; onSkip: () => void 
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-primary" />
             <span className="text-sm font-medium text-foreground">Configure HTTPS now</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-success-foreground">Recommended</span>
+            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-success/10 text-success-foreground">Recommended</span>
           </div>
           <p className="text-xs text-muted-foreground">
             Set up a free Let's Encrypt certificate. Requires a domain name pointed at this server.
@@ -662,7 +662,7 @@ function StepDone({ name, checks }: { name: string; checks: CheckItem[] }) {
   return (
     <div className="space-y-5">
       <div className="text-center py-2">
-        <div className="h-14 w-14 rounded-2xl bg-green-500/10 flex items-center justify-center mx-auto mb-4">
+        <div className="h-14 w-14 rounded-lg bg-success/10 flex items-center justify-center mx-auto mb-4">
           <CheckCircle2 className="w-7 h-7 text-success-foreground" />
         </div>
         <h2 className="font-display text-lg text-foreground">
@@ -678,7 +678,7 @@ function StepDone({ name, checks }: { name: string; checks: CheckItem[] }) {
       {issues.length > 0 && (
         <div className="space-y-2">
           {issues.map(c => (
-            <div key={c.id} className="flex items-start gap-3 px-3 py-2 rounded-lg border border-yellow-500/20 bg-yellow-500/5">
+            <div key={c.id} className="flex items-start gap-3 px-3 py-2 rounded-lg border border-warning/20 bg-warning/5">
               <StatusIcon status={c.status} />
               <div>
                 <p className="text-sm text-foreground">{c.label}</p>
@@ -839,7 +839,7 @@ export default function SetupWizard(_props: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="bg-card border border-border rounded-2xl w-full max-w-[540px] shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="bg-card border border-border rounded-lg w-full max-w-[540px] shadow-2xl flex flex-col max-h-[90vh]">
 
         {/* Header */}
         <div className="px-6 pt-5 pb-4 border-b border-border shrink-0">
@@ -865,12 +865,12 @@ export default function SetupWizard(_props: { onClose: () => void }) {
                 key={s.id}
                 className={cn(
                   "h-1 flex-1 rounded-full transition-colors",
-                  i < stepIdx ? "bg-green-500" : i === stepIdx ? "bg-primary" : "bg-border"
+                  i < stepIdx ? "bg-success" : i === stepIdx ? "bg-primary" : "bg-border"
                 )}
               />
             ))}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1.5">
+          <p className="text-[11px] text-muted-foreground mt-1.5">
             {stepIdx + 1} of {STEPS.length} — {step.label}
             {mustSecure && (
               <span className="ml-2 text-warning-foreground">· Set a password to continue</span>

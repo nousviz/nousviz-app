@@ -21,8 +21,8 @@ interface Dataset {
 }
 
 const FRESHNESS_PILL_STYLE: Record<FreshnessStatus, string> = {
-  ok:        "bg-green-500/15 text-success-foreground",
-  stale:     "bg-red-500/15 text-danger-foreground",
+  ok:        "bg-success/15 text-success-foreground",
+  stale:     "bg-danger/15 text-danger-foreground",
   never:     "bg-secondary text-muted-foreground",
   untracked: "bg-secondary/50 text-muted-foreground",
   unknown:   "bg-secondary text-muted-foreground",
@@ -44,7 +44,7 @@ function FreshnessPill({ lastSync, schedule }: { lastSync?: string; schedule?: s
   ].join(" · ");
   return (
     <span
-      className={`text-[10px] px-2 py-0.5 rounded-full font-mono-deck ${FRESHNESS_PILL_STYLE[status]}`}
+      className={`text-[11px] px-2 py-0.5 rounded-full ${FRESHNESS_PILL_STYLE[status]}`}
       title={tooltip}
     >
       {FRESHNESS_PILL_LABEL[status]}
@@ -215,12 +215,12 @@ export default function DatasetsPage() {
             <tbody className="divide-y divide-border">
               {[...Array(5)].map((_, i) => (
                 <tr key={i}>
-                  <td className="px-4 py-3 sticky left-0 bg-card z-10"><div className="h-4 bg-secondary/50 rounded animate-pulse w-32" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded animate-pulse w-24" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded animate-pulse w-16" /></td>
-                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded animate-pulse w-12 ml-auto" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded animate-pulse w-14" /></td>
-                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded animate-pulse w-20 ml-auto" /></td>
+                  <td className="px-4 py-3 sticky left-0 bg-card z-10"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-32" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-24" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-16" /></td>
+                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-12 ml-auto" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-14" /></td>
+                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-20 ml-auto" /></td>
                 </tr>
               ))}
             </tbody>
@@ -281,7 +281,7 @@ export default function DatasetsPage() {
                         actions={
                           <Link
                             to={`/datasets/${ds.pluginSlug}/${encodeURIComponent(ds.name)}`}
-                            className="inline-flex items-center justify-center gap-1 text-xs text-primary hover:underline font-body w-full h-8 rounded border border-primary/30 bg-primary/5"
+                            className="inline-flex items-center justify-center gap-1 text-xs text-primary hover:underline font-body w-full h-8 rounded-md border border-primary/30 bg-primary/5"
                           >
                             View rows <ExternalLink className="w-3 h-3" />
                           </Link>
@@ -299,7 +299,7 @@ export default function DatasetsPage() {
                         </MobileCardRow>
                         <MobileCardRow label="Grain">
                           {ds.grain ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground font-mono-deck">
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
                               {ds.grain}
                             </span>
                           ) : "—"}
@@ -354,7 +354,7 @@ export default function DatasetsPage() {
                             </td>
                             <td className="px-4 py-3">
                               {ds.grain ? (
-                                <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-muted-foreground font-mono-deck">
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
                                   {ds.grain}
                                 </span>
                               ) : "—"}

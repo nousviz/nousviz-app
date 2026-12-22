@@ -162,7 +162,7 @@ function ColumnDropdown({
       disabled={disabled || cols === null}
       title={cols === null ? "Loading schema…" : `${alias}.${value || "—"}`}
       className={cn(
-        "h-7 px-2 rounded bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50",
+        "h-7 px-2 rounded-md bg-secondary border border-border text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50",
         className,
       )}
     >
@@ -392,7 +392,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     next[idx] = { ...s, pluginId, table };
                     onChange({ ...graph, sources: next });
                   }}
-                  className="flex-1 h-7 px-2 rounded bg-secondary border border-border text-xs"
+                  className="flex-1 h-7 px-2 rounded-md bg-secondary border border-border text-xs"
                 >
                   <option value="::">Pick a table…</option>
                   {allTables.map((t) => (
@@ -404,7 +404,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 <button
                   type="button"
                   onClick={() => removeSource(s.alias)}
-                  className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                  className="h-6 w-6 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
                   title="Remove source"
                 >
                   <X className="w-3 h-3" />
@@ -418,7 +418,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 addSource(allTables[0].pluginId, allTables[0].table);
               }}
               disabled={graph.sources.length >= MAX_SOURCES || allTables.length === 0}
-              className="h-7 px-2 rounded bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="h-7 px-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Plus className="w-3 h-3" /> {graph.sources.length === 0 ? "Pick a table" : "Add another source"}
             </button>
@@ -445,7 +445,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <select
                       value={j.kind}
                       onChange={(e) => updateJoin(idx, { kind: e.target.value as JoinKind })}
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
                     >
                       {JOIN_KINDS.map((k) => (
                         <option key={k.value} value={k.value}>{k.label}</option>
@@ -454,7 +454,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <select
                       value={j.leftAlias}
                       onChange={(e) => updateJoin(idx, { leftAlias: e.target.value })}
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs font-mono-deck"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
                     >
                       {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                     </select>
@@ -471,7 +471,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <select
                       value={j.rightAlias}
                       onChange={(e) => updateJoin(idx, { rightAlias: e.target.value })}
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs font-mono-deck"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
                     >
                       {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                     </select>
@@ -487,7 +487,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <button
                       type="button"
                       onClick={() => removeJoin(idx)}
-                      className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                      className="h-6 w-6 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
                       title="Remove join"
                     >
                       <X className="w-3 h-3" />
@@ -499,7 +499,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 type="button"
                 onClick={addJoin}
                 disabled={graph.joins.length >= MAX_JOINS}
-                className="h-7 px-2 rounded bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="h-7 px-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Plus className="w-3 h-3" /> Add join
               </button>
@@ -526,7 +526,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   <select
                     value={f.alias}
                     onChange={(e) => updateFilter(idx, { alias: e.target.value })}
-                    className="h-7 px-2 rounded bg-secondary border border-border text-xs font-mono-deck"
+                    className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
                   >
                     {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                   </select>
@@ -542,7 +542,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   <select
                     value={f.op}
                     onChange={(e) => updateFilter(idx, { op: e.target.value as FilterOp })}
-                    className="h-7 px-2 rounded bg-secondary border border-border text-xs"
+                    className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
                   >
                     {FILTER_OPS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
@@ -552,13 +552,13 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                       value={f.value ?? ""}
                       onChange={(e) => updateFilter(idx, { value: e.target.value })}
                       placeholder="value"
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs flex-1 min-w-[100px]"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs flex-1 min-w-[100px]"
                     />
                   )}
                   <button
                     type="button"
                     onClick={() => removeFilter(idx)}
-                    className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                    className="h-6 w-6 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
                     title="Remove filter"
                   >
                     <X className="w-3 h-3" />
@@ -570,7 +570,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
               type="button"
               onClick={addFilter}
               disabled={graph.filters.length >= MAX_FILTERS || graph.sources.length === 0}
-              className="h-7 px-2 rounded bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="h-7 px-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <Plus className="w-3 h-3" /> Add filter
             </button>
@@ -612,7 +612,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                         next[idx] = { ...c, alias: e.target.value };
                         updateGroupBy({ cols: next });
                       }}
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs font-mono-deck"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
                     >
                       {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
                     </select>
@@ -632,7 +632,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                     <button
                       type="button"
                       onClick={() => updateGroupBy({ cols: graph.groupBy!.cols.filter((_, i) => i !== idx) })}
-                      className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                      className="h-6 w-6 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -643,7 +643,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 type="button"
                 onClick={addGroupCol}
                 disabled={graph.sources.length === 0}
-                className="h-7 px-2 rounded bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40"
+                className="h-7 px-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="w-3 h-3" /> Add group column
               </button>
@@ -662,7 +662,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                         next[idx] = { ...a, fn: e.target.value as AggregationFn };
                         updateGroupBy({ aggregations: next });
                       }}
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
                     >
                       {AGG_FUNCTIONS.map((fn) => <option key={fn.value} value={fn.value}>{fn.label}</option>)}
                     </select>
@@ -675,7 +675,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                             next[idx] = { ...a, alias: e.target.value };
                             updateGroupBy({ aggregations: next });
                           }}
-                          className="h-7 px-2 rounded bg-secondary border border-border text-xs font-mono-deck"
+                          className="h-7 px-2 rounded-md bg-secondary border border-border text-xs font-mono-deck"
                         >
                           <option value="">(alias)</option>
                           {graph.sources.map((s) => <option key={s.alias} value={s.alias}>{s.alias}</option>)}
@@ -705,12 +705,12 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                         updateGroupBy({ aggregations: next });
                       }}
                       placeholder="output_name"
-                      className="h-7 px-2 rounded bg-secondary border border-border text-xs flex-1 min-w-[120px] font-mono-deck"
+                      className="h-7 px-2 rounded-md bg-secondary border border-border text-xs flex-1 min-w-[120px] font-mono-deck"
                     />
                     <button
                       type="button"
                       onClick={() => updateGroupBy({ aggregations: graph.groupBy!.aggregations.filter((_, i) => i !== idx) })}
-                      className="h-6 w-6 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                      className="h-6 w-6 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -721,7 +721,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 type="button"
                 onClick={addAggregation}
                 disabled={graph.groupBy.aggregations.length >= MAX_AGGREGATIONS}
-                className="h-7 px-2 rounded bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40"
+                className="h-7 px-2 rounded-md bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center gap-1 disabled:opacity-40"
               >
                 <Plus className="w-3 h-3" /> Add aggregation
               </button>
@@ -753,7 +753,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   }
                 }}
                 placeholder="output_name or s1.col"
-                className="h-7 px-2 rounded bg-secondary border border-border text-xs flex-1 font-mono-deck"
+                className="h-7 px-2 rounded-md bg-secondary border border-border text-xs flex-1 font-mono-deck"
               />
               <select
                 value={graph.orderBy?.direction ?? "asc"}
@@ -761,7 +761,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                   graph.orderBy &&
                   setOrderBy({ ...graph.orderBy, direction: e.target.value as "asc" | "desc" })
                 }
-                className="h-7 px-2 rounded bg-secondary border border-border text-xs"
+                className="h-7 px-2 rounded-md bg-secondary border border-border text-xs"
                 disabled={!graph.orderBy}
               >
                 <option value="asc">ASC</option>
@@ -777,7 +777,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
                 max={MAX_LIMIT}
                 onChange={(e) => setLimit(e.target.value)}
                 placeholder="(none)"
-                className="h-7 px-2 rounded bg-secondary border border-border text-xs w-32 font-mono-deck"
+                className="h-7 px-2 rounded-md bg-secondary border border-border text-xs w-32 font-mono-deck"
               />
             </div>
           </div>
@@ -790,7 +790,7 @@ export function FusionBuilder({ graph, onChange, showPreview = true }: FusionBui
           a second "Compile errors / must have at least one source"
           banner reads as a real failure when it's just "incomplete". */}
       {!compileResult.ok && graph.sources.length > 0 && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 flex items-start gap-2">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 p-3 flex items-start gap-2">
           <AlertTriangle className="w-3.5 h-3.5 text-danger-foreground mt-0.5 shrink-0" />
           <div className="text-xs text-danger-foreground space-y-0.5">
             <p className="font-semibold">Compile errors</p>

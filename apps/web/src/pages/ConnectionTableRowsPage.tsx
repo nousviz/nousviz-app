@@ -215,8 +215,8 @@ export default function ConnectionTableRowsPage() {
   if (loadingMeta) {
     return (
       <div className="max-w-[1400px] space-y-4">
-        <div className="h-4 w-32 bg-secondary rounded animate-pulse" />
-        <div className="h-16 bg-secondary rounded animate-pulse" />
+        <div className="h-4 w-32 bg-secondary rounded-md animate-pulse" />
+        <div className="h-16 bg-secondary rounded-md animate-pulse" />
       </div>
     );
   }
@@ -230,7 +230,7 @@ export default function ConnectionTableRowsPage() {
         >
           <ArrowLeft className="w-3 h-3" /> Back to connection
         </Link>
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error}
         </div>
       </div>
@@ -299,7 +299,7 @@ export default function ConnectionTableRowsPage() {
 
       {/* Error banner (when rows fail but meta succeeded) */}
       {error && meta && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error}
         </div>
       )}
@@ -425,7 +425,7 @@ export default function ConnectionTableRowsPage() {
                               "sticky left-0 bg-card shadow-[inset_-1px_0_0_var(--border)]",
                           )}
                         >
-                          <div className="h-3 bg-secondary rounded animate-pulse w-20" />
+                          <div className="h-3 bg-secondary rounded-md animate-pulse w-20" />
                         </td>
                       ))}
                     </tr>
@@ -450,7 +450,7 @@ export default function ConnectionTableRowsPage() {
                     updateParams({ page: String(Math.max(1, page - 1)) })
                   }
                   disabled={page === 1}
-                  className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -461,7 +461,7 @@ export default function ConnectionTableRowsPage() {
                     })
                   }
                   disabled={page === totalPages}
-                  className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -478,7 +478,7 @@ export default function ConnectionTableRowsPage() {
             {[...Array(8)].map((_, i) => (
               <div
                 key={`l-${i}`}
-                className="h-4 bg-secondary rounded animate-pulse"
+                className="h-4 bg-secondary rounded-md animate-pulse"
               />
             ))}
           </div>
@@ -497,7 +497,7 @@ export default function ConnectionTableRowsPage() {
           >
             <div className="sticky top-0 bg-card border-b border-border px-5 py-3 flex items-center justify-between z-10">
               <div className="min-w-0">
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
                   Row detail
                 </p>
                 <p className="text-xs text-foreground font-mono-deck truncate">
@@ -528,17 +528,17 @@ export default function ConnectionTableRowsPage() {
                       <span className="text-xs font-mono-deck text-foreground">
                         {col.name}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground font-mono-deck">
+                      <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
                         {col.data_type}
                       </span>
                       {col.is_nullable && (
-                        <span className="text-[10px] text-muted-foreground">nullable</span>
+                        <span className="text-[11px] text-muted-foreground">nullable</span>
                       )}
                     </div>
                     {isNull ? (
                       <p className="text-xs text-muted-foreground italic">null</p>
                     ) : isObject ? (
-                      <pre className="text-xs font-mono-deck text-foreground bg-secondary/30 rounded p-2 overflow-x-auto whitespace-pre-wrap break-all">
+                      <pre className="text-xs font-mono-deck text-foreground bg-secondary/30 rounded-md p-2 overflow-x-auto whitespace-pre-wrap break-all">
                         {pretty}
                       </pre>
                     ) : (

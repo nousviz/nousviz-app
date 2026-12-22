@@ -100,7 +100,7 @@ export default function AdminCliPage() {
       <div className="flex items-center gap-2 mb-3">
         <Terminal className="w-4 h-4 text-muted-foreground" />
         <h1 className="font-display text-sm text-foreground">Admin CLI</h1>
-        <span className="text-[10px] text-muted-foreground font-mono-deck">Type 'help' for commands · Ctrl+L to clear</span>
+        <span className="text-[11px] text-muted-foreground font-mono-deck">Type 'help' for commands · Ctrl+L to clear</span>
       </div>
 
       <div

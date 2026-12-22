@@ -44,9 +44,9 @@ interface UnifiedSource {
 }
 
 const TYPE_CHIP: Record<string, string> = {
-  postgres: "bg-blue-500/10 text-info-foreground",
-  mysql: "bg-orange-500/10 text-warning-foreground",
-  clickhouse: "bg-yellow-500/10 text-warning-foreground",
+  postgres: "bg-info/10 text-info-foreground",
+  mysql: "bg-warning/10 text-warning-foreground",
+  clickhouse: "bg-warning/10 text-warning-foreground",
   plugin: "bg-purple-500/10 text-purple-700 dark:text-purple-400",
 };
 
@@ -309,14 +309,14 @@ export default function DataPage() {
                   </span>
                   <span
                     className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded-full font-mono-deck uppercase tracking-wider",
+                      "text-[11px] px-1.5 py-0.5 rounded-full uppercase font-medium tracking-wider",
                       TYPE_CHIP[s.type] ?? "bg-secondary text-muted-foreground",
                     )}
                   >
                     {TYPE_LABEL[s.type] ?? s.type}
                   </span>
                   {s.isDefault && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-warning-foreground">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning-foreground">
                       default
                     </span>
                   )}
@@ -330,7 +330,7 @@ export default function DataPage() {
                   )}
                 </p>
               </div>
-              <span className="text-muted-foreground text-[10px] uppercase tracking-wider shrink-0">
+              <span className="text-muted-foreground text-[11px] uppercase tracking-wider shrink-0">
                 Browse →
               </span>
             </Link>

@@ -48,12 +48,12 @@ const ENGINE_LABEL: Record<string, string> = { postgres: "Postgres", clickhouse:
 
 function statusBadge(a: Alert) {
   if (!a.last_status) return null;
-  const cls = a.last_status === "error" ? "bg-red-500/10 text-danger-foreground"
-    : a.last_status === "fired" ? "bg-yellow-500/10 text-warning-foreground"
+  const cls = a.last_status === "error" ? "bg-danger/10 text-danger-foreground"
+    : a.last_status === "fired" ? "bg-warning/10 text-warning-foreground"
       : "bg-secondary text-muted-foreground";
   const text = a.last_status === "no_data" ? "no data" : a.last_status;
   return (
-    <span className={cn("text-[10px] px-1.5 py-0.5 rounded font-mono-deck", cls)}
+    <span className={cn("text-[11px] px-1.5 py-0.5 rounded-md font-mono-deck", cls)}
       title={[a.last_run_at ? `Last run ${new Date(a.last_run_at).toLocaleString()}` : "", a.last_error ?? ""].filter(Boolean).join("\n")}>
       last run: {text}
     </span>
@@ -233,8 +233,8 @@ export default function AlertsPage() {
               <div key={i} className="flex items-center gap-3 px-4 py-3 rounded-md bg-card border border-border animate-pulse">
                 <div className="h-8 w-8 rounded-md bg-secondary shrink-0" />
                 <div className="flex-1 space-y-1.5">
-                  <div className="h-3 w-40 bg-secondary rounded" />
-                  <div className="h-2.5 w-64 bg-secondary/60 rounded" />
+                  <div className="h-3 w-40 bg-secondary rounded-md" />
+                  <div className="h-2.5 w-64 bg-secondary/60 rounded-md" />
                 </div>
                 <div className="h-5 w-16 rounded-full bg-secondary shrink-0" />
               </div>
@@ -244,7 +244,7 @@ export default function AlertsPage() {
 
         {!loading && alerts.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="h-16 w-16 rounded-2xl bg-secondary flex items-center justify-center mb-4">
+            <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center mb-4">
               <Zap className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="font-display text-lg text-foreground mb-2">No alerts yet</h3>
@@ -274,7 +274,7 @@ export default function AlertsPage() {
               <div key={alert.id} className="bg-card rounded-lg border border-border px-4 py-3 flex items-center gap-4">
                 <div className={cn(
                   "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
-                  alert.enabled ? "bg-blue-500/10 text-info-foreground" : "bg-secondary text-muted-foreground"
+                  alert.enabled ? "bg-info/10 text-info-foreground" : "bg-secondary text-muted-foreground"
                 )}>
                   <Bell className="w-4 h-4" />
                 </div>
@@ -283,8 +283,8 @@ export default function AlertsPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-foreground font-display">{alert.label}</span>
                     <span className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded font-mono-deck",
-                      alert.enabled ? "bg-green-500/10 text-success-foreground" : "bg-secondary text-muted-foreground"
+                      "text-[11px] px-1.5 py-0.5 rounded-md font-mono-deck",
+                      alert.enabled ? "bg-success/10 text-success-foreground" : "bg-secondary text-muted-foreground"
                     )}>
                       {alert.enabled ? "Active" : "Paused"}
                     </span>
@@ -300,10 +300,10 @@ export default function AlertsPage() {
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {statusBadge(alert)}
                     {alert.last_status === "error" && alert.last_error && (
-                      <span className="text-[10px] text-danger-foreground truncate max-w-[520px]">{alert.last_error}</span>
+                      <span className="text-[11px] text-danger-foreground truncate max-w-[520px]">{alert.last_error}</span>
                     )}
                     {tests[alert.id] && (
-                      <span className={cn("text-[10px]", tests[alert.id].error ? "text-danger-foreground"
+                      <span className={cn("text-[11px]", tests[alert.id].error ? "text-danger-foreground"
                         : tests[alert.id].fired ? "text-warning-foreground" : "text-success-foreground")}>
                         Test: {tests[alert.id].error ?? tests[alert.id].message}
                         {tests[alert.id].triggered_rows?.length
@@ -335,7 +335,7 @@ export default function AlertsPage() {
                     <button
                       onClick={() => setPendingDelete(alert)}
                       title="Delete"
-                      className="h-8 w-8 rounded-md hover:bg-red-500/10 hover:text-danger-foreground flex items-center justify-center text-muted-foreground transition-colors"
+                      className="h-8 w-8 rounded-md hover:bg-danger/10 hover:text-danger-foreground flex items-center justify-center text-muted-foreground transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

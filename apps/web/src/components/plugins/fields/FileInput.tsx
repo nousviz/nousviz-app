@@ -121,7 +121,7 @@ export default function FileInput({ name, value, onChange, accept, format_hint, 
         }}
       />
       <div>
-        <p className="text-[10px] text-muted-foreground mb-1">
+        <p className="text-[11px] text-muted-foreground mb-1">
           or paste content below:
         </p>
         <textarea

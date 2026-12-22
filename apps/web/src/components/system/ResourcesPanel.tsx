@@ -294,7 +294,7 @@ export default function ResourcesPanel() {
   }
   if (error && !data) {
     return (
-      <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+      <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
         {error}
       </div>
     );
@@ -392,13 +392,13 @@ export default function ResourcesPanel() {
           </div>
         </div>
         {(s.swap?.total_mb === 0 && (s.memory?.available_mb ?? 0) < 500) && (
-          <div className="rounded-md border border-yellow-500/20 bg-yellow-500/5 p-2 flex items-center gap-2 text-xs text-warning-foreground">
+          <div className="rounded-md border border-warning/20 bg-warning/5 p-2 flex items-center gap-2 text-xs text-warning-foreground">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             No swap configured and memory free is low — OOM-kill risk if usage spikes.
           </div>
         )}
         {oldestVacuum && new Date(oldestVacuum.last_vacuum!).getTime() < Date.now() - 7 * 86400 * 1000 && (
-          <div className="rounded-md border border-yellow-500/20 bg-yellow-500/5 p-2 flex items-center gap-2 text-xs text-warning-foreground">
+          <div className="rounded-md border border-warning/20 bg-warning/5 p-2 flex items-center gap-2 text-xs text-warning-foreground">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>
               <span className="font-mono-deck">{oldestVacuum.name}</span> hasn't been vacuumed in {Math.round((Date.now() - new Date(oldestVacuum.last_vacuum!).getTime()) / (86400 * 1000))} days.
@@ -407,7 +407,7 @@ export default function ResourcesPanel() {
           </div>
         )}
         {unusedIndexCount > 0 && (
-          <div className="rounded-md border border-blue-500/20 bg-blue-500/5 p-2 flex items-center gap-2 text-xs text-info-foreground">
+          <div className="rounded-md border border-info/20 bg-info/5 p-2 flex items-center gap-2 text-xs text-info-foreground">
             <Info className="w-3.5 h-3.5 shrink-0" />
             <span>{unusedIndexCount} index{unusedIndexCount > 1 ? "es" : ""} in the top-20 list have never been used. They occupy disk + slow writes; safe to drop.</span>
           </div>
@@ -506,7 +506,7 @@ export default function ResourcesPanel() {
         <SortableTable
           columns={[
             { key: "name", label: "Table", render: (r) => <span className="font-mono-deck">{r.schema === "public" ? r.name : `${r.schema}.${r.name}`}</span> },
-            { key: "plugin", label: "Plugin", render: (r) => r.plugin ? <span className="text-meta px-1.5 py-0.5 rounded bg-secondary text-foreground">{r.plugin}</span> : <span className="text-muted-foreground">—</span> },
+            { key: "plugin", label: "Plugin", render: (r) => r.plugin ? <span className="text-meta px-1.5 py-0.5 rounded-md bg-secondary text-foreground">{r.plugin}</span> : <span className="text-muted-foreground">—</span> },
             { key: "total_size_mb", label: "Total", render: (r) => fmtMb(r.total_size_mb), sortValue: (r) => r.total_size_mb },
             { key: "data_mb", label: "Data", render: (r) => fmtMb(r.data_mb), sortValue: (r) => r.data_mb },
             { key: "index_mb", label: "Index", render: (r) => fmtMb(r.index_mb), sortValue: (r) => r.index_mb },

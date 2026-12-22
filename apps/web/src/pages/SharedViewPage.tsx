@@ -140,7 +140,7 @@ export default function SharedViewPage() {
             </button>
           </div>
           {meta.expires_at && (
-            <p className="text-center text-[10px] text-muted-foreground flex items-center justify-center gap-1">
+            <p className="text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1">
               <Clock className="w-3 h-3" />
               Expires {new Date(meta.expires_at).toLocaleDateString()}
             </p>
@@ -166,10 +166,10 @@ export default function SharedViewPage() {
           <div className="flex items-center gap-3">
             <CheckCircle2 className="w-4 h-4 text-success-foreground" />
             <span className="font-display text-sm text-foreground">{content.title}</span>
-            <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">Shared view</span>
+            <span className="text-[11px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">Shared view</span>
           </div>
           {meta?.expires_at && (
-            <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1">
               <Clock className="w-3 h-3" />
               Expires {new Date(meta.expires_at).toLocaleDateString()}
             </span>

@@ -166,10 +166,10 @@ function EngineBadge({ engine }: { engine?: string }) {
   const e = engine || "postgres";
   return (
     <span className={cn(
-      "text-[10px] px-1.5 py-0.5 rounded font-mono-deck shrink-0",
-      e === "clickhouse" ? "bg-yellow-500/10 text-warning-foreground"
+      "text-[11px] px-1.5 py-0.5 rounded-md font-mono-deck shrink-0",
+      e === "clickhouse" ? "bg-warning/10 text-warning-foreground"
         : e === "mysql" ? "bg-purple-500/10 text-purple-700 dark:text-purple-400"
-          : "bg-blue-500/10 text-info-foreground",
+          : "bg-info/10 text-info-foreground",
     )}>
       {ENGINE_LABEL[e] ?? e}
     </span>
@@ -421,14 +421,14 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-2 sm:p-4">
-      <div className="bg-card border border-border rounded-xl w-full max-w-[640px] shadow-2xl flex flex-col max-h-[90vh]">
+      <div className="bg-card border border-border rounded-lg w-full max-w-[640px] shadow-2xl flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-3">
             {([1, 2, 3] as const).map(s => (
               <div key={s} className="flex items-center gap-1.5">
                 <div className={cn("h-2 w-2 rounded-full transition-colors",
-                  s < step ? "bg-green-500" : s === step ? "bg-primary" : "bg-border")} />
+                  s < step ? "bg-success" : s === step ? "bg-primary" : "bg-border")} />
                 {s < 3 && <div className="h-px w-4 bg-border" />}
               </div>
             ))}
@@ -455,7 +455,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
 
               {queries.length > 0 && (
                 <div>
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
                     <Sparkles className="w-3 h-3" /> Ready-made alerts
                   </p>
                   <div className="space-y-1">
@@ -489,7 +489,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
 
               {Object.entries(pluginGroups).map(([group, items]) => (
                 <div key={group}>
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
                     <Plug className="w-3 h-3" /> {group}
                   </p>
                   <div className="space-y-1">{items.map(s => sourceButton(s, Plug))}</div>
@@ -498,7 +498,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
 
               {connSources.length > 0 && (
                 <div>
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
                     <Link2 className="w-3 h-3" /> Connections
                   </p>
                   <div className="space-y-1">{connSources.map(s => sourceButton(s, Link2))}</div>
@@ -520,7 +520,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
               {coreSources.length > 0 && (
                 <div>
                   <button type="button" onClick={() => setShowCore(v => !v)}
-                    className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors mb-1.5">
+                    className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors mb-1.5">
                     <Database className="w-3 h-3" /> Core tables ({coreSources.length})
                     <ChevronRight className={cn("w-3 h-3 transition-transform", showCore && "rotate-90")} />
                   </button>
@@ -569,11 +569,11 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                 <span className="truncate">{source.label}{table ? ` · ${table}` : ""}</span>
                 <EngineBadge engine={cols?.engine ?? source.engine} />
                 {cols?.table_engine?.includes("ReplacingMergeTree") && (
-                  <span className="text-[10px] text-muted-foreground">read with FINAL</span>
+                  <span className="text-[11px] text-muted-foreground">read with FINAL</span>
                 )}
               </div>
               {colsError && (
-                <div className="flex items-start gap-2 rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-3 py-2.5 text-xs text-warning-foreground">
+                <div className="flex items-start gap-2 rounded-lg border border-warning/20 bg-warning/5 px-3 py-2.5 text-xs text-warning-foreground">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {colsError}
                 </div>
               )}
@@ -588,7 +588,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                         <option value="">Choose…</option>
                         {dateCols.map(c => <option key={c.name} value={c.name}>{c.name} ({c.type})</option>)}
                       </select>
-                      {dateCols.length === 0 && <p className="text-[10px] text-danger-foreground mt-1">This table has no date column, so it can't be alerted on by period.</p>}
+                      {dateCols.length === 0 && <p className="text-[11px] text-danger-foreground mt-1">This table has no date column, so it can't be alerted on by period.</p>}
                     </div>
                     <div>
                       <label className={labelCls}>Value</label>
@@ -640,7 +640,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                           </select>
                         </div>
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-1">Computed from totals (a ratio of sums), never an average of ratios.</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">Computed from totals (a ratio of sums), never an average of ratios.</p>
                     </div>
                   )}
 
@@ -654,7 +654,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                             {groupCols.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                           </select>
                           <button type="button" onClick={() => setGroupBy(v => v.filter((_, j) => j !== i))}
-                            className="h-9 w-9 shrink-0 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-danger-foreground flex items-center justify-center" aria-label="Remove">
+                            className="h-9 w-9 shrink-0 rounded-md hover:bg-danger/10 text-muted-foreground hover:text-danger-foreground flex items-center justify-center" aria-label="Remove">
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -663,7 +663,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                         <button type="button" onClick={() => setGroupBy(v => [...v, ""])}
                           className="text-xs text-primary hover:underline flex items-center gap-1"><Plus className="w-3 h-3" /> Add a column</button>
                       )}
-                      {groupBy.length === 0 && <p className="text-[10px] text-muted-foreground">No grouping: the alert checks the whole table as one total.</p>}
+                      {groupBy.length === 0 && <p className="text-[11px] text-muted-foreground">No grouping: the alert checks the whole table as one total.</p>}
                     </div>
                   </div>
 
@@ -694,7 +694,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                             </>
                           )}
                           <button type="button" onClick={() => setFilters(v => v.filter((_, j) => j !== i))}
-                            className="h-9 w-9 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-danger-foreground flex items-center justify-center" aria-label="Remove">
+                            className="h-9 w-9 rounded-md hover:bg-danger/10 text-muted-foreground hover:text-danger-foreground flex items-center justify-center" aria-label="Remove">
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
@@ -724,7 +724,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                         <option value="">None</option>
                         {textCols.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
                       </select>
-                      <p className="text-[10px] text-muted-foreground mt-1">Each currency is checked on its own; money is never added across currencies.</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">Each currency is checked on its own; money is never added across currencies.</p>
                     </div>
                   </div>
                 </>
@@ -750,7 +750,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                         conditionType === o.value ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary/20"
                           : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground")}>
                       {o.label}
-                      <span className="text-[10px] text-muted-foreground">{o.hint}</span>
+                      <span className="text-[11px] text-muted-foreground">{o.hint}</span>
                     </button>
                   ))}
                 </div>
@@ -761,7 +761,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                   <div>
                     <label className={labelCls}>{selectedCondition.hint.includes("%") ? "Change (%)" : "Value"}</label>
                     <input type="number" step="any" value={threshold} onChange={e => setThreshold(e.target.value)} className={inputCls} />
-                    {conditionType === "threshold_drop" && <p className="text-[10px] text-muted-foreground mt-1">Negative: −20 means a 20% drop.</p>}
+                    {conditionType === "threshold_drop" && <p className="text-[11px] text-muted-foreground mt-1">Negative: −20 means a 20% drop.</p>}
                   </div>
                 )}
                 <div>
@@ -809,7 +809,7 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                   ))}
                 </div>
                 {outboundWebhooks.length === 0 && (
-                  <p className="text-[10px] text-muted-foreground mt-1">Install the Webhooks utility to send alerts to Slack or any URL.</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">Install the Webhooks utility to send alerts to Slack or any URL.</p>
                 )}
               </div>
 
@@ -856,12 +856,12 @@ export function AlertBuilder<T>({ onClose, onCreate, outboundWebhooks }: {
                     </>
                   )}
                   {preview?.sql && (
-                    <button type="button" onClick={() => setShowSql(v => !v)} className="mt-2 text-[10px] text-primary hover:underline">
+                    <button type="button" onClick={() => setShowSql(v => !v)} className="mt-2 text-[11px] text-primary hover:underline">
                       {showSql ? "Hide SQL" : "Show SQL"}
                     </button>
                   )}
                   {showSql && preview?.sql && (
-                    <pre className="mt-1 p-2 rounded bg-secondary/40 overflow-x-auto font-mono-deck text-[10px] whitespace-pre-wrap">{preview.sql}</pre>
+                    <pre className="mt-1 p-2 rounded-md bg-secondary/40 overflow-x-auto font-mono-deck text-[11px] whitespace-pre-wrap">{preview.sql}</pre>
                   )}
                 </div>
               </div>

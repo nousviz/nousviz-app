@@ -205,7 +205,7 @@ export default function TryItOut({ method, path, op }: Props) {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             spellCheck={false}
-            className="w-full h-40 text-xs font-mono-deck bg-background/60 border border-border rounded p-3 focus:outline-none focus:ring-1 focus:ring-primary/30"
+            className="w-full h-40 text-xs font-mono-deck bg-background/60 border border-border rounded-md p-3 focus:outline-none focus:ring-1 focus:ring-primary/30"
           />
           {bodyError && (
             <div className="flex items-center gap-2 text-xs text-warning-foreground">
@@ -225,7 +225,7 @@ export default function TryItOut({ method, path, op }: Props) {
           onFocus={ensureToken}
           onChange={(e) => setToken(e.target.value)}
           placeholder="(your-session-token — auto-filled from localStorage when you focus this field)"
-          className="w-full text-xs font-mono-deck bg-background/60 border border-border rounded p-2 focus:outline-none focus:ring-1 focus:ring-primary/30"
+          className="w-full text-xs font-mono-deck bg-background/60 border border-border rounded-md p-2 focus:outline-none focus:ring-1 focus:ring-primary/30"
         />
       </div>
 
@@ -259,7 +259,7 @@ export default function TryItOut({ method, path, op }: Props) {
               <span className="text-muted-foreground font-mono-deck">{resp.contentType}</span>
             )}
           </div>
-          <pre className="text-xs font-mono-deck bg-background/60 border border-border rounded p-3 overflow-x-auto max-h-96 overflow-y-auto">
+          <pre className="text-xs font-mono-deck bg-background/60 border border-border rounded-md p-3 overflow-x-auto max-h-96 overflow-y-auto">
             <code>
               {resp.bodyParsed !== undefined
                 ? JSON.stringify(resp.bodyParsed, null, 2)
@@ -284,14 +284,14 @@ export default function TryItOut({ method, path, op }: Props) {
               <button
                 type="button"
                 onClick={() => setConfirmModal(false)}
-                className="px-3 py-1.5 text-xs font-display uppercase tracking-wide rounded border border-border hover:bg-secondary"
+                className="px-3 py-1.5 text-xs font-display uppercase tracking-wide rounded-md border border-border hover:bg-secondary"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={submit}
-                className="px-3 py-1.5 text-xs font-display uppercase tracking-wide rounded bg-amber-500/20 text-warning-foreground border border-amber-500/40 hover:bg-amber-500/30"
+                className="px-3 py-1.5 text-xs font-display uppercase tracking-wide rounded-md bg-warning/20 text-warning-foreground border border-warning/40 hover:bg-warning/30"
               >
                 Send anyway
               </button>
@@ -325,7 +325,7 @@ function ParamInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full text-xs font-mono-deck bg-background/60 border border-border rounded p-2 focus:outline-none focus:ring-1 focus:ring-primary/30"
+        className="w-full text-xs font-mono-deck bg-background/60 border border-border rounded-md p-2 focus:outline-none focus:ring-1 focus:ring-primary/30"
       />
     </div>
   );

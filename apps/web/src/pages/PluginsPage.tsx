@@ -4,14 +4,23 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { Link } from "react-router-dom";
 import {
-  Package,
   RefreshCw,
   Store,
   Trash2,
   ExternalLink,
   ArrowUp,
   CheckCircle2,
+  ShieldCheck,
+  ShieldAlert,
+  Settings2,
 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Skeleton } from "@/components/ui/Skeleton";
+import PluginAvatar from "@/components/plugins/PluginAvatar";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
@@ -35,6 +44,7 @@ interface Plugin {
   id: string;
   display_name: string;
   version: string;
+  icon?: string;
   description?: string;
   publisher?: { name: string; verified?: boolean; website?: string };
   category?: string;
@@ -175,185 +185,173 @@ export default function PluginsPage() {
 
   // No useEffect needed for initial load — useApiQuery fetches on mount.
 
+  const updatesAvailable = plugins.filter((p) => p.update_status?.update_available).length;
+
   return (
-    <div className="max-w-[1400px] space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground font-body">
-            Manage your active plugins and configure settings.
-          </p>
-        </div>
-        <Link
-          to="/marketplace"
-          className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2 self-start sm:self-auto shrink-0 whitespace-nowrap"
-        >
-          <Store className="w-4 h-4" /> Browse Marketplace
-        </Link>
-      </div>
+    <div className="max-w-[1400px] space-y-5">
+      <PageHeader
+        description={
+          plugins.length > 0
+            ? `${plugins.length} installed${updatesAvailable ? ` · ${updatesAvailable} update${updatesAvailable === 1 ? "" : "s"} available` : ""}. Update, configure or remove them here.`
+            : "Plugins you install appear here."
+        }
+        actions={
+          <Link to="/marketplace" className={buttonVariants({ variant: "primary" })}>
+            <Store /> Browse Marketplace
+          </Link>
+        }
+      />
 
       {isLoading && plugins.length === 0 && (
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="bg-card rounded-lg border border-border p-4 animate-pulse space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-md bg-secondary" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-3 w-32 bg-secondary rounded" />
-                  <div className="h-2.5 w-20 bg-secondary/60 rounded" />
-                </div>
+        <Card className="divide-y divide-border">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-5 py-4">
+              <Skeleton className="h-10 w-10 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-3.5 w-48" />
+                <Skeleton className="h-3 w-3/4" />
               </div>
-              <div className="h-3 w-full bg-secondary/40 rounded" />
-              <div className="h-3 w-2/3 bg-secondary/40 rounded" />
+              <Skeleton className="h-8 w-24 rounded-md hidden sm:block" />
             </div>
           ))}
-        </div>
+        </Card>
       )}
       {loadError && <p className="text-sm text-danger-foreground">{loadError}</p>}
       {updateMessage && (
-        <div className="rounded-md border border-blue-500/40 bg-blue-500/10 p-3 text-sm text-info-foreground flex items-center justify-between">
+        <div className="rounded-lg border border-info/25 bg-info/10 px-4 py-2.5 text-sm text-info-foreground flex items-center justify-between gap-3">
           <span>{updateMessage}</span>
-          <button
-            type="button"
-            onClick={() => setUpdateMessage(null)}
-            className="text-info-foreground hover:opacity-80 text-xs"
-          >
-            dismiss
-          </button>
+          <Button variant="ghost" size="sm" onClick={() => setUpdateMessage(null)}>
+            Dismiss
+          </Button>
         </div>
       )}
 
       {!isLoading && !loadError && plugins.length === 0 && (
-        <div className="py-20 text-center border border-dashed border-border rounded-lg">
-          <Store className="w-10 h-10 text-muted-foreground mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground mb-4">No plugins installed yet.</p>
-          <Link
-            to="/marketplace"
-            className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
-          >
-            Browse the Marketplace
-          </Link>
-        </div>
+        <EmptyState
+          icon={<Store />}
+          title="No plugins installed yet"
+          description="Plugins connect NousViz to your data sources and add dashboards. Find one in the Marketplace."
+          action={
+            <Link to="/marketplace" className={buttonVariants({ variant: "primary" })}>
+              <Store /> Browse Marketplace
+            </Link>
+          }
+        />
       )}
 
       {!isLoading && !loadError && plugins.length > 0 && (
-        <div className="space-y-3">
-          {plugins.map((plugin) => (
-            <div
-              key={plugin.id}
-              className="bg-card rounded-lg border border-border p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
-            >
-              {/* On phones the icon is dropped and the actions get their own row,
-                  so the name and details keep the full width. */}
-              <div className="h-10 w-10 rounded-lg hidden sm:flex items-center justify-center shrink-0 bg-blue-500/10 text-info-foreground">
-                <Package className="w-5 h-5" />
-              </div>
+        <Card className="divide-y divide-border overflow-hidden">
+          {plugins.map((plugin) => {
+            const name = plugin.display_name || plugin.id;
+            const hasFrontend = !!plugin.frontend && plugin.frontend.components.length > 0;
+            const componentNames = plugin.frontend?.components.map((c) => c.name).join(", ");
+            return (
+              <div
+                key={plugin.id}
+                className="px-4 py-4 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4 transition-colors hover:bg-secondary/30"
+              >
+                {/* On phones the avatar is dropped and the actions get their own row,
+                    so the name and details keep the full width. */}
+                <PluginAvatar icon={plugin.icon} className="hidden sm:inline-flex" />
 
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-display text-sm text-foreground">{plugin.display_name || plugin.id}</h3>
-                  <span className="text-xs font-mono-deck text-muted-foreground">v{plugin.version}</span>
-                  {plugin.publisher?.name && (
-                    <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                      by {plugin.publisher.name}
-                      {plugin.publisher.verified && <CheckCircle2 className="w-3 h-3 text-info-foreground" />}
-                    </span>
-                  )}
-                  {plugin.type === "utility" && (
-                    <span className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-500/10 text-info-foreground border border-blue-500/20">
-                      utility
-                    </span>
-                  )}
-                  {plugin.update_status?.update_available && (
-                    <span
-                      className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-500/20 text-info-foreground border border-blue-500/40 inline-flex items-center gap-1"
-                      title={`Latest: v${plugin.update_status.latest_version}`}
-                    >
-                      <ArrowUp className="w-2.5 h-2.5" />
-                      v{plugin.update_status.latest_version}
-                    </span>
-                  )}
-                  {/* B151 (v0.9.4): frontend trust state */}
-                  {plugin.frontend && plugin.frontend.components.length > 0 && (
-                    plugin.frontend.trusted ? (
-                      <span
-                        className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-success-foreground border border-emerald-500/20"
-                        title={`Frontend code trusted: ${plugin.frontend.components.map(c => c.name).join(", ")}`}
-                      >
-                        Frontend trusted
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                    <h3 className="font-display text-sm text-foreground">{name}</h3>
+                    <span className="text-xs font-mono-deck text-muted-foreground">v{plugin.version}</span>
+                    {plugin.publisher?.name && (
+                      <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                        by {plugin.publisher.name}
+                        {plugin.publisher.verified && (
+                          <CheckCircle2 className="w-3 h-3 text-info-foreground" aria-label="Verified publisher" />
+                        )}
                       </span>
-                    ) : (
-                      <span
-                        className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-warning-foreground border border-amber-500/20"
-                        title={`Pending trust: ${plugin.frontend.components.map(c => c.name).join(", ")}`}
-                      >
-                        Frontend pending
-                      </span>
-                    )
+                    )}
+                    {plugin.type === "utility" && <Badge>Utility</Badge>}
+                    {plugin.update_status?.update_available && (
+                      <Badge tone="info" title={`Latest: v${plugin.update_status.latest_version}`}>
+                        <ArrowUp /> v{plugin.update_status.latest_version} available
+                      </Badge>
+                    )}
+                    {/* B151 (v0.9.4): frontend trust state. Trusted is the normal case,
+                        so it gets a quiet mark; only "needs trust" stands out. */}
+                    {hasFrontend &&
+                      (plugin.frontend!.trusted ? (
+                        <Badge title={`Custom interface, trusted: ${componentNames}`}>
+                          <ShieldCheck /> Custom UI
+                        </Badge>
+                      ) : (
+                        <Badge tone="warning" title={`Custom interface waiting for trust: ${componentNames}`}>
+                          <ShieldAlert /> Needs trust
+                        </Badge>
+                      ))}
+                  </div>
+                  {plugin.description && (
+                    <p className="text-xs text-muted-foreground line-clamp-1">{plugin.description}</p>
                   )}
                 </div>
-                {plugin.description && (
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{plugin.description}</p>
-                )}
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:shrink-0">
-                {plugin.frontend && plugin.frontend.components.length > 0 && !plugin.frontend.trusted && (
-                  <button
-                    onClick={() => handleTrustFrontend(plugin.id)}
-                    className="h-8 px-3 rounded-md text-xs bg-amber-500/20 hover:bg-amber-500/30 text-warning-foreground border border-amber-500/40 transition-colors"
-                    title="Plugin includes custom frontend code. Click to grant trust."
+                <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:shrink-0">
+                  {hasFrontend && !plugin.frontend!.trusted && (
+                    <Button
+                      size="sm"
+                      onClick={() => handleTrustFrontend(plugin.id)}
+                      title="This plugin includes its own interface code. Trust it to load that code."
+                    >
+                      <ShieldCheck /> Trust
+                    </Button>
+                  )}
+                  {hasFrontend && plugin.frontend!.trusted && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRevokeFrontend(plugin.id)}
+                      title="Stop loading this plugin's own interface code"
+                    >
+                      Revoke trust
+                    </Button>
+                  )}
+                  {plugin.update_status?.update_available && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleUpdate(plugin.id, name)}
+                      disabled={updatingId === plugin.id}
+                      title={`Update from v${plugin.update_status.installed_version} to v${plugin.update_status.latest_version}`}
+                    >
+                      <ArrowUp /> {updatingId === plugin.id ? "Updating…" : "Update"}
+                    </Button>
+                  )}
+                  <Link
+                    to={plugin.type === "utility" ? `/plugin/${plugin.id}/settings` : `/plugins/${plugin.id}`}
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
                   >
-                    Trust frontend
-                  </button>
-                )}
-                {plugin.frontend && plugin.frontend.trusted && (
-                  <button
-                    onClick={() => handleRevokeFrontend(plugin.id)}
-                    className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
-                    title="Revoke frontend code trust"
+                    {plugin.type === "utility" ? <Settings2 /> : <ExternalLink />}
+                    {plugin.type === "utility" ? "Configure" : "Details"}
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleCheckUpdate(plugin.id, name)}
+                    title="Check for updates"
+                    aria-label={`Check ${name} for updates`}
                   >
-                    Revoke trust
-                  </button>
-                )}
-                {plugin.update_status?.update_available && (
-                  <button
-                    onClick={() => handleUpdate(plugin.id, plugin.display_name || plugin.id)}
-                    disabled={updatingId === plugin.id}
-                    className={`h-8 px-3 rounded-md flex items-center gap-1.5 text-xs transition-colors ${
-                      updatingId === plugin.id
-                        ? "bg-muted text-muted-foreground cursor-wait"
-                        : "bg-blue-500/20 hover:bg-blue-500/30 text-info-foreground border border-blue-500/40"
-                    }`}
-                    title={`Update from v${plugin.update_status.installed_version} to v${plugin.update_status.latest_version}`}
+                    <RefreshCw />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setUninstallTarget({ id: plugin.id, name })}
+                    title={`Uninstall ${name}`}
+                    aria-label={`Uninstall ${name}`}
+                    className="hover:text-danger-foreground hover:bg-danger/10"
                   >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                    {updatingId === plugin.id ? "Updating…" : "Update"}
-                  </button>
-                )}
-                <Link
-                  to={plugin.type === "utility" ? `/plugin/${plugin.id}/settings` : `/plugins/${plugin.id}`}
-                  className="h-8 px-3 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" /> {plugin.type === "utility" ? "Configure" : "Details"}
-                </Link>
-                <button
-                  onClick={() => handleCheckUpdate(plugin.id, plugin.display_name || plugin.id)}
-                  className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-                  title="Check for updates"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => setUninstallTarget({ id: plugin.id, name: plugin.display_name || plugin.id })}
-                  className="h-8 w-8 rounded-md bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-danger-foreground hover:opacity-80 transition-colors"
-                  title={`Uninstall ${plugin.display_name || plugin.id}`}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                    <Trash2 />
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            );
+          })}
+        </Card>
       )}
       {uninstallTarget && (
         <UninstallPluginModal

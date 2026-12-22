@@ -35,7 +35,7 @@ export default function DocsNavPrevNext({ docs, currentSlug }: DocsNavPrevNextPr
             "group rounded-lg border border-border p-4 hover:border-primary/40 hover:bg-secondary/40 transition-colors",
           )}
         >
-          <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+          <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
             <ArrowLeft className="w-3 h-3" />
             Previous
           </span>
@@ -54,7 +54,7 @@ export default function DocsNavPrevNext({ docs, currentSlug }: DocsNavPrevNextPr
             "group rounded-lg border border-border p-4 text-right hover:border-primary/40 hover:bg-secondary/40 transition-colors",
           )}
         >
-          <span className="flex items-center justify-end gap-1 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+          <span className="flex items-center justify-end gap-1 text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
             Next
             <ArrowRight className="w-3 h-3" />
           </span>

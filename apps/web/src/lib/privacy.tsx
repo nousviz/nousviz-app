@@ -199,7 +199,7 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
         <button
           key={m}
           onClick={() => setMode(m)}
-          className={`h-7 px-3 rounded-md text-[10px] font-medium transition-colors capitalize ${
+          className={`h-7 px-3 rounded-md text-[11px] font-medium transition-colors capitalize ${
             mode === m
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"

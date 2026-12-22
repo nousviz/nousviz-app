@@ -63,14 +63,14 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
       {/* Hero */}
       <div className="bg-card rounded-lg border border-border p-6">
         <div className="flex items-start gap-4">
-          <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
             <Package className="w-6 h-6 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-display text-xl text-foreground">{manifest.display_name}</h2>
               {manifest.publisher?.verified && (
-                <span className="flex items-center gap-1 text-xs text-info-foreground bg-blue-500/10 px-2 py-0.5 rounded-full">
+                <span className="flex items-center gap-1 text-xs text-info-foreground bg-info/10 px-2 py-0.5 rounded-full">
                   <CheckCircle2 className="w-3 h-3" /> Verified
                 </span>
               )}
@@ -89,7 +89,7 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
             {manifest.tags && manifest.tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {manifest.tags.map(tag => (
-                  <span key={tag} className="text-[10px] font-mono-deck px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                  <span key={tag} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
                     {tag}
                   </span>
                 ))}
@@ -108,8 +108,8 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
               {Object.entries(manifest.requires).map(([key, val]) => (
                 <div key={key} className="flex items-center justify-between text-sm">
                   <span className="font-mono-deck text-foreground capitalize">{key}</span>
-                  <span className={cn("text-xs px-2 py-0.5 rounded-full font-mono-deck",
-                    val === true ? "bg-green-500/10 text-success-foreground" : "bg-secondary text-muted-foreground"
+                  <span className={cn("text-xs px-2 py-0.5 rounded-full",
+                    val === true ? "bg-success/10 text-success-foreground" : "bg-secondary text-muted-foreground"
                   )}>{String(val)}</span>
                 </div>
               ))}
@@ -127,7 +127,7 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
               {pgTables.map(t => (
                 <div key={t} className="flex items-center justify-between text-sm">
                   <span className="font-mono-deck text-foreground">{t}</span>
-                  <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded">postgres</span>
+                  <span className="text-xs bg-secondary text-muted-foreground px-2 py-0.5 rounded-md">postgres</span>
                 </div>
               ))}
             </div>
@@ -136,7 +136,7 @@ function PluginAboutTab({ manifest }: { manifest: PluginManifest }) {
 
         {/* Dependencies */}
         {manifest.depends_on && manifest.depends_on.length > 0 && (
-          <div className="bg-card rounded-lg border border-border border-orange-500/20 bg-orange-500/5 p-5">
+          <div className="bg-card rounded-lg border border-border border-warning/20 bg-warning/5 p-5">
             <h3 className="text-xs font-display text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
               <GitBranch className="w-3.5 h-3.5" /> Depends on
             </h3>
@@ -386,14 +386,14 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
   if (!userLoading && !canConfigure) {
     return (
       <div className="max-w-[600px]">
-        <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+        <div className="bg-card border border-border rounded-lg p-6 space-y-3">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-muted-foreground" />
             <h2 className="font-display text-sm text-foreground">Settings are admin-only</h2>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed">
             Editing plugin settings (credentials, sync schedule, connections)
-            requires the <code className="bg-secondary px-1 rounded">plugins.configure</code>{" "}
+            requires the <code className="bg-secondary px-1 rounded-md">plugins.configure</code>{" "}
             permission, which is granted to <strong>admin</strong> and{" "}
             <strong>superadmin</strong> roles. Your role doesn&apos;t hold it.
           </p>
@@ -473,7 +473,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                   </button>
                   {result && <span className={cn("text-xs font-body", result.ok ? "text-success-foreground" : "text-danger-foreground")}>{result.message}</span>}
                 </div>
-                <p className="text-[10px] text-muted-foreground">Credentials are stored AES-256 encrypted. Never saved to disk.</p>
+                <p className="text-[11px] text-muted-foreground">Credentials are stored AES-256 encrypted. Never saved to disk.</p>
               </div>
             )}
             {[...modCredGroups.entries()].map(([modName, group]) => (
@@ -485,7 +485,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                     {saving ? "Saving\u2026" : "Save"}
                   </button>
                 </div>
-                <p className="text-[10px] text-muted-foreground">Encrypted at rest.</p>
+                <p className="text-[11px] text-muted-foreground">Encrypted at rest.</p>
               </div>
             ))}
           </>
@@ -581,7 +581,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
             Shared Links
           </h3>
           {shares.length > 0 && (
-            <span className="text-[10px] font-mono-deck text-muted-foreground">{shares.length} active</span>
+            <span className="text-[11px] font-mono-deck text-muted-foreground">{shares.length} active</span>
           )}
         </div>
         {shares.length > 0 ? (
@@ -871,7 +871,7 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
   return (
     <div className="max-w-[1400px]">
       {showFrontendConsentBanner && (
-        <div className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div className="mb-4 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1">
               <div className="font-body text-warning-foreground font-medium">
@@ -886,7 +886,7 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
                 You can revoke trust at any time from Settings → Plugins.
               </div>
               {adminProxyOptedIn && (
-                <div className="text-xs text-warning-foreground mt-2 border-t border-amber-500/20 pt-2">
+                <div className="text-xs text-warning-foreground mt-2 border-t border-warning/20 pt-2">
                   <span className="font-medium">Admin proxy:</span> this plugin issues a session cookie
                   scoped to its admin proxy at <code className="text-[11px]">/api/plugins/{pluginId}/admin/*</code>.
                   The cookie is HttpOnly, Secure, and path-scoped to that prefix only — it cannot
@@ -901,10 +901,10 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
               type="button"
               onClick={handleTrustFrontend}
               disabled={trusting}
-              className={`shrink-0 px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+              className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 trusting
                   ? "bg-muted text-muted-foreground cursor-wait"
-                  : "bg-amber-500/20 hover:bg-amber-500/30 text-warning-foreground border border-amber-500/40"
+                  : "bg-warning/20 hover:bg-warning/30 text-warning-foreground border border-warning/40"
               }`}
             >
               {trusting ? "Trusting…" : "Trust this plugin"}
@@ -913,7 +913,7 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
         </div>
       )}
       {showUpdateBanner && (
-        <div className="mb-4 rounded-md border border-blue-500/40 bg-blue-500/10 p-3 text-sm flex items-start justify-between gap-3">
+        <div className="mb-4 rounded-md border border-info/40 bg-info/10 p-3 text-sm flex items-start justify-between gap-3">
           <div>
             <div className="font-body text-info-foreground font-medium">
               Update available
@@ -930,10 +930,10 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
             type="button"
             onClick={handleUpdate}
             disabled={updating}
-            className={`shrink-0 px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+            className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
               updating
                 ? "bg-muted text-muted-foreground cursor-wait"
-                : "bg-blue-500/20 hover:bg-blue-500/30 text-info-foreground border border-blue-500/40"
+                : "bg-info/20 hover:bg-info/30 text-info-foreground border border-info/40"
             }`}
           >
             {updating ? "Updating…" : "Update plugin"}
@@ -941,7 +941,7 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
         </div>
       )}
       {updateMessage && (
-        <div className="mb-4 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-success-foreground">
+        <div className="mb-4 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-success-foreground">
           {updateMessage}
         </div>
       )}
@@ -976,7 +976,7 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
         </div>
       )}
       {/* Tab navigation — driven by plugin manifest navigation field */}
-      <div className="flex items-center gap-1 mb-6 border-b border-border pb-2 sticky top-[calc(var(--topbar-h)+var(--banner-h,0px))] bg-background z-10 -mx-6 px-6 pt-2 overflow-x-auto scrollbar-hide">
+      <div className="flex items-center gap-1 mb-6 border-b border-border pb-2 sticky top-[calc(var(--topbar-h)+var(--banner-h,0px))] bg-background z-10 -mx-4 px-4 md:-mx-6 md:px-6 pt-2 overflow-x-auto scrollbar-hide">
         {tabs.map((t) => (
           <NavLink
             key={t.slug}

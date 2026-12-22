@@ -129,7 +129,7 @@ export default function OperationList({
                     <ChevronDown className="w-3 h-3" />
                   )}
                   <span>{g.name}</span>
-                  <span className="ml-auto text-[10px] tabular-nums text-muted-foreground">
+                  <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
                     {g.operations.length}
                   </span>
                 </button>
@@ -145,7 +145,7 @@ export default function OperationList({
                           <button
                             type="button"
                             onClick={() => onSelect({ method: op.method, path: op.path })}
-                            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left text-xs transition-colors ${
+                            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-xs transition-colors ${
                               isSelected
                                 ? "bg-primary/10 text-foreground"
                                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"

@@ -225,7 +225,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="bg-card border border-border rounded-2xl w-full max-w-[480px] shadow-2xl">
+      <div className="bg-card border border-border rounded-lg w-full max-w-[480px] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border">
           <div className="flex items-center gap-2">
@@ -333,7 +333,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
 
           {mode === "done" && (
             <div className="py-6 text-center space-y-4">
-              <div className="h-14 w-14 rounded-2xl bg-green-500/10 flex items-center justify-center mx-auto">
+              <div className="h-14 w-14 rounded-lg bg-success/10 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-7 h-7 text-success-foreground" />
               </div>
               <div>
@@ -366,7 +366,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
               <div className="py-6 space-y-4">
                 {scenario ? (
                   <div className="space-y-3">
-                    <div className="flex items-start gap-3 p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-warning/10 border border-warning/20">
                       <AlertTriangle className="w-5 h-5 text-warning-foreground shrink-0 mt-0.5" />
                       <div>
                         <p className="text-sm font-medium text-warning-foreground">{scenario.title}</p>
@@ -405,7 +405,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                     </details>
                   </div>
                 ) : (
-                  <div className="flex items-start gap-3 p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                  <div className="flex items-start gap-3 p-4 rounded-lg bg-danger/10 border border-danger/20">
                     <AlertTriangle className="w-5 h-5 text-danger-foreground shrink-0 mt-0.5" />
                     <div>
                       <p className="text-sm font-medium text-danger-foreground">SSL setup failed</p>
@@ -431,7 +431,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                 </div>
                 <p className="text-xs text-muted-foreground">
                   You can also run SSL setup from the command line:{" "}
-                  <code className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded">./scripts/ssl-setup.sh</code>
+                  <code className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded-md">./scripts/ssl-setup.sh</code>
                 </p>
               </div>
             );

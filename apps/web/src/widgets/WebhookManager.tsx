@@ -271,7 +271,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
           <div className="flex items-center gap-2">
             <ArrowDownLeft className="w-4 h-4 text-success-foreground" />
             <h3 className="font-display text-sm text-foreground">Inbound Webhooks</h3>
-            <span className="text-[10px] text-muted-foreground font-mono-deck">{inbound.length} endpoint{inbound.length !== 1 ? "s" : ""}</span>
+            <span className="text-[11px] text-muted-foreground font-mono-deck">{inbound.length} endpoint{inbound.length !== 1 ? "s" : ""}</span>
           </div>
           <button
             onClick={() => setShowCreate(showCreate === "inbound" ? null : "inbound")}
@@ -286,7 +286,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
           <div className="bg-secondary/30 rounded-lg border border-border p-4 space-y-3">
             <div className="flex items-end gap-3">
               <div className="flex-1">
-                <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Name</label>
+                <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Name</label>
                 <input
                   value={createName}
                   onChange={e => setCreateName(e.target.value)}
@@ -297,7 +297,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                 />
               </div>
               <label className="flex items-center gap-2 h-9 text-xs text-muted-foreground cursor-pointer">
-                <input type="checkbox" checked={createSecret} onChange={e => setCreateSecret(e.target.checked)} className="rounded border-border" />
+                <input type="checkbox" checked={createSecret} onChange={e => setCreateSecret(e.target.checked)} className="rounded-md border-border" />
                 Signing secret
               </label>
               <button onClick={handleCreate} disabled={creating || !createName.trim()} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50">
@@ -312,11 +312,11 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                   checked={createSecret && createRequireV2}
                   disabled={!createSecret}
                   onChange={e => setCreateRequireV2(e.target.checked)}
-                  className="rounded border-border"
+                  className="rounded-md border-border"
                 />
                 Require timestamped signature
               </label>
-              <p className="text-[10px] text-muted-foreground mt-1 ml-5">
+              <p className="text-[11px] text-muted-foreground mt-1 ml-5">
                 {createSecret ? REQUIRE_V2_HINT : "Needs a signing secret."}
               </p>
             </div>
@@ -336,7 +336,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                     <span className="text-muted-foreground font-mono-deck shrink-0">{ep.event_count} event{ep.event_count !== 1 ? "s" : ""}</span>
                     {ep.last_event_at && <span className="text-muted-foreground font-mono-deck shrink-0">{formatRelativeTime(ep.last_event_at)}</span>}
                     {ep.has_secret && ep.require_signature_v2 && (
-                      <span className="shrink-0 text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-border bg-secondary/40 text-muted-foreground" title={REQUIRE_V2_HINT}>
+                      <span className="shrink-0 text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-border bg-secondary/40 text-muted-foreground" title={REQUIRE_V2_HINT}>
                         V2 only
                       </span>
                     )}
@@ -348,19 +348,19 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                     >
                       <Settings className="w-3 h-3" />
                     </button>
-                    <button onClick={() => loadEvents(ep.id)} className="text-muted-foreground hover:text-foreground shrink-0 text-[10px]">
+                    <button onClick={() => loadEvents(ep.id)} className="text-muted-foreground hover:text-foreground shrink-0 text-[11px]">
                       {expandedId === ep.id ? "Hide" : "Events"}
                     </button>
-                    <button onClick={() => handleToggle(ep.id, ep.is_active)} className={cn("shrink-0 text-[10px]", ep.is_active ? "text-success-foreground" : "text-muted-foreground")}>
+                    <button onClick={() => handleToggle(ep.id, ep.is_active)} className={cn("shrink-0 text-[11px]", ep.is_active ? "text-success-foreground" : "text-muted-foreground")}>
                       {ep.is_active ? "Active" : "Paused"}
                     </button>
                   <button onClick={() => handleDelete(ep.id)} className="text-muted-foreground hover:text-danger-foreground shrink-0">
                     <Trash2 className="w-3 h-3" />
                   </button>
                   </div>
-                  <div className="flex items-center gap-2 bg-secondary/30 rounded px-2.5 py-1.5">
+                  <div className="flex items-center gap-2 bg-secondary/30 rounded-md px-2.5 py-1.5">
                     <code className="flex-1 text-[11px] font-mono-deck text-foreground truncate select-all">{fullUrl}</code>
-                    <button onClick={() => copyUrl(fullUrl, ep.id)} className="shrink-0 h-6 px-2 rounded bg-secondary text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
+                    <button onClick={() => copyUrl(fullUrl, ep.id)} className="shrink-0 h-6 px-2 rounded-md bg-secondary text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
                       {copiedId === ep.id ? <><Check className="w-3 h-3 text-success-foreground" /> Copied</> : <><Copy className="w-3 h-3" /> Copy URL</>}
                     </button>
                   </div>
@@ -380,27 +380,27 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                           checked={editRequireV2}
                           disabled={!ep.has_secret}
                           onChange={(e) => setEditRequireV2(e.target.checked)}
-                          className="rounded border-border"
+                          className="rounded-md border-border"
                         />
                         Require timestamped signature
                       </label>
-                      <p className="text-[10px] text-muted-foreground mt-1 ml-5">
+                      <p className="text-[11px] text-muted-foreground mt-1 ml-5">
                         {ep.has_secret ? REQUIRE_V2_HINT : "This endpoint has no signing secret, so it accepts unsigned requests and this setting has no effect."}
                       </p>
                     </div>
                     {inboundError && (
-                      <div className="bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
+                      <div className="bg-danger/10 border border-danger/20 rounded-md px-3 py-2">
                         <p className="text-[11px] text-danger-foreground">{inboundError}</p>
                       </div>
                     )}
                     <div className="flex items-center justify-end gap-2 pt-1">
-                      <button onClick={closeInboundEditor} className="h-7 px-3 rounded text-xs text-muted-foreground hover:text-foreground">
+                      <button onClick={closeInboundEditor} className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground">
                         Cancel
                       </button>
                       <button
                         onClick={() => saveInboundSettings(ep.id)}
                         disabled={savingInbound || !ep.has_secret}
-                        className="h-7 px-3 rounded bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50"
+                        className="h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50"
                       >
                         {savingInbound ? "Saving…" : "Save"}
                       </button>
@@ -410,7 +410,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                 {expandedId === ep.id && (
                   <div className="ml-6 mt-1 space-y-1 max-h-48 overflow-y-auto">
                     {events.length > 0 ? events.map(ev => (
-                      <div key={ev.id} className="px-3 py-2 rounded bg-secondary/20 text-[11px] font-mono-deck">
+                      <div key={ev.id} className="px-3 py-2 rounded-md bg-secondary/20 text-[11px] font-mono-deck">
                         <div className="flex items-center justify-between text-muted-foreground mb-1">
                           <span>{ev.source_ip}</span>
                           <span>{formatRelativeTime(ev.received_at)}</span>
@@ -443,7 +443,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
           <div className="flex items-center gap-2">
             <ArrowUpRight className="w-4 h-4 text-info-foreground" />
             <h3 className="font-display text-sm text-foreground">Outbound Webhooks</h3>
-            <span className="text-[10px] text-muted-foreground font-mono-deck">{outbound.length} endpoint{outbound.length !== 1 ? "s" : ""}</span>
+            <span className="text-[11px] text-muted-foreground font-mono-deck">{outbound.length} endpoint{outbound.length !== 1 ? "s" : ""}</span>
           </div>
           <button
             onClick={() => setShowCreate(showCreate === "outbound" ? null : "outbound")}
@@ -458,7 +458,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
           <div className="bg-secondary/30 rounded-lg border border-border p-4 space-y-3">
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
               <div>
-                <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Name</label>
+                <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Name</label>
                 <input
                   value={createName}
                   onChange={e => setCreateName(e.target.value)}
@@ -469,7 +469,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                 />
               </div>
               <div>
-                <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Destination URL</label>
+                <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Destination URL</label>
                 <input
                   value={createUrl}
                   onChange={e => setCreateUrl(e.target.value)}
@@ -481,7 +481,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
             </div>
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-                <input type="checkbox" checked={createSecret} onChange={e => setCreateSecret(e.target.checked)} className="rounded border-border" />
+                <input type="checkbox" checked={createSecret} onChange={e => setCreateSecret(e.target.checked)} className="rounded-md border-border" />
                 Include signing secret (HMAC-SHA256)
               </label>
               <button onClick={handleCreate} disabled={creating || !createName.trim() || !createUrl.trim()} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50">
@@ -504,7 +504,7 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                   <button
                     onClick={() => (isEditing ? closeChannelEditor() : openChannelEditor(ep))}
                     className={cn(
-                      "shrink-0 text-[10px] font-mono-deck px-1.5 py-0.5 rounded border flex items-center gap-1",
+                      "shrink-0 text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border flex items-center gap-1",
                       channelType === "slack"
                         ? "border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400 hover:bg-purple-500/20"
                         : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground",
@@ -514,14 +514,14 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                     {channelType === "slack" ? "slack" : channelType}
                     <Settings className="w-2.5 h-2.5" />
                   </button>
-                  <span className="text-[10px] font-mono-deck text-muted-foreground truncate max-w-[200px]">{ep.url}</span>
-                  <button onClick={() => handleTest(ep.id)} className="text-muted-foreground hover:text-foreground shrink-0 flex items-center gap-1 text-[10px]">
+                  <span className="text-[11px] font-mono-deck text-muted-foreground truncate max-w-[200px]">{ep.url}</span>
+                  <button onClick={() => handleTest(ep.id)} className="text-muted-foreground hover:text-foreground shrink-0 flex items-center gap-1 text-[11px]">
                     <Play className="w-2.5 h-2.5" /> Test
                   </button>
                   {testResult?.id === ep.id && (
-                    <span className={cn("text-[10px] shrink-0", testResult.ok ? "text-success-foreground" : "text-danger-foreground")}>{testResult.message}</span>
+                    <span className={cn("text-[11px] shrink-0", testResult.ok ? "text-success-foreground" : "text-danger-foreground")}>{testResult.message}</span>
                   )}
-                  <button onClick={() => handleToggle(ep.id, ep.is_active)} className={cn("shrink-0 text-[10px]", ep.is_active ? "text-success-foreground" : "text-muted-foreground")}>
+                  <button onClick={() => handleToggle(ep.id, ep.is_active)} className={cn("shrink-0 text-[11px]", ep.is_active ? "text-success-foreground" : "text-muted-foreground")}>
                     {ep.is_active ? "Active" : "Paused"}
                   </button>
                   <button onClick={() => handleDelete(ep.id)} className="text-muted-foreground hover:text-danger-foreground shrink-0">
@@ -537,18 +537,18 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                       </button>
                     </div>
                     <div>
-                      <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Channel type</label>
+                      <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Channel type</label>
                       <select
                         value={editChannelType}
                         onChange={(e) => setEditChannelType(e.target.value as ChannelType)}
-                        className="w-full h-8 px-2 rounded bg-background border border-border text-xs text-foreground"
+                        className="w-full h-8 px-2 rounded-md bg-background border border-border text-xs text-foreground"
                       >
                         <option value="generic">Generic webhook (today's flat payload)</option>
                         <option value="slack">Slack (Block Kit formatting)</option>
                         <option value="discord" disabled>Discord — coming in a future release</option>
                         <option value="teams" disabled>Microsoft Teams — coming in a future release</option>
                       </select>
-                      <p className="text-[10px] text-muted-foreground mt-1">
+                      <p className="text-[11px] text-muted-foreground mt-1">
                         {editChannelType === "slack"
                           ? "Slack incoming webhooks render Block Kit (severity color bar, structured fields, action button)."
                           : "Generic webhooks receive the flat payload — no behavior change for Discord, Teams, or custom HTTP receivers."}
@@ -557,27 +557,27 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                     {editChannelType === "slack" && (
                       <div className="space-y-3 pt-2 border-t border-border/50">
                         <div>
-                          <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Mention user IDs</label>
+                          <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Mention user IDs</label>
                           <input
                             value={editMentionIds}
                             onChange={(e) => setEditMentionIds(e.target.value)}
                             placeholder="U06ABC123, U07XYZ789"
-                            className="w-full h-8 px-2 rounded bg-background border border-border text-xs font-mono-deck text-foreground"
+                            className="w-full h-8 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
                           />
-                          <p className="text-[10px] text-muted-foreground mt-1">
+                          <p className="text-[11px] text-muted-foreground mt-1">
                             Slack member IDs (start with U). Find yours: Slack profile menu → "Copy member ID".
                           </p>
                         </div>
                         <div>
-                          <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Mention on severities</label>
+                          <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Mention on severities</label>
                           <div className="flex flex-wrap gap-1.5">
                             {["critical", "error", "warning", "timeout"].map((s) => (
                               <label
                                 key={s}
                                 className={cn(
-                                  "text-[10px] font-mono-deck px-1.5 py-0.5 rounded border cursor-pointer flex items-center gap-1",
+                                  "text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border cursor-pointer flex items-center gap-1",
                                   editMentionSeverities.has(s)
-                                    ? "border-yellow-500/30 bg-yellow-500/10 text-warning-foreground"
+                                    ? "border-warning/30 bg-warning/10 text-warning-foreground"
                                     : "border-border bg-secondary/40 text-muted-foreground",
                                 )}
                               >
@@ -594,35 +594,35 @@ export default function WebhookManager(_props: CustomWidgetProps) {
                           </div>
                         </div>
                         <div>
-                          <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Channel override (optional)</label>
+                          <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Channel override (optional)</label>
                           <input
                             value={editChannelOverride}
                             onChange={(e) => setEditChannelOverride(e.target.value)}
                             placeholder="#data-eng"
-                            className="w-full h-8 px-2 rounded bg-background border border-border text-xs font-mono-deck text-foreground"
+                            className="w-full h-8 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
                           />
-                          <p className="text-[10px] text-muted-foreground mt-1">
+                          <p className="text-[11px] text-muted-foreground mt-1">
                             Only honored if the Slack incoming webhook is configured for cross-channel posting.
                           </p>
                         </div>
                       </div>
                     )}
                     {editError && (
-                      <div className="bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
+                      <div className="bg-danger/10 border border-danger/20 rounded-md px-3 py-2">
                         <p className="text-[11px] text-danger-foreground">{editError}</p>
                       </div>
                     )}
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
                         onClick={closeChannelEditor}
-                        className="h-7 px-3 rounded text-xs text-muted-foreground hover:text-foreground"
+                        className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
                       >
                         Cancel
                       </button>
                       <button
                         onClick={() => saveChannelConfig(ep.id)}
                         disabled={savingChannel}
-                        className="h-7 px-3 rounded bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50"
+                        className="h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50"
                       >
                         {savingChannel ? "Saving…" : "Save"}
                       </button>

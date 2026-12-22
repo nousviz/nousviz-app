@@ -173,7 +173,7 @@ export default function ResetPasswordPage() {
               {submitting ? "Resetting…" : "Reset password"}
             </button>
 
-            <p className="text-[10px] text-muted-foreground text-center pt-1">
+            <p className="text-[11px] text-muted-foreground text-center pt-1">
               The link expires 1 hour after it was issued. If yours has
               expired, request a new one from the login page.
             </p>
