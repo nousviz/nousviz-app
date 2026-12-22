@@ -6,6 +6,84 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ## [Unreleased]
 
+### Changed
+
+- **UI refresh, phase 2: a sharper, more consistent look across the app.**
+  - New shared components in `components/ui/`: Button (primary, secondary,
+    ghost, danger), Badge, Card, PageHeader and EmptyState. The Installed
+    plugins page is rebuilt on them: one list with clear rows, quieter badges
+    in sentence case ("Custom UI" instead of a green "FRONTEND TRUSTED" on
+    most rows), consistent buttons, and a matching loading skeleton and empty
+    state.
+  - One typeface, Inter, in every theme. Before, the default theme used
+    Manrope and Inter and the others Instrument Sans; those two fonts are no
+    longer loaded.
+  - Each plugin shows the icon its manifest names (a plug when it names
+    none), drawn like every other menu icon in the theme's text colour.
+    Before, every plugin showed the same box or puzzle icon: manifests write
+    icon names in kebab-case (`bar-chart-2`), which the app didn't
+    recognise. Both spellings work now, and a test checks that every bundled
+    plugin's icons are known.
+  - Sidebar: plugin names stay on one line with the full name on hover, the
+    sidebar is 16px wider (240px), and Settings and Minimize are easier to
+    see.
+  - Every page: the smallest text (8-10px, about 370 places) is now 11px;
+    status colours come from the theme (`bg-danger/10`, `border-warning/30`,
+    ...) instead of about 515 fixed shades, so every palette restyles them;
+    corners use two sizes (8px for controls, 10px for cards, down from
+    10-16px); monospace is kept for code, ids, versions and numbers, and
+    dropped from labels, badges and status words.
+  - API status codes such as `not_configured` read as words ("Not
+    configured").
+  - Charts: gridlines and axis labels use theme colours, so they show in
+    light mode (they were white at 5% opacity), and date axes read "Dec 7"
+    instead of "2026-12-07T00:00:00+00:00".
+  - Dashboards on phones: number tiles sit two per row and other widgets
+    stack full width, in both row-based and builder-made dashboards. Before,
+    four tiles squeezed into one row and values were cut off.
+  - New guard test `status-colour-guard.test.ts` keeps fixed status shades
+    out of the app, alongside the existing contrast guard.
+  - Plugin screens keep the styles the app used to ship. A plugin installed
+    after the last `setup.sh` / `update.sh` build only gets the CSS classes
+    the app itself uses, and the app no longer uses fixed shades such as
+    `bg-red-500/15`. `tailwind.plugin-compat.ts` lists the 94 classes the app
+    had before (fixed status shades, 8-10px text, retired corner sizes) and
+    the build always includes them (+0.8 kB compressed CSS). No plugin
+    changes needed.
+  - The rest of the app moved onto the shared pieces:
+    - About 165 action buttons and links in 53 files use the shared Button
+      styles (primary, secondary, ghost, danger; new `lg` size for page
+      actions), so the same action looks the same on every page.
+    - New shared text field, `components/ui/Input.tsx`: about 145 inputs,
+      selects and text areas in 41 files share one height scale, border and
+      focus ring.
+    - Alerts, Annotations, Connections, Data, Datasets, Home, Dashboards,
+      Install Plugin and Shared Links use the shared page header
+      (description on the left, actions on the right). Dashboards and
+      Install Plugin no longer show their title twice.
+    - About 30 static status pills use the shared Badge.
+    - Marketplace cards show each plugin's own icon, like the sidebar.
+    - Every page body uses the same 24px gap between sections.
+  - Keyboard focus: every link, button, tab and field shows the same
+    outline when reached with Tab.
+- **Faster first load: pages download only when opened.** The app's main
+  file drops from 531 kB to 123 kB compressed (1.97 MB to 400 kB). Before,
+  every visit downloaded every page, the charts library and the docs'
+  code highlighter. Now a visit downloads the app frame (sign-in, sidebar,
+  top bar) plus the page being opened: Home and most pages come to
+  121-175 kB; pages with charts, and Docs, 225-300 kB. Pages open later reuse
+  what is already downloaded, and nginx already caches these files for a
+  year (`/assets/`) while never caching `index.html`.
+  - The sidebar and top bar stay on screen while a page loads; if loading
+    takes over 200ms, the page area shows a skeleton.
+  - The setup wizard and the SSL setup dialog load only when opened.
+  - A tab left open across an update: the old page files are gone, so the
+    next page it opens would fail. It now reloads once onto the new
+    version instead. If a file is really missing, it shows the usual error
+    after one reload, never a reload loop.
+  - No plugin changes needed: plugin screens get React and the host
+    helpers from `window.NousViz`, which the app frame still publishes at
+    start.
 ### Added
 
 - **System → Resources shows every connected database.** Each ClickHouse,
@@ -22,6 +100,52 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Some pages kept the loading screen up for 3 seconds.** The Health,
+  Resources, Jobs and Logs tabs, Admin CLI, Analytics, API reference, Docs,
+  Build a plugin, Install Plugin and plugin details never told the loading
+  screen they were ready, so it waited for its 3-second fallback. They do
+  now.
+- **An annotation with a category the app doesn't list showed an empty
+  pill.** It shows the category's name now ("Release").
+
+- **Sidebar hover and selected highlight never showed.** Classes such as
+  `hover:bg-[hsl(var(--sidebar-accent))/0.5]` compile to invalid CSS, which
+  the browser drops. They use `bg-sidebar-accent/50` now, and a guard test
+  rejects the broken form.
+- **Plugin action buttons showed no icon.** The lookup treated lucide icons
+  as functions, but they are objects, so it never matched. It now uses the
+  shared plugin icon list. That also stops the app bundling every lucide
+  icon: the app's main file drops from 660 kB to 533 kB compressed
+  (2.73 MB to 2.00 MB).
+
+- **UI quick fixes: no more blank pages, dead search results or wrong titles.**
+  - An address that matches no page (an old bookmark, the removed Fusions
+    page, a typo) now shows "Page not found" with links to Home and search,
+    instead of a blank page. An unknown tab on a plugin page opens the
+    plugin's first tab.
+  - Search (Ctrl/Cmd+K) lists every current page, from one list in
+    `lib/navigation.ts`; it had offered the removed Fusions page and missed
+    Dashboards, Data Explorer, Shared Links and the System pages. Pages that
+    need a permission are listed only for users who hold it.
+  - Search opened a blank page for every plugin and plugin dashboard: it
+    linked to `/plugin/{id}/dashboards...`, which the plugin page does not
+    route. It now opens the plugin, or the dashboard, directly.
+  - The top bar names every page correctly: Data Explorer showed "NousViz",
+    and plugin pages showed the plugin's id instead of its name.
+  - In search, the arrow keys keep the highlighted result in view (the list
+    did not scroll, and with the mouse resting over the list, the row that
+    scrolled under the pointer took the highlight and pulled the list back
+    up), and Enter opens the highlighted result: the list is
+    drawn grouped by section, but the keys followed a different order, so
+    Enter could open another result than the one highlighted.
+  - The Marketplace title no longer appears twice.
+  - The browser tab names the page, e.g. "Alerts · NousViz", instead of the
+    same title on every page, so open tabs can be told apart. New share
+    links take this title, so they are named after the page they share.
+  - The Installed plugins page is readable on a phone: each plugin's actions
+    move to their own row.
+  - Tests in `lib/navigation.test.ts` check the page list against the router
+    and the sidebar, so they cannot drift apart again.
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
   saved when the web app and the API ran on different ports. A chart built

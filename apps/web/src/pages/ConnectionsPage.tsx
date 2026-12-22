@@ -4,6 +4,10 @@ import { CheckCircle2, AlertCircle, RefreshCw, Database, Server, Settings, Plus,
 import { cn, formatStatus, formatRelativeTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface Connection {
   id: string;
@@ -32,7 +36,7 @@ interface WebhookEndpoint {
 }
 
 const TYPE_LABELS: Record<string, string> = { postgres: "PostgreSQL", mysql: "MySQL", clickhouse: "ClickHouse" };
-const TYPE_ICONS: Record<string, string> = { postgres: "bg-blue-500/10 text-info-foreground", mysql: "bg-orange-500/10 text-warning-foreground", clickhouse: "bg-yellow-500/10 text-warning-foreground" };
+const TYPE_ICONS: Record<string, string> = { postgres: "bg-info/10 text-info-foreground", mysql: "bg-warning/10 text-warning-foreground", clickhouse: "bg-warning/10 text-warning-foreground" };
 const TYPE_FIELDS: Record<string, { name: string; label: string; type: string; default?: string }[]> = {
   postgres: [
     { name: "host", label: "Host", type: "text", default: "localhost" },
@@ -140,25 +144,29 @@ export default function ConnectionsPage() {
 
   return (
     <div className="max-w-[1000px] space-y-6">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground font-body">Database connections, services, and integrations.</p>
-        <button onClick={load} disabled={loading}
-          className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50">
-          <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        description="Database connections, services, and integrations."
+        actions={
+          <>
+            <button onClick={load} disabled={loading}
+              className={buttonVariants({ variant: "secondary", size: "md" })}>
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
       {/* Core PostgreSQL */}
       <div className="bg-card rounded-lg border border-border p-5">
         <div className="flex items-center gap-4">
-          <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+          <div className="h-10 w-10 rounded-lg bg-info/10 flex items-center justify-center">
             <Database className="w-5 h-5 text-info-foreground" />
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2">
               <span className="font-display text-sm text-foreground">PostgreSQL</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Core</span>
+              <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Core</span>
               {pgStatus?.status === "connected" ? (
                 <CheckCircle2 className="w-4 h-4 text-success-foreground" />
               ) : (
@@ -186,7 +194,7 @@ export default function ConnectionsPage() {
                   {name}
                 </Link>
                 {svc.status === "connected" ? <CheckCircle2 className="w-4 h-4 text-success-foreground" /> : <AlertCircle className="w-4 h-4 text-warning-foreground" />}
-                <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full", svc.status === "connected" ? "bg-green-500/10 text-success-foreground" : "bg-yellow-500/10 text-warning-foreground")}>
+                <span className={cn("text-[11px] px-1.5 py-0.5 rounded-full", svc.status === "connected" ? "bg-success/10 text-success-foreground" : "bg-warning/10 text-warning-foreground")}>
                   {formatStatus(svc.status)}
                 </span>
               </div>
@@ -194,10 +202,10 @@ export default function ConnectionsPage() {
             </div>
             {/* B165 D3 (scoped to utility services where the plugin slug is known —
                 see ticket "D3 limitation" for why named connections don't get this yet) */}
-            <Link to={`/datasets?plugin=${name}`} className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors shrink-0">
+            <Link to={`/datasets?plugin=${name}`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
               <Database className="w-3 h-3" /> Datasets
             </Link>
-            <Link to={`/plugin/${name}/settings`} className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors shrink-0">
+            <Link to={`/plugin/${name}/settings`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
               <Settings className="w-3 h-3" /> Configure
             </Link>
           </div>
@@ -232,33 +240,33 @@ export default function ConnectionsPage() {
               <span className="text-xs font-display text-foreground">New {TYPE_LABELS[showCreate]} Connection</span>
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Connection Name</label>
+              <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Connection Name</label>
               <input value={createName} onChange={e => setCreateName(e.target.value)} placeholder={`e.g. ${TYPE_LABELS[showCreate]} Production`}
                 autoComplete="off" autoFocus
-                className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                className={cn(inputVariants({ size: "md" }), "w-full")} />
             </div>
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
               {(TYPE_FIELDS[showCreate] || []).map(f => (
                 <div key={f.name}>
-                  <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">{f.label}</label>
+                  <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">{f.label}</label>
                   <input
                     type={f.type === "password" ? "password" : "text"}
                     value={createConfig[f.name] || ""}
                     onChange={e => setCreateConfig(c => ({ ...c, [f.name]: e.target.value }))}
                     placeholder={f.default || ""}
                     autoComplete="off"
-                    className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                    className={cn(inputVariants({ size: "md" }), "w-full")}
                   />
                 </div>
               ))}
             </div>
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-                <input type="checkbox" checked={createDefault} onChange={e => setCreateDefault(e.target.checked)} className="rounded border-border" />
+                <input type="checkbox" checked={createDefault} onChange={e => setCreateDefault(e.target.checked)} className="rounded-md border-border" />
                 Set as default for {TYPE_LABELS[showCreate]}
               </label>
               <button onClick={handleCreate} disabled={saving || !createName.trim()}
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50">
+                className={buttonVariants({ variant: "primary", size: "md" })}>
                 {saving ? "Creating..." : "Create"}
               </button>
             </div>
@@ -267,7 +275,7 @@ export default function ConnectionsPage() {
 
         {Object.entries(grouped).map(([type, conns]) => (
           <div key={type} className="space-y-1.5">
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">{TYPE_LABELS[type] || type}</p>
+            <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">{TYPE_LABELS[type] || type}</p>
             {conns.map(c => (
               <div key={c.id} className="flex items-center gap-3 px-4 py-3 rounded-md bg-card border border-border text-xs hover:border-primary/40 transition-colors">
                 <div className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", TYPE_ICONS[c.type] || "bg-secondary")}>
@@ -282,11 +290,11 @@ export default function ConnectionsPage() {
                     {c.config.database ? ` / ${c.config.database}` : ""}
                   </p>
                 </Link>
-                <button onClick={() => handleTest(c.id)} className="text-muted-foreground hover:text-foreground shrink-0 flex items-center gap-1 text-[10px]">
+                <button onClick={() => handleTest(c.id)} className="text-muted-foreground hover:text-foreground shrink-0 flex items-center gap-1 text-[11px]">
                   <Play className="w-2.5 h-2.5" /> Test
                 </button>
                 {testResult?.id === c.id && (
-                  <span className={cn("text-[10px] shrink-0 max-w-[150px] truncate", testResult.ok ? "text-success-foreground" : "text-danger-foreground")}>
+                  <span className={cn("text-[11px] shrink-0 max-w-[150px] truncate", testResult.ok ? "text-success-foreground" : "text-danger-foreground")}>
                     {testResult.detail}
                   </span>
                 )}
@@ -295,7 +303,7 @@ export default function ConnectionsPage() {
                   className={cn("shrink-0", c.is_default ? "text-warning-foreground hover:text-muted-foreground" : "text-muted-foreground hover:opacity-80")}
                   title={c.is_default ? "Unset as default" : "Set as default"}
                 >
-                  <Star className={cn("w-3 h-3", c.is_default && "fill-yellow-400")} />
+                  <Star className={cn("w-3 h-3", c.is_default && "fill-warning text-warning")} />
                 </button>
                 <button onClick={() => handleDelete(c.id)} className="text-muted-foreground hover:text-danger-foreground shrink-0">
                   <Trash2 className="w-3 h-3" />
@@ -315,7 +323,7 @@ export default function ConnectionsPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm text-foreground">Plugin Connections</h3>
-            <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Managed by plugins</span>
+            <span className="text-[11px] text-muted-foreground uppercase tracking-wider">Managed by plugins</span>
           </div>
           <div className="space-y-1.5">
             {pluginConnections.map(c => {
@@ -328,13 +336,13 @@ export default function ConnectionsPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-foreground font-medium">{c.name}</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">Plugin</span>
+                      <span className={badgeVariants({ tone: "neutral" })}>Plugin</span>
                     </div>
                     <p className="text-muted-foreground font-mono-deck truncate">
                       Credentials managed in plugin settings
                     </p>
                   </div>
-                  <Link to={`/plugin/${slug}/settings`} className="h-7 px-2.5 rounded-md bg-secondary text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors shrink-0">
+                  <Link to={`/plugin/${slug}/settings`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
                     <Settings className="w-3 h-3" /> Open plugin →
                   </Link>
                 </div>
@@ -357,7 +365,7 @@ export default function ConnectionsPage() {
                 <p className="text-xs text-muted-foreground mt-0.5">{webhooks.length} endpoint{webhooks.length !== 1 ? "s" : ""}</p>
               </div>
             </div>
-            <Link to="/plugin/webhooks" className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors shrink-0">
+            <Link to="/plugin/webhooks" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
               <Settings className="w-3 h-3" /> Manage
             </Link>
           </div>
@@ -366,8 +374,8 @@ export default function ConnectionsPage() {
               <div key={ep.id} className="flex items-center gap-2 px-3 py-2 rounded-md bg-secondary/30 text-xs">
                 {ep.direction === "inbound" ? <ArrowDownLeft className="w-3 h-3 text-success-foreground shrink-0" /> : <ArrowUpRight className="w-3 h-3 text-info-foreground shrink-0" />}
                 <span className="text-foreground font-medium truncate">{ep.name}</span>
-                <span className="text-[10px] text-muted-foreground font-mono-deck">{ep.direction}</span>
-                <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", ep.is_active ? "bg-green-400" : "bg-muted-foreground/30")} />
+                <span className="text-[11px] text-muted-foreground font-mono-deck">{ep.direction}</span>
+                <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", ep.is_active ? "bg-success" : "bg-muted-foreground/30")} />
                 {ep.event_count > 0 && <span className="text-muted-foreground font-mono-deck shrink-0">{ep.event_count} events</span>}
                 {ep.last_event_at && <span className="text-muted-foreground font-mono-deck shrink-0">{formatRelativeTime(ep.last_event_at)}</span>}
               </div>

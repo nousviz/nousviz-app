@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -19,10 +19,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { APP_PAGES, type AppPage } from "@/lib/navigation";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 const API_BASE = "/api";
 
-interface SearchResult {
+export interface SearchResult {
   id: string;
   section: string;
   icon: typeof Search;
@@ -37,22 +39,30 @@ interface SearchResult {
 
 // ── Static pages ─────────────────────────────────────────────────────
 
-const PAGES: SearchResult[] = [
-  { id: "p-home",         section: "Pages", icon: LayoutDashboard,   title: "Home",              path: "/",           aliases: ["overview", "launchpad", "dashboard"] },
-  { id: "p-fusions",      section: "Pages", icon: BarChart3,          title: "Fusions",           path: "/fusions" },
-  { id: "p-alerts",       section: "Pages", icon: Bell,               title: "Alerts",            path: "/alerts" },
-  { id: "p-annotations",  section: "Pages", icon: MessageSquareText,  title: "Annotations",       path: "/annotations" },
-  { id: "p-marketplace",  section: "Pages", icon: Store,              title: "Marketplace",       path: "/marketplace" },
-  { id: "p-plugins",      section: "Pages", icon: Plug,               title: "Installed Plugins", path: "/plugins" },
-  { id: "p-connections",  section: "Pages", icon: Plug,               title: "Connections",       path: "/connections" },
-  { id: "p-datasets",     section: "Pages", icon: Database,           title: "Datasets",          path: "/datasets" },
-  { id: "p-analytics",    section: "Pages", icon: Activity,           title: "Usage Analytics",   path: "/analytics" },
-  { id: "p-settings",     section: "Pages", icon: Settings,           title: "Settings",          path: "/settings" },
-];
+// One entry per app page, from the same list the top bar uses for titles
+// (lib/navigation.ts, checked against the router and the sidebar by tests).
+const PAGE_SECTION_ICONS: Record<AppPage["section"], typeof Search> = {
+  Dashboards: LayoutDashboard,
+  Plugins: Store,
+  Data: Database,
+  System: Settings,
+  Help: BookOpen,
+};
+
+function pageResults(hasPermission: (permission: string) => boolean): SearchResult[] {
+  return APP_PAGES.filter((p) => !p.permission || hasPermission(p.permission)).map((p) => ({
+    id: `p-${p.path}`,
+    section: "Pages",
+    icon: PAGE_SECTION_ICONS[p.section],
+    title: p.title,
+    subtitle: p.section,
+    path: p.path,
+    aliases: p.aliases,
+  }));
+}
 
 const HELP: SearchResult[] = [
   { id: "h-install",     section: "Help", icon: HelpCircle, title: "How to install a plugin",    subtitle: "Browse the marketplace and click Install on any plugin", path: "/marketplace" },
-  { id: "h-fusion",      section: "Help", icon: HelpCircle, title: "What is a Fusion?",           subtitle: "A Fusion combines KPIs from multiple data sources into one view — go to Fusions to create one", path: "/fusions" },
   { id: "h-alert",       section: "Help", icon: HelpCircle, title: "How do alerts work?",         subtitle: "Alerts watch a metric and fire when it crosses a threshold — set them up on the Alerts page", path: "/alerts" },
   { id: "h-annotation",  section: "Help", icon: HelpCircle, title: "What are annotations?",       subtitle: "Annotations mark events (deployments, incidents, campaigns) on your data timeline", path: "/annotations" },
   { id: "h-connections", section: "Help", icon: HelpCircle, title: "How do I connect a database?", subtitle: "Go to Connections to add a MySQL, Postgres, or API data source", path: "/connections" },
@@ -74,6 +84,16 @@ const SECTION_ICONS: Record<string, typeof Search> = {
   Help: HelpCircle,
 };
 
+/**
+ * Results in the order the list draws them: grouped by SECTION_ORDER, in
+ * their original order within a section. The arrow keys and Enter index this
+ * array, so it must match what is on screen; a section the list doesn't draw
+ * is dropped so the keyboard can't land on an invisible row.
+ */
+export function orderForDisplay(results: SearchResult[]): SearchResult[] {
+  return SECTION_ORDER.flatMap((section) => results.filter((r) => r.section === section));
+}
+
 // ── Component ────────────────────────────────────────────────────────
 
 export default function CommandPalette({
@@ -85,16 +105,19 @@ export default function CommandPalette({
 }) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [dynamicResults, setDynamicResults] = useState<SearchResult[]>([]);
   const [loadingDynamic, setLoadingDynamic] = useState(false);
   const [pluginPages, setPluginPages] = useState<SearchResult[]>([]);
+  const { hasPermission } = useCurrentUser();
+  const pages = useMemo(() => pageResults(hasPermission), [hasPermission]);
 
   // Load installed plugin pages on mount
   useEffect(() => {
-    fetch(`${API_BASE}/plugins`)
+    apiFetch(`${API_BASE}/plugins`)
       .then(r => r.json())
       .then(data => {
         const pages: SearchResult[] = [];
@@ -105,7 +128,7 @@ export default function CommandPalette({
             icon: Activity,
             title: p.display_name || p.id,
             subtitle: `Installed · v${p.version}`,
-            path: `/plugin/${p.id}/dashboards`,
+            path: `/plugin/${p.id}`, // the plugin page opens its first tab
           });
           for (const d of p.dashboards || []) {
             pages.push({
@@ -114,7 +137,7 @@ export default function CommandPalette({
               icon: BarChart3,
               title: d.label || d.name,
               subtitle: p.display_name || p.id,
-              path: `/plugin/${p.id}/dashboards/${d.name}`,
+              path: `/plugin/${p.id}/${d.name}`, // PluginPage routes dashboards by name
             });
           }
         }
@@ -235,7 +258,7 @@ export default function CommandPalette({
 
     if (!q) {
       // Show core pages + installed plugins when empty
-      all = [...PAGES.slice(0, 6), ...pluginPages.filter(r => r.section === "Plugins")];
+      all = [...pages.slice(0, 6), ...pluginPages.filter(r => r.section === "Plugins")];
     } else {
       // Filter static results
       const matchStatic = (r: SearchResult) =>
@@ -244,16 +267,28 @@ export default function CommandPalette({
         (r.aliases && r.aliases.some(a => a.toLowerCase().includes(q)));
 
       all = [
-        ...PAGES.filter(matchStatic),
+        ...pages.filter(matchStatic),
         ...pluginPages.filter(matchStatic),
         ...HELP.filter(matchStatic),
         ...dynamicResults,
       ];
     }
 
-    setResults(all);
+    setResults(orderForDisplay(all));
     setSelectedIdx(0);
-  }, [query, dynamicResults]);
+  }, [query, dynamicResults, pages, pluginPages]);
+
+  // Keep the highlighted row in view as the arrow keys move it.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    // The first row scrolls to the very top so its section heading shows too.
+    if (selectedIdx === 0) {
+      list.scrollTop = 0;
+      return;
+    }
+    list.querySelector<HTMLElement>(`[data-idx="${selectedIdx}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [selectedIdx, results]);
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -299,7 +334,7 @@ export default function CommandPalette({
       <div className="fixed inset-0 bg-black/40 z-[60]" onClick={onClose} />
 
       {/* Palette */}
-      <div className="fixed top-[15%] left-1/2 -translate-x-1/2 w-[560px] max-h-[500px] bg-card border border-border rounded-xl shadow-2xl z-[60] flex flex-col overflow-hidden">
+      <div className="fixed top-[15%] left-1/2 -translate-x-1/2 w-[560px] max-h-[500px] bg-card border border-border rounded-lg shadow-2xl z-[60] flex flex-col overflow-hidden">
         {/* Search input */}
         <div className="flex items-center gap-3 px-4 h-12 border-b border-border shrink-0">
           <Search className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -312,13 +347,13 @@ export default function CommandPalette({
             placeholder="Search pages, plugins, datasets, annotations..."
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none font-body"
           />
-          <kbd className="h-5 px-1.5 rounded border border-border bg-background text-[10px] font-mono-deck text-muted-foreground flex items-center">
+          <kbd className="h-5 px-1.5 rounded-md border border-border bg-background text-[11px] font-mono-deck text-muted-foreground flex items-center">
             ESC
           </kbd>
         </div>
 
         {/* Results */}
-        <div className="flex-1 overflow-y-auto py-2">
+        <div ref={listRef} className="flex-1 overflow-y-auto py-2">
           {results.length === 0 && query.length > 0 && !loadingDynamic && (
             <div className="px-4 py-8 text-center text-sm text-muted-foreground">
               No results for "{query}"
@@ -340,7 +375,7 @@ export default function CommandPalette({
               <div key={section}>
                 <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
                   <SectionIcon className="w-3 h-3 text-muted-foreground" />
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-widest">
+                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest">
                     {section}
                   </span>
                 </div>
@@ -352,12 +387,18 @@ export default function CommandPalette({
                   return (
                     <button
                       key={result.id}
+                      data-idx={idx}
                       onClick={() => {
                         if (result.path) navigate(result.path);
                         else if (result.action) result.action();
                         onClose();
                       }}
-                      onMouseEnter={() => setSelectedIdx(idx)}
+                      // mousemove, not mouseenter: when the arrow keys scroll the list,
+                      // rows slide under a resting pointer and fire mouseenter, which
+                      // stole the highlight and pulled the list back up.
+                      onMouseMove={() => {
+                        if (idx !== selectedIdx) setSelectedIdx(idx);
+                      }}
                       className={cn(
                         "w-full flex items-center gap-3 px-4 py-2 text-left transition-colors",
                         isSelected ? "bg-primary/10" : "hover:bg-secondary/50"
@@ -382,15 +423,15 @@ export default function CommandPalette({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 border-t border-border flex items-center gap-4 text-[10px] text-muted-foreground shrink-0">
+        <div className="px-4 py-2 border-t border-border flex items-center gap-4 text-[11px] text-muted-foreground shrink-0">
           <span className="flex items-center gap-1">
-            <kbd className="h-4 px-1 rounded border border-border bg-background font-mono-deck">↑↓</kbd> Navigate
+            <kbd className="h-4 px-1 rounded-md border border-border bg-background font-mono-deck">↑↓</kbd> Navigate
           </span>
           <span className="flex items-center gap-1">
-            <kbd className="h-4 px-1 rounded border border-border bg-background font-mono-deck">↵</kbd> Open
+            <kbd className="h-4 px-1 rounded-md border border-border bg-background font-mono-deck">↵</kbd> Open
           </span>
           <span className="flex items-center gap-1">
-            <kbd className="h-4 px-1 rounded border border-border bg-background font-mono-deck">ESC</kbd> Close
+            <kbd className="h-4 px-1 rounded-md border border-border bg-background font-mono-deck">ESC</kbd> Close
           </span>
         </div>
       </div>

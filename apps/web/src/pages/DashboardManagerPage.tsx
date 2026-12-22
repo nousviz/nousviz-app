@@ -6,6 +6,9 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { Plus, LayoutDashboard, Trash2, Pencil, Clock, Layers, Shield, X } from "lucide-react";
 import { AccessTab } from "@/components/access/AccessTab";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 interface UserDashboard {
   id: string;
@@ -49,31 +52,27 @@ export default function DashboardManagerPage() {
 
   return (
     <div className="max-w-[1200px] space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-2xl text-foreground">Dashboards</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Create custom dashboard views from plugin data, fusions, and custom widgets.
-          </p>
-        </div>
-        <Link
-          to="/dashboards/new"
-          className="h-9 px-4 rounded-md bg-primary text-sm text-primary-foreground font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          New Dashboard
-        </Link>
-      </div>
+      <PageHeader
+        description="Create custom dashboard views from plugin data, fusions, and custom widgets."
+        actions={
+          <Link
+            to="/dashboards/new"
+            className={buttonVariants({ variant: "primary", size: "md" })}
+          >
+            <Plus className="w-4 h-4" />
+            New Dashboard
+          </Link>
+        }
+      />
 
       {/* Dashboard grid */}
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => (
             <div key={i} className="bg-card rounded-lg border border-border p-5 animate-pulse">
-              <div className="h-4 w-32 bg-secondary rounded mb-3" />
-              <div className="h-3 w-48 bg-secondary rounded mb-4" />
-              <div className="h-3 w-20 bg-secondary rounded" />
+              <div className="h-4 w-32 bg-secondary rounded-md mb-3" />
+              <div className="h-3 w-48 bg-secondary rounded-md mb-4" />
+              <div className="h-3 w-20 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
@@ -86,7 +85,7 @@ export default function DashboardManagerPage() {
           </p>
           <Link
             to="/dashboards/new"
-            className="inline-flex h-9 px-4 rounded-md bg-primary text-sm text-primary-foreground font-body hover:bg-primary/90 transition-colors items-center gap-2"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             <Plus className="w-4 h-4" />
             Create Dashboard
@@ -110,21 +109,21 @@ export default function DashboardManagerPage() {
                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button
                     onClick={(e) => { e.stopPropagation(); navigate(`/dashboards/edit/${d.slug}`); }}
-                    className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+                    className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
                     title="Edit"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); setAccessSlug(d.slug); }}
-                    className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+                    className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
                     title="Access"
                   >
                     <Shield className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); setDeleteSlug(d.slug); }}
-                    className="p-1.5 rounded hover:bg-red-500/10 text-muted-foreground hover:text-danger-foreground transition-colors"
+                    className="p-1.5 rounded-md hover:bg-danger/10 text-muted-foreground hover:text-danger-foreground transition-colors"
                     title="Delete"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -134,7 +133,7 @@ export default function DashboardManagerPage() {
               {d.description && (
                 <p className="text-xs text-muted-foreground mb-3 line-clamp-2">{d.description}</p>
               )}
-              <div className="flex items-center gap-3 text-[10px] font-mono-deck text-muted-foreground">
+              <div className="flex items-center gap-3 text-[11px] font-mono-deck text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Layers className="w-3 h-3" />
                   {d.widget_count} widget{d.widget_count !== 1 ? "s" : ""}
@@ -184,13 +183,13 @@ export default function DashboardManagerPage() {
             <div className="flex items-center gap-2 justify-end">
               <button
                 onClick={() => setDeleteSlug(null)}
-                className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-secondary/80 transition-colors"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleDelete(deleteSlug)}
-                className="h-8 px-3 rounded-md bg-red-700 text-xs text-white font-body hover:bg-red-800 transition-colors"
+                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
                 Delete
               </button>

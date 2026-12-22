@@ -16,6 +16,8 @@
 import { AlertTriangle, RotateCw, Loader2 } from "lucide-react";
 import { useState } from "react";
 import SidebarLogo from "./SidebarLogo";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 interface LoadErrorScreenProps {
   /**
@@ -57,7 +59,7 @@ export default function LoadErrorScreen({ reason, onReload }: LoadErrorScreenPro
           <SidebarLogo collapsed={false} />
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
           <div className="flex flex-col items-center text-center space-y-3">
             <AlertTriangle className="w-8 h-8 text-warning-foreground" />
             <div className="space-y-1">
@@ -85,7 +87,7 @@ export default function LoadErrorScreen({ reason, onReload }: LoadErrorScreenPro
           <button
             onClick={handleReload}
             disabled={reloading}
-            className="w-full h-10 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}
           >
             {reloading ? (
               <>

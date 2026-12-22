@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 const API_BASE = "/api";
 
@@ -33,7 +35,7 @@ export function NotesButton({ count, onClick }: { count: number; onClick: () => 
   return (
     <button
       onClick={onClick}
-      className="h-9 px-3 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors relative"
+      className={cn(buttonVariants({ variant: "secondary", size: "md" }), "relative")}
       title="Page notes"
     >
       <MessageSquare className="h-4 w-4" />
@@ -147,7 +149,7 @@ export default function NotesPanel({
             <span className="font-display text-sm text-foreground">Notes</span>
             <span className="text-xs text-muted-foreground">({notes.length})</span>
           </div>
-          <button onClick={onClose} className="h-8 w-8 rounded-md hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={onClose} className={buttonVariants({ variant: "ghost", size: "icon" })}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -159,7 +161,7 @@ export default function NotesPanel({
             onChange={(e) => setNewNote(e.target.value)}
             placeholder="Add a note about what you're seeing..."
             rows={2}
-            className="w-full px-3 py-2 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body resize-none"
+            className={cn(inputVariants({ size: "area" }), "w-full resize-none")}
           />
           <div className="flex items-center justify-between mt-2">
             <button
@@ -172,7 +174,7 @@ export default function NotesPanel({
             <button
               onClick={handleCreate}
               disabled={!newNote.trim()}
-              className="h-7 px-3 rounded-md bg-primary text-primary-foreground text-xs font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               Add Note
             </button>
@@ -183,7 +185,7 @@ export default function NotesPanel({
                 type="date"
                 value={newDateStart}
                 onChange={(e) => setNewDateStart(e.target.value)}
-                className="h-7 px-2 rounded bg-background border border-border text-xs text-foreground flex-1"
+                className={cn(inputVariants({ size: "xs" }), "flex-1")}
                 placeholder="From"
               />
               <span className="text-xs text-muted-foreground">to</span>
@@ -191,7 +193,7 @@ export default function NotesPanel({
                 type="date"
                 value={newDateEnd}
                 onChange={(e) => setNewDateEnd(e.target.value)}
-                className="h-7 px-2 rounded bg-background border border-border text-xs text-foreground flex-1"
+                className={cn(inputVariants({ size: "xs" }), "flex-1")}
                 placeholder="To"
               />
             </div>
@@ -203,7 +205,7 @@ export default function NotesPanel({
           {loading ? (
             <div className="p-4 space-y-3">
               {[...Array(3)].map((_, i) => (
-                <div key={i} className="h-16 bg-secondary/30 rounded animate-pulse" />
+                <div key={i} className="h-16 bg-secondary/30 rounded-md animate-pulse" />
               ))}
             </div>
           ) : notes.length === 0 ? (
@@ -234,7 +236,7 @@ export default function NotesPanel({
                         <div className="flex items-center gap-2 mt-2 flex-wrap">
                           {note.date_start && (
                             <span className={cn(
-                              "text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-1",
+                              "text-[11px] px-1.5 py-0.5 rounded-full flex items-center gap-1",
                               relevant
                                 ? "bg-primary/10 text-primary"
                                 : "bg-secondary text-muted-foreground"
@@ -245,9 +247,9 @@ export default function NotesPanel({
                             </span>
                           )}
                           {note.pinned && (
-                            <span className="text-[10px] text-primary"><Pin className="w-2.5 h-2.5" /></span>
+                            <span className="text-[11px] text-primary"><Pin className="w-2.5 h-2.5" /></span>
                           )}
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             {new Date(note.created_at).toLocaleDateString()}
                           </span>
                         </div>
@@ -258,7 +260,7 @@ export default function NotesPanel({
                         <button
                           onClick={() => handleResolve(note.id, !note.resolved)}
                           className={cn(
-                            "h-6 w-6 rounded flex items-center justify-center transition-colors",
+                            "h-6 w-6 rounded-md flex items-center justify-center transition-colors",
                             note.resolved ? "text-success-foreground" : "text-muted-foreground hover:opacity-80"
                           )}
                           title={note.resolved ? "Unresolve" : "Mark resolved"}
@@ -268,7 +270,7 @@ export default function NotesPanel({
                         <button
                           onClick={() => handlePin(note.id, !note.pinned)}
                           className={cn(
-                            "h-6 w-6 rounded flex items-center justify-center transition-colors",
+                            "h-6 w-6 rounded-md flex items-center justify-center transition-colors",
                             note.pinned ? "text-primary" : "text-muted-foreground hover:text-primary"
                           )}
                           title={note.pinned ? "Unpin" : "Pin"}
@@ -277,7 +279,7 @@ export default function NotesPanel({
                         </button>
                         <button
                           onClick={() => handleDelete(note.id)}
-                          className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
+                          className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>

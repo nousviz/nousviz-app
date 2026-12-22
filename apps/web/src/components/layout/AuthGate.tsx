@@ -12,6 +12,9 @@ import {
   clearPluginLoaderFailure,
 } from "@/widgets/plugin-components";
 import ForgotPasswordModal from "@/components/auth/ForgotPasswordModal";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
+import { inputVariants } from "@/components/ui/Input";
 
 const API = "/api/auth";
 const TOKEN_KEY = "nousviz_auth_token";
@@ -321,7 +324,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
             <SidebarLogo collapsed={false} />
           </div>
 
-          <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+          <div className="bg-card border border-border rounded-lg p-6 space-y-4">
             <div className="text-center">
               <UserPlus className="w-5 h-5 text-primary mx-auto mb-2" />
               <h2 className="font-display text-base text-foreground">Create Admin Account</h2>
@@ -334,7 +337,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Name (optional)"
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
               <input
                 type="email"
@@ -342,14 +345,14 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
                 onChange={(e) => { setEmail(e.target.value); setError(""); }}
                 placeholder="Email"
                 autoFocus
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setError(""); }}
                 placeholder="Password (8+ characters)"
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
               <input
                 type="password"
@@ -357,7 +360,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
                 onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
                 onKeyDown={(e) => e.key === "Enter" && handleRegister()}
                 placeholder="Confirm password"
-                className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
               />
             </div>
 
@@ -384,7 +387,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           <SidebarLogo collapsed={false} />
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-6 space-y-4">
+        <div className="bg-card border border-border rounded-lg p-6 space-y-4">
           <div className="text-center">
             <Lock className="w-5 h-5 text-muted-foreground mx-auto mb-2" />
             <h2 className="font-display text-base text-foreground">Sign In</h2>
@@ -400,7 +403,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
                 onChange={(e) => { setEmail(e.target.value); setError(""); }}
                 placeholder="Email"
                 autoFocus
-                className="w-full h-10 pl-10 pr-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "lg" }), "w-full pl-10 pr-4")}
               />
             </div>
             <input
@@ -409,7 +412,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
               onChange={(e) => { setPassword(e.target.value); setError(""); }}
               onKeyDown={(e) => e.key === "Enter" && handleLogin()}
               placeholder="Password"
-              className="w-full h-10 px-4 rounded-lg bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "lg" }), "w-full")}
             />
           </div>
 
@@ -418,7 +421,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           <button
             onClick={handleLogin}
             disabled={loading || !password || !email}
-            className="w-full h-10 rounded-lg bg-primary text-primary-foreground text-sm font-medium flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Sign In <ArrowRight className="w-4 h-4" /></>}
           </button>

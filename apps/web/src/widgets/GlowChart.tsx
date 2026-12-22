@@ -3,6 +3,7 @@ import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
+import { AXIS_TICK, GRID_PROPS } from "./chartStyle";
 import { cn } from "@/lib/utils";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -99,7 +100,7 @@ export default function GlowChart({
                   key={p.value}
                   onClick={() => onPeriodChange?.(p.value)}
                   className={cn(
-                    "px-3 py-1 rounded-md text-[10px] font-mono uppercase tracking-wider transition-colors",
+                    "px-3 py-1 rounded-md text-[11px] font-mono uppercase tracking-wider transition-colors",
                     activePeriod === p.value
                       ? "bg-card text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -118,7 +119,7 @@ export default function GlowChart({
                   key={g}
                   onClick={() => onGranularityChange?.(g)}
                   className={cn(
-                    "px-2.5 py-1 rounded-md text-[10px] font-mono capitalize transition-colors",
+                    "px-2.5 py-1 rounded-md text-[11px] font-mono capitalize transition-colors",
                     activeGranularity === g
                       ? "bg-card text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -139,7 +140,7 @@ export default function GlowChart({
           return (
             <label key={m.key} className="flex items-center gap-2 cursor-pointer select-none group">
               <div className={cn(
-                "w-4 h-4 rounded border-2 flex items-center justify-center transition-all",
+                "w-4 h-4 rounded-md border-2 flex items-center justify-center transition-all",
                 active
                   ? "border-transparent"
                   : "border-muted-foreground/30 group-hover:border-muted-foreground/50"
@@ -164,7 +165,7 @@ export default function GlowChart({
       {/* Chart */}
       <div className="relative" style={{ height }}>
         {/* Glow backdrop */}
-        <div className="absolute inset-0 rounded-xl overflow-hidden">
+        <div className="absolute inset-0 rounded-lg overflow-hidden">
           <div className="absolute bottom-0 left-0 right-0 h-[60%] bg-gradient-to-t from-[hsl(var(--card))]/80 to-transparent" />
         </div>
 
@@ -187,22 +188,17 @@ export default function GlowChart({
                 </feMerge>
               </filter>
             </defs>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              stroke="hsl(var(--border))"
-              strokeOpacity={0.4}
-              vertical={false}
-            />
+            <CartesianGrid {...GRID_PROPS} />
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))", fontFamily: "var(--font-mono-deck)" }}
+              tick={AXIS_TICK}
               tickFormatter={formatX}
               axisLine={{ stroke: "hsl(var(--border))", strokeOpacity: 0.5 }}
               tickLine={false}
               dy={8}
             />
             <YAxis
-              tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))", fontFamily: "var(--font-mono-deck)" }}
+              tick={AXIS_TICK}
               tickFormatter={formatY}
               axisLine={false}
               tickLine={false}
@@ -258,10 +254,10 @@ export default function GlowChart({
             <div key={s.key} className="bg-card/50 rounded-lg border border-border/50 p-3">
               <div className="flex items-center gap-2 mb-1.5">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color, boxShadow: `0 0 6px ${s.color}60` }} />
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wider">{s.label}</span>
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wider">{s.label}</span>
               </div>
               <p className="text-lg font-display font-bold">{formatY(s.last)}</p>
-              <p className={cn("text-[10px] font-mono",
+              <p className={cn("text-[11px] font-mono",
                 s.change > 0 ? "text-success-foreground" : s.change < 0 ? "text-danger-foreground" : "text-muted-foreground"
               )}>
                 {s.change > 0 ? "▲" : s.change < 0 ? "▼" : "→"} {Math.abs(s.change).toFixed(1)}% vs prior

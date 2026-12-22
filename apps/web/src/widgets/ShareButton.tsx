@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import { Share2, Link2, Lock, Check, X, Copy, Clock, Trash2, Plus, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 interface ExistingShare {
   share_id: string;
@@ -165,7 +167,7 @@ export default function ShareButton() {
       </button>
       {/* Active shares indicator dot */}
       {existing.length > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-blue-500 border-2 border-background" />
+        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-info border-2 border-background" />
       )}
 
       {open && (
@@ -218,13 +220,13 @@ export default function ShareButton() {
                           type="text"
                           readOnly
                           value={`${window.location.origin}/shared/${share.share_id}`}
-                          className="flex-1 h-7 px-2 rounded bg-background border border-border text-[11px] font-mono-deck text-foreground"
+                          className={cn(inputVariants({ size: "xs" }), "flex-1 font-mono-deck")}
                         />
                         <button
                           onClick={() => handleCopy(`/shared/${share.share_id}`)}
                           className={cn(
-                            "h-7 px-2 rounded text-[11px] flex items-center gap-1 transition-colors",
-                            copied ? "bg-green-500/15 text-success-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
+                            "h-7 px-2 rounded-md text-[11px] flex items-center gap-1 transition-colors",
+                            copied ? "bg-success/15 text-success-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
                           )}
                         >
                           <Copy className="w-3 h-3" />
@@ -232,7 +234,7 @@ export default function ShareButton() {
                         </button>
                         <button
                           onClick={() => handleRevoke(share.share_id, share.access_count)}
-                          className="h-7 w-7 rounded bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-danger-foreground transition-colors"
+                          className={buttonVariants({ variant: "danger", size: "icon" })}
                           title="Revoke this link"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -247,21 +249,21 @@ export default function ShareButton() {
                             value={editTitle}
                             onChange={e => setEditTitle(e.target.value)}
                             placeholder="Title"
-                            className="w-full h-7 px-2 rounded bg-background border border-border text-xs text-foreground"
+                            className={cn(inputVariants({ size: "xs" }), "w-full")}
                           />
                           <input
                             type="text"
                             value={editNotes}
                             onChange={e => setEditNotes(e.target.value)}
                             placeholder="Add a note (e.g. For Q2 board review)"
-                            className="w-full h-7 px-2 rounded bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground"
+                            className={cn(inputVariants({ size: "xs" }), "w-full")}
                           />
                           <button
                             onClick={() => handleSaveEdit(share.share_id)}
                             disabled={saving || saved}
                             className={cn(
-                              "h-7 px-3 rounded text-[11px] transition-colors disabled:opacity-70",
-                              saved ? "bg-green-500/15 text-success-foreground" : "bg-primary text-primary-foreground hover:bg-primary/90"
+                              "h-7 px-3 rounded-md text-[11px] transition-colors disabled:opacity-70",
+                              saved ? "bg-success/15 text-success-foreground" : "bg-primary text-primary-foreground hover:bg-primary/90"
                             )}
                           >
                             {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}
@@ -270,9 +272,9 @@ export default function ShareButton() {
                           {/* Access log */}
                           {accessLog.length > 0 && (
                             <div className="space-y-1 pt-1">
-                              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Recent access</p>
+                              <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">Recent access</p>
                               {accessLog.slice(0, 5).map((entry, i) => (
-                                <div key={i} className="flex items-center justify-between text-[10px]">
+                                <div key={i} className="flex items-center justify-between text-[11px]">
                                   <span className={entry.success ? "text-success-foreground" : "text-danger-foreground"}>
                                     {entry.success ? "✓" : "✗"} {entry.ip_address || "unknown"}
                                   </span>
@@ -284,7 +286,7 @@ export default function ShareButton() {
                             </div>
                           )}
                           {accessLog.length === 0 && (
-                            <p className="text-[10px] text-muted-foreground">No access yet</p>
+                            <p className="text-[11px] text-muted-foreground">No access yet</p>
                           )}
                         </div>
                       )}
@@ -294,7 +296,7 @@ export default function ShareButton() {
 
                 <button
                   onClick={() => setMode("create")}
-                  className="w-full h-8 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 transition-colors"
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "w-full")}
                 >
                   <Plus className="w-3 h-3" /> Create new link
                 </button>
@@ -332,7 +334,7 @@ export default function ShareButton() {
                     type="checkbox"
                     checked={usePassword}
                     onChange={(e) => setUsePassword(e.target.checked)}
-                    className="rounded"
+                    className="rounded-md"
                   />
                   <Lock className="w-3 h-3 text-muted-foreground" />
                   <span className="text-muted-foreground">Password protect</span>
@@ -344,7 +346,7 @@ export default function ShareButton() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password..."
-                    className="w-full h-8 px-3 rounded-md bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className={cn(inputVariants({ size: "sm" }), "w-full")}
                   />
                 )}
 
@@ -353,7 +355,7 @@ export default function ShareButton() {
                   <select
                     value={expireHours}
                     onChange={(e) => setExpireHours(Number(e.target.value))}
-                    className="h-8 px-2 rounded-md bg-background border border-border text-xs text-foreground flex-1"
+                    className={cn(inputVariants({ size: "sm" }), "flex-1")}
                   >
                     <option value={24}>Expires in 1 day</option>
                     <option value={168}>Expires in 7 days</option>
@@ -365,7 +367,7 @@ export default function ShareButton() {
                 <button
                   onClick={handleCreate}
                   disabled={creating || (usePassword && !password)}
-                  className="w-full h-9 rounded-md bg-primary text-primary-foreground text-xs font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+                  className={cn(buttonVariants({ variant: "primary", size: "md" }), "w-full")}
                 >
                   {creating ? "Creating..." : "Generate Link"}
                 </button>
@@ -390,13 +392,13 @@ export default function ShareButton() {
                     type="text"
                     readOnly
                     value={`${window.location.origin}${result.url}`}
-                    className="flex-1 h-8 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+                    className={cn(inputVariants({ size: "sm" }), "flex-1 font-mono-deck")}
                   />
                   <button
                     onClick={() => handleCopy(result.url)}
                     className={cn(
                       "h-8 px-3 rounded-md text-xs flex items-center gap-1 transition-colors",
-                      copied ? "bg-green-500/15 text-success-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
+                      copied ? "bg-success/15 text-success-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
                     )}
                   >
                     <Copy className="w-3 h-3" />
@@ -405,13 +407,13 @@ export default function ShareButton() {
                 </div>
 
                 {result.has_password && (
-                  <p className="text-[10px] text-warning-foreground flex items-center gap-1">
+                  <p className="text-[11px] text-warning-foreground flex items-center gap-1">
                     <Lock className="w-2.5 h-2.5" />
                     Password required to access
                   </p>
                 )}
 
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Anyone with this link can view the dashboard without logging in.
                 </p>
               </div>

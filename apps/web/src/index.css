@@ -37,7 +37,7 @@ html {
     --border: 240 6% 90%;
     --input: 240 5% 93%;
     --ring: 210 100% 45%;
-    --radius: 0.75rem;
+    --radius: 0.625rem; /* Phase 2: was 0.75rem. Cards 10px, controls 8px */
     --sidebar-background: 240 5% 96%;
     --sidebar-foreground: 240 10% 10%;
     --sidebar-primary: 210 100% 45%;
@@ -59,11 +59,13 @@ html {
     --warning-foreground: 23 83% 31%; /* amber-800 */
     --danger: 0 84% 60%;              /* red-500 */
     --danger-foreground: 0 74% 42%;   /* red-700 */
-    --sidebar-w: 224px;
+    --sidebar-w: 240px;  /* Phase 2: was 224px; fits most plugin names on one line */
     --topbar-h: 56px;
-    /* Font family tokens */
-    --font-display: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
-    --font-body: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
+    /* Font family tokens. Phase 2 refresh: one typeface (Inter) in every
+       theme; before, Sovereign used Manrope + Inter and the rest Instrument
+       Sans, so the app looked different per theme. */
+    --font-display: 'Inter Variable', 'Inter', system-ui, sans-serif;
+    --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
   }
 
   /* ── Dark mode ──────────────────────────────────────────── */
@@ -134,7 +136,7 @@ html {
     --border:      220 12% 28% / 0.15; /* outline-variant at 15% — ghost border rule */
     --input:       240 4% 17%;
     --ring:        214 100% 82%;
-    --radius:      0.75rem;
+    --radius:      0.625rem; /* Phase 2: was 0.75rem */
 
     /* Sidebar — surface-container-low */
     --sidebar-background: 240 4% 11%;  /* #1b1b1e */
@@ -145,10 +147,6 @@ html {
     --sidebar-accent-foreground: 220 14% 91%;
     --sidebar-border:     220 12% 28% / 0.10;
     --sidebar-ring:       214 100% 82%;
-
-    /* Font family override — Manrope display + Inter body */
-    --font-display: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
-    --font-body:    'Inter Variable', 'Inter', system-ui, sans-serif;
   }
 }
 
@@ -160,6 +158,13 @@ html {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-body);
   }
+  /* Phase 2: every control shows where keyboard focus is, in the theme's
+     ring colour. :where() has no specificity, so controls with their own
+     focus style (Button, Input) keep it. */
+  :where(a, button, [role="button"], [role="tab"], summary, input, select, textarea):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
   /* P232: digits of equal width in tables, so number columns line up. */
   td, th {
     font-variant-numeric: tabular-nums;
@@ -169,13 +174,8 @@ html {
 @layer utilities {
   .font-display {
     font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.03em;
-  }
-  /* Keep the original weight/tracking when not in sovereign palette */
-  :root:not(.palette-sovereign) .font-display {
     font-weight: 600;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.015em;
   }
   .font-body {
     font-family: var(--font-body);
