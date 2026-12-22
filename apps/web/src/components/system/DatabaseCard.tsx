@@ -57,7 +57,7 @@ function Figure({ label, value, sub, pct, tone }: {
         : <p className={cn("text-sm font-semibold mt-0.5", colour)}>{value}</p>}
       {value !== null && has(pct) && (
         <div className="h-1 rounded-full bg-secondary mt-1 overflow-hidden" aria-hidden="true">
-          <div className={cn("h-full", tone === "bad" ? "bg-red-500" : tone === "warn" ? "bg-amber-500" : "bg-emerald-500")}
+          <div className={cn("h-full", tone === "bad" ? "bg-danger" : tone === "warn" ? "bg-warning" : "bg-success")}
                style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
         </div>
       )}

@@ -20,6 +20,7 @@ import { RefreshCw, HardDrive, Cpu, Database, AlertTriangle, ChevronDown, Chevro
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import FindingsPanel from "./FindingsPanel";
+import DatabaseCard, { type DatabaseStat } from "./DatabaseCard";
 import { buttonVariants } from "@/components/ui/Button";
 
 // ── Response shape (matches the backend ResourcesResponse model) ─────
