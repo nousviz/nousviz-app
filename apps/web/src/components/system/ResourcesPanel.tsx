@@ -6,10 +6,11 @@
  *   1. Refresh + collected_at
  *   2. Server stat cards (disk, memory, swap, load, uptime)
  *   3. Postgres summary row
- *   4. Plugins panel (sortable)
- *   5. Tables panel (sortable)
- *   6. Syncs panel (sortable; default desc on cpu_load_pct_estimate)
- *   7. Largest indexes panel
+ *   4. Databases: every database on the Connections page (P237)
+ *   5. Plugins panel (sortable)
+ *   6. Tables panel (sortable)
+ *   7. Syncs panel (sortable; default desc on cpu_load_pct_estimate)
+ *   8. Largest indexes panel
  *
  * No diagnostic rules / findings list yet — that's B272 in v0.9.11.14.
  */
@@ -94,6 +95,7 @@ interface ResourcesResponse {
   plugins: PluginStat[];
   syncs: SyncStat[];
   indexes_largest: IndexStat[];
+  databases?: DatabaseStat[];
 }
 
 // ── Color thresholds ────────────────────────────────────────────────
@@ -483,6 +485,15 @@ export default function ResourcesPanel() {
           />
         </div>
       </Section>
+
+      {/* Connected databases (P237) */}
+      {(data.databases ?? []).length > 0 && (
+        <Section title="Databases" count={data.databases!.length} defaultOpen>
+          <div className="space-y-3">
+            {data.databases!.map(d => <DatabaseCard key={d.id} db={d} />)}
+          </div>
+        </Section>
+      )}
 
       {/* Detail tables — collapsed by default to reduce noise.
           Operator opens what they need to investigate. The lead-summary

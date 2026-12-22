@@ -84,6 +84,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - No plugin changes needed: plugin screens get React and the host
     helpers from `window.NousViz`, which the app frame still publishes at
     start.
+### Added
+
+- **System → Resources shows every connected database.** Each ClickHouse,
+  MySQL or Postgres database on the Connections page has a card with its
+  memory against its limit, data size, disk, running queries, how often it
+  ran out of memory or refused a request since it started, and its largest
+  tables. A figure the database doesn't give shows "not available". One that
+  is down, slow or refuses the sign-in says so and doesn't hold up the page.
+  (P237)
+  - A new engine added by a utility plugin appears once its driver has
+    `resources()`.
+  - `GET /api/system/resources` has a new `databases` list. The other fields
+    are unchanged.
 
 ### Fixed
 
