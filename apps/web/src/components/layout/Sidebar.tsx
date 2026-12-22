@@ -20,20 +20,24 @@ import {
   Users,
   Shield,
   ChevronLeft,
-  BookOpen,
   FileText,
   Share2,
-  Terminal,
-  Download,
   Layers,
-  Code,
   HardDrive,
+  Sun,
+  Moon,
 } from "lucide-react";
 
 // Icon resolution (P21) lives in lib/pluginIcons, shared with PluginAvatar.
 import { cn } from "@/lib/utils";
 import PluginAvatar from "@/components/plugins/PluginAvatar";
 import SidebarLogo from "./SidebarLogo";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { useTheme } from "@/hooks/useTheme";
+import { useCompactNumbers } from "@/hooks/useCompactNumbers";
+import { modeOf } from "@/lib/themeMode";
+
+const FOOTER_BUTTON = "h-8 w-8 rounded-md flex items-center justify-center transition-colors";
 
 // ── Nav primitives ───────────────────────────────────────────────────
 
@@ -324,6 +328,9 @@ function _defaultNav(slug: string, name: string): NavEntry[] {
 export default function Sidebar({ open, collapsed = false, onClose, onToggleCollapse }: { open: boolean; collapsed?: boolean; onClose: () => void; onToggleCollapse?: () => void }) {
   const location = useLocation();
   const { hasPermission } = useCurrentUser();
+  const { palette, toggleTheme } = useTheme();
+  const { compact, toggle: toggleCompact } = useCompactNumbers();
+  const isDark = modeOf(palette) === "dark";
   const queryClient = useQueryClient();
 
   // v0.10.0.15: plugin + health fetches go through TanStack Query so they
@@ -416,30 +423,15 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
           <NavItem to="/annotations" icon={<MessageSquareText className="w-4 h-4" />} label="Annotations" />
         </NavSection>
 
-        {/* Plugins — installed user-facing instances (excludes utilities) */}
-        {plugins.filter(p => !p.isUtility).length > 0 && (
-          <NavSection label="Your Plugins">
-            {plugins.filter(p => !p.isUtility).map((plugin) => (
-              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
-            ))}
-          </NavSection>
-        )}
-
-        {/* Plugins — discovery & management */}
-        <NavSection label="Plugins">
-          <NavItem to="/marketplace" icon={<Store className="w-4 h-4" />} label="Marketplace" />
-          <NavItem to="/install-plugin" icon={<Download className="w-4 h-4" />} label="Install Plugin" />
+        {/* Plugins — installed user-facing instances (excludes utilities),
+            then "Installed", the page that manages every plugin. Always shown,
+            so Installed stays reachable before any plugin is installed. */}
+        <NavSection label="Your Plugins">
+          {plugins.filter(p => !p.isUtility).map((plugin) => (
+            <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
+          ))}
           <NavItem to="/plugins" icon={<Puzzle className="w-4 h-4" />} label="Installed" onPrefetch={prefetchPluginsList} />
         </NavSection>
-
-        {/* Utilities — installed platform services, separate from user-facing plugins */}
-        {plugins.filter(p => p.isUtility).length > 0 && (
-          <NavSection label="Utilities">
-            {plugins.filter(p => p.isUtility).map((plugin) => (
-              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
-            ))}
-          </NavSection>
-        )}
 
         {/* Data — v1.0 unified explorer. Replaces the separate Connections
             + Datasets entries; both pages still exist (for credential
@@ -459,8 +451,16 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
             hint="Manage database credentials and health. Browsing happens in Explorer."
           />
           <NavItem to="/analytics" icon={<Activity className="w-4 h-4" />} label="Usage" />
-          <NavItem to="/shares" icon={<Share2 className="w-4 h-4" />} label="Shared Links" badge={activeShares > 0 ? String(activeShares) : undefined} />
         </NavSection>
+
+        {/* Utilities — installed platform services, separate from user-facing plugins */}
+        {plugins.filter(p => p.isUtility).length > 0 && (
+          <NavSection label="Utilities">
+            {plugins.filter(p => p.isUtility).map((plugin) => (
+              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
+            ))}
+          </NavSection>
+        )}
 
         {/* System — operator observability: health, resources, jobs, logs, permissions, users.
             Order MUST match SystemTabBar.SYSTEM_TABS so the sidebar and tab strip never disagree.
@@ -487,51 +487,100 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
           )}
         </NavSection>
 
-        <NavSection label="Resources">
-          {/* B252 (v0.9.10.0.2): /docs is active for /docs and /docs/<slug>
-              but NOT for /docs/api (which is its own sibling nav item).
-              Without notMatching, both items lit up on /docs/api. */}
-          <NavItem
-            to="/docs"
-            icon={<BookOpen className="w-4 h-4" />}
-            label="Docs"
-            notMatching={["/docs/api"]}
-          />
-          <NavItem to="/docs/api" icon={<Code className="w-4 h-4" />} label="API Docs" />
-          {/* B230: Admin CLI requires superadmin (admin.cli permission) */}
-          {hasPermission("admin.cli") && (
-            <NavItem to="/admin/cli" icon={<Terminal className="w-4 h-4" />} label="Admin CLI" />
-          )}
-        </NavSection>
       </nav>
 
       {/* Scroll fade — hint that nav scrolls */}
       <div className="h-6 bg-gradient-to-t from-sidebar to-transparent shrink-0 -mt-6 pointer-events-none relative z-10" />
 
-      {/* Footer — settings + collapse */}
-      <div className={cn("py-2 border-t border-sidebar-border shrink-0 space-y-0.5 bg-sidebar", collapsed ? "px-1" : "px-2")}>
-        <NavLink
-          to="/settings"
-          title="Settings"
-          className={({ isActive }) => cn(
-            "flex items-center gap-3 py-1.5 rounded-md text-xs transition-colors overflow-hidden",
-            collapsed ? "px-2 justify-center" : "px-3",
-            isActive
-              ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
-          )}
+      {/* Footer: Settings, Marketplace, Shared links, number format,
+          light/dark and minimize, as one row of icons (a column when the sidebar is
+          minimized). Each has a tooltip. */}
+      <div className={cn(
+        "py-2 border-t border-sidebar-border shrink-0 bg-sidebar flex gap-1",
+        collapsed ? "px-1 flex-col items-center" : "px-2 items-center",
+      )}>
+        <Tooltip label="Settings" side={collapsed ? "right" : "top"} align="start">
+          <NavLink
+            to="/settings"
+            aria-label="Settings"
+            className={({ isActive }) => cn(
+              FOOTER_BUTTON,
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            <Settings className="w-4 h-4" />
+          </NavLink>
+        </Tooltip>
+        <Tooltip label="Marketplace" side={collapsed ? "right" : "top"}>
+          <NavLink
+            to="/marketplace"
+            aria-label="Marketplace"
+            className={({ isActive }) => cn(
+              FOOTER_BUTTON,
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            <Store className="w-4 h-4" />
+          </NavLink>
+        </Tooltip>
+        <Tooltip label={activeShares > 0 ? `Shared links (${activeShares} active)` : "Shared links"} side={collapsed ? "right" : "top"}>
+          <NavLink
+            to="/shares"
+            aria-label={activeShares > 0 ? `Shared links, ${activeShares} active` : "Shared links"}
+            className={({ isActive }) => cn(
+              FOOTER_BUTTON, "relative",
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            <Share2 className="w-4 h-4" />
+            {activeShares > 0 && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-info pointer-events-none" />
+            )}
+          </NavLink>
+        </Tooltip>
+        <Tooltip label={compact ? "Show full numbers (1,234,567)" : "Show short numbers (1.2M)"} side={collapsed ? "right" : "top"}>
+          <button
+            onClick={toggleCompact}
+            aria-label="Short numbers"
+            aria-pressed={compact}
+            className={cn(
+              FOOTER_BUTTON, "font-mono-deck text-[11px] font-semibold tracking-tight",
+              compact
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            1K
+          </button>
+        </Tooltip>
+        <Tooltip label={isDark ? "Switch to light" : "Switch to dark"} side={collapsed ? "right" : "top"}>
+          <button
+            onClick={toggleTheme}
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            className={cn(FOOTER_BUTTON, "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </Tooltip>
+        <Tooltip
+          label={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+          side={collapsed ? "right" : "top"}
+          className={cn("hidden md:inline-flex", !collapsed && "ml-auto")}
         >
-          <Settings className="w-3.5 h-3.5 shrink-0" />
-          {!collapsed && <span className="flex-1 font-body">Settings</span>}
-        </NavLink>
-        <button
-          onClick={onToggleCollapse}
-          className={cn("hidden md:flex w-full items-center gap-3 py-1.5 rounded-md text-xs text-muted-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors", collapsed ? "px-2 justify-center" : "px-3")}
-          title={collapsed ? "Expand sidebar" : "Minimize sidebar"}
-        >
-          <ChevronLeft className={cn("w-3.5 h-3.5 transition-transform", collapsed && "rotate-180")} />
-          {!collapsed && <span className="flex-1 font-body text-left">Minimize</span>}
-        </button>
+          <button
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+            className={cn(FOOTER_BUTTON, "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}
+          >
+            <ChevronLeft className={cn("w-4 h-4 transition-transform", collapsed && "rotate-180")} />
+          </button>
+        </Tooltip>
       </div>
     </aside>
     </>

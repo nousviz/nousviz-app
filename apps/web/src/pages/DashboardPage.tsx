@@ -23,6 +23,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useCompactNumbers, fmtNumber } from "@/hooks/useCompactNumbers";
 import { readRecentPages } from "@/lib/recentPages";
 import { APP_PAGES, type AppPage } from "@/lib/navigation";
 import { resolveIcon } from "@/lib/pluginIcons";
@@ -209,6 +210,8 @@ export default function DashboardPage() {
   const [showActivity, setShowActivity] = useState(false);
 
   const { effective: currentUser, hasPermission } = useCurrentUser();
+  // Follows the short/full numbers switch (sidebar footer, Settings).
+  const { compact: compactNumbers } = useCompactNumbers();
   const isAdmin = hasPermission("system.audit");
   const canSeeJobs = hasPermission("jobs.read");
   const { data: pluginsData } = useApiQuery<{ plugins?: HomePlugin[] }>(["plugins", "list"], "/api/plugins", { staleTime: 60_000 });
@@ -405,7 +408,7 @@ export default function DashboardPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm text-foreground">{d.display_name || d.plugin_id}</span>
                         <span className="block text-xs text-muted-foreground tabular-nums">
-                          {(d.total_rows ?? 0).toLocaleString()} rows · {d.tables ?? 0} tables
+                          {fmtNumber(d.total_rows ?? 0, compactNumbers)} rows · {d.tables ?? 0} tables
                         </span>
                       </span>
                       {d.last_sync && (

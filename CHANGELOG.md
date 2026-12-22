@@ -8,6 +8,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Changed
 
+- **The shell is arranged by how often you use each part.** Nothing new,
+  the same items placed better.
+  - Sidebar footer: one row of icons with tooltips (a column when the
+    sidebar is minimized): Settings, Marketplace (moved from the old
+    Plugins section), Shared links (moved from the Data section; a dot when links
+    are active), short/full numbers (1.2M or
+    1,234,567, the setting that was only in Settings), light/dark, and
+    Minimize.
+  - The light/dark switch goes back to the last palette you used in that
+    mode: Nord → Light → Dark lands on Nord again, not on Sovereign. The
+    Light and Dark buttons in Settings do the same, and Ctrl/Cmd+K offers
+    "Switch to light/dark theme".
+  - Sidebar order: Dashboards, Your Plugins (ending with Installed, the
+    page that manages them), Data, then Utilities and System. The Plugins
+    section is gone: Marketplace is in the footer, Installed in Your
+    Plugins. The Resources section is gone: Docs,
+    API reference and Admin CLI are in the new Help menu (?) in the top
+    bar, with NousViz on GitHub (moved there from the account menu) and the
+    version. "Install Plugin" left the sidebar; Installed and Marketplace
+    have an "Install from Git" button.
+  - Top bar: Share sits next to the page title and shows only on plugin
+    pages, instead of a greyed-out icon elsewhere. On the right: Notes,
+    Search, Help, System status and Account.
+  - The Help, System status and account menus close on Escape or a click
+    outside.
 - **Home is reordered around what you need today.** It used to open with
   one large banner per late sync and a grid of system checks.
   - Needs attention: one list of late syncs, alerts that fired in the

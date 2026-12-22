@@ -21,6 +21,8 @@ import {
   Plus,
   UserPlus,
   Link2,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
@@ -29,6 +31,8 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useToast } from "@/components/ui/Toast";
 import { readRecentPages } from "@/lib/recentPages";
 import { copyText } from "@/lib/clipboard";
+import { useTheme } from "@/hooks/useTheme";
+import { modeOf } from "@/lib/themeMode";
 
 const API_BASE = "/api";
 
@@ -87,7 +91,7 @@ interface ActionDef extends Omit<SearchResult, "section"> {
 
 function actionResults(
   hasPermission: (permission: string) => boolean,
-  run: { openNotes?: () => void; copyLink: () => void },
+  run: { openNotes?: () => void; copyLink: () => void; toggleTheme: () => void; isDark: boolean },
 ): SearchResult[] {
   const all: ActionDef[] = [
     { id: "a-dashboard",  icon: LayoutDashboard,   title: "Create a dashboard",       path: "/dashboards/new",       permission: "dashboards.write",  aliases: ["new dashboard", "build"] },
@@ -95,6 +99,7 @@ function actionResults(
     { id: "a-annotation", icon: MessageSquareText, title: "Add an annotation",        path: "/annotations?new=1",    permission: "annotations.write", aliases: ["new annotation", "mark event"] },
     { id: "a-note",       icon: StickyNote,        title: "Add a note to this page",  action: run.openNotes,                                       aliases: ["new note", "comment"] },
     { id: "a-link",       icon: Link2,             title: "Copy link to this page",   action: run.copyLink,                                        aliases: ["url", "copy"] },
+    { id: "a-theme",      icon: run.isDark ? Sun : Moon, title: run.isDark ? "Switch to light theme" : "Switch to dark theme", action: run.toggleTheme, aliases: ["theme", "dark mode", "light mode", "appearance"] },
     { id: "a-connection", icon: Database,          title: "Add a database connection", path: "/connections",         permission: "connections.write", aliases: ["new connection", "mysql", "postgres", "clickhouse"] },
     { id: "a-install",    icon: Plus,              title: "Install a plugin",         path: "/marketplace",          permission: "plugins.install",   aliases: ["add plugin", "marketplace"] },
     { id: "a-invite",     icon: UserPlus,          title: "Invite a user",            path: "/system/users?invite=1", permission: "users.manage",     aliases: ["add user", "new user", "team"] },
@@ -156,17 +161,21 @@ export default function CommandPalette({
   const [pluginPages, setPluginPages] = useState<SearchResult[]>([]);
   const { hasPermission, effective: currentUser } = useCurrentUser();
   const pages = useMemo(() => pageResults(hasPermission), [hasPermission]);
+  const { palette, toggleTheme } = useTheme();
+  const isDark = modeOf(palette) === "dark";
   const actions = useMemo(
     () =>
       actionResults(hasPermission, {
         openNotes: onOpenNotes,
+        toggleTheme,
+        isDark,
         copyLink: async () => {
           const ok = await copyText(window.location.href);
           if (ok) toast.success("Link copied", "People need a NousViz account to open it. To share outside NousViz, use Share.");
           else toast.error("Couldn't copy the link", "Copy it from the address bar instead.");
         },
       }),
-    [hasPermission, onOpenNotes, toast],
+    [hasPermission, onOpenNotes, toast, toggleTheme, isDark],
   );
   // Recent pages are read when the palette opens; the top bar records them.
   const [recent, setRecent] = useState<SearchResult[]>([]);

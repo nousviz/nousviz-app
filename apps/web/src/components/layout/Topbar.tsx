@@ -6,7 +6,7 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocation, Link, NavLink } from "react-router-dom";
 import SidebarLogo from "./SidebarLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User, ExternalLink } from "lucide-react";
+import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User, ExternalLink, HelpCircle, BookOpen, Code, Terminal } from "lucide-react";
 // Both dialogs load only when opened, keeping them out of the first download.
 const SslSetupModal = lazy(() => import("@/components/SslSetupModal"));
 const SetupWizard = lazy(() => import("@/components/SetupWizard"));
@@ -22,6 +22,25 @@ import CommandPalette from "@/widgets/CommandPalette";
 import { buttonVariants } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 
+/** Close a top-bar menu on a click outside it or on Escape. */
+function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) close();
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    document.addEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open, ref, close]);
+}
+
 // The palette opens with Cmd+K on a Mac and Ctrl+K elsewhere; show the right one.
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -31,6 +50,25 @@ const TOKEN_KEY = "nousviz_auth_token";
 
 // P215: the warnings the operator last closed the banner on.
 const BANNER_DISMISSED_KEY = "nousviz:banner_dismissed_sig";
+
+function HelpLink({ to, icon: Icon, label, hint, active }: { to: string; icon: React.ElementType; label: string; hint: string; active: boolean }) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex items-start gap-2.5 px-3 py-2 transition-colors",
+        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50",
+      )}
+    >
+      <Icon className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+      <span className="min-w-0">
+        <span className="block text-xs text-foreground">{label}</span>
+        <span className="block text-[11px] text-muted-foreground">{hint}</span>
+      </span>
+    </Link>
+  );
+}
 
 export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarCollapsed: boolean; onMenuClick: () => void }) {
   const location = useLocation();
@@ -56,7 +94,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
   // Alice, the topbar should show Alice's avatar and name, matching the
   // session's effective identity. The actor's identity is surfaced via the
   // ImpersonationBanner mounted in AppLayout.
-  const { effective: currentUser } = useCurrentUser();
+  const { effective: currentUser, hasPermission } = useCurrentUser();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
@@ -66,24 +104,8 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     document.documentElement.style.setProperty("--banner-h", bannerVisible ? "30px" : "0px");
   }, [bannerVisible]);
 
-  // Close health dropdown on outside click or Escape
-  useEffect(() => {
-    if (!healthOpen) return;
-    function handleClick(e: MouseEvent) {
-      if (healthRef.current && !healthRef.current.contains(e.target as Node)) {
-        setHealthOpen(false);
-      }
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setHealthOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [healthOpen]);
+  const closeHealth = useCallback(() => setHealthOpen(false), []);
+  useDismiss(healthOpen, healthRef, closeHealth);
   const path = location.pathname;
   // Same cache entry as the sidebar's plugin list, so this adds no request.
   const { data: pluginsData } = useApiQuery<{ plugins?: { id: string; display_name?: string; name?: string }[] }>(
@@ -170,18 +192,18 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
   // (provided by CurrentUserProvider in App.tsx). No per-component
   // /api/auth/me fetch — single source of truth.
 
-  // Close user menu on outside click
-  useEffect(() => {
-    if (!userMenuOpen) return;
-    function handleClick(e: MouseEvent) {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [userMenuOpen]);
+  const closeUserMenu = useCallback(() => setUserMenuOpen(false), []);
+  useDismiss(userMenuOpen, userMenuRef, closeUserMenu);
 
-  // Close user menu on navigation
-  useEffect(() => { setUserMenuOpen(false); }, [path]);
+  // Help menu: docs, API reference, Admin CLI, GitHub (the sidebar's old Resources section).
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDivElement>(null);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  useDismiss(helpOpen, helpRef, closeHelp);
+  const onHelpPage = path === "/docs" || path.startsWith("/docs/") || path.startsWith("/admin/cli");
+
+  // Close the menus on navigation
+  useEffect(() => { setUserMenuOpen(false); setHelpOpen(false); }, [path]);
 
   function handleLogout() {
     apiFetch("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -269,11 +291,31 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
             <SidebarLogo collapsed />
           </NavLink>
           {/* Page title — hidden on very small screens where it crowds the topbar */}
-          <h1 className="font-display text-lg text-foreground hidden sm:block">{title}</h1>
+          <h1 className="font-display text-lg text-foreground hidden sm:block truncate">{title}</h1>
+
+          {/* Share acts on the page you are on, so it sits by its title; only
+              plugin pages can be shared, elsewhere it isn't shown. */}
+          <div className="flex items-center shrink-0">
+            <ShareButton />
+          </div>
         </div>
 
         {/* Right actions */}
         <div className="flex items-center gap-3">
+          {/* Notes on this page — hidden on phones */}
+          <Tooltip label={noteCount > 0 ? `Notes on this page (${noteCount})` : "Notes on this page"} className="hidden sm:inline-flex">
+            <button
+              onClick={() => setNotesOpen(true)}
+              aria-label={noteCount > 0 ? `Notes on this page, ${noteCount}` : "Notes on this page"}
+              className={cn(buttonVariants({ variant: "secondary", size: "md" }), noteCount === 0 && "w-9 px-0")}
+            >
+              <MessageSquare className="h-4 w-4" />
+              {noteCount > 0 && (
+                <span className="text-xs font-mono-deck">{noteCount}</span>
+              )}
+            </button>
+          </Tooltip>
+
           {/* Search */}
           <button
             onClick={() => setSearchOpen(true)}
@@ -288,22 +330,47 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
             </kbd>
           </button>
 
-          {/* Notes — hidden on mobile */}
-          <Tooltip label={noteCount > 0 ? `Notes on this page (${noteCount})` : "Notes on this page"} className="hidden sm:inline-flex">
-            <button
-              onClick={() => setNotesOpen(true)}
-              aria-label={noteCount > 0 ? `Notes on this page, ${noteCount}` : "Notes on this page"}
-              className={buttonVariants({ variant: "secondary", size: "md" })}
-            >
-              <MessageSquare className="h-4 w-4" />
-              {noteCount > 0 && (
-                <span className="text-xs font-mono-deck">{noteCount}</span>
-              )}
-            </button>
-          </Tooltip>
-
-          {/* Share — only renders on shareable dashboard pages */}
-          <ShareButton />
+          {/* Help: docs, API reference, Admin CLI, GitHub. Opens on click. */}
+          <div className="relative" ref={helpRef}>
+            <Tooltip label="Help & docs" hidden={helpOpen}>
+              <button
+                onClick={() => setHelpOpen((o) => !o)}
+                aria-label="Help and documentation"
+                aria-expanded={helpOpen}
+                aria-controls="topbar-help-menu"
+                className={cn(
+                  "h-9 w-9 rounded-md flex items-center justify-center transition-colors",
+                  onHelpPage || helpOpen
+                    ? "bg-secondary text-foreground ring-1 ring-border"
+                    : "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground",
+                )}
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
+            </Tooltip>
+            {helpOpen && (
+              <div id="topbar-help-menu" className="absolute right-0 top-11 z-50 w-60 bg-card border border-border rounded-lg shadow-xl overflow-hidden py-1">
+                <HelpLink to="/docs" icon={BookOpen} label="Docs" hint="Guides and how-tos" active={path === "/docs" || (path.startsWith("/docs/") && !path.startsWith("/docs/api"))} />
+                <HelpLink to="/docs/api" icon={Code} label="API reference" hint="Endpoints, with examples" active={path.startsWith("/docs/api")} />
+                {hasPermission("admin.cli") && (
+                  <HelpLink to="/admin/cli" icon={Terminal} label="Admin CLI" hint="Run admin commands" active={path.startsWith("/admin/cli")} />
+                )}
+                <div className="my-1 border-t border-border" />
+                <a
+                  href="https://github.com/nousviz/nousviz-app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setHelpOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+                >
+                  <Github className="w-3.5 h-3.5" />
+                  NousViz on GitHub
+                  <ExternalLink className="w-3 h-3 ml-auto opacity-60" />
+                </a>
+                <p className="px-3 pt-1.5 pb-1 text-[11px] text-muted-foreground font-mono-deck">NousViz v{healthData?.version ?? "—"}</p>
+              </div>
+            )}
+          </div>
 
           {/* Health indicator */}
           {(() => {
@@ -441,17 +508,6 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
                     <User className="w-3.5 h-3.5" />
                     Profile
                   </Link>
-                  <a
-                    href="https://github.com/nousviz/nousviz-app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-                  >
-                    <Github className="w-3.5 h-3.5" />
-                    NousViz on GitHub
-                    <ExternalLink className="w-3 h-3 ml-auto opacity-60" />
-                  </a>
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-danger-foreground hover:bg-secondary/50 transition-colors"

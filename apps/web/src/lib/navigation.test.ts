@@ -36,6 +36,18 @@ describe("APP_PAGES", () => {
     expect([...new Set(sidebarPaths)].filter((p) => !listed.has(p))).toEqual([]);
   });
 
+  it("every page can be reached from the sidebar, the top bar or a page's buttons", () => {
+    // The Help menu (top bar) holds Docs, API reference and Admin CLI; Install
+    // from Git and Build a plugin are buttons on Installed / Marketplace;
+    // Datasets is linked from Home (Your data → View all).
+    const shell = ["../components/layout/Sidebar.tsx", "../components/layout/Topbar.tsx"].map(src).join("\n");
+    const pages = ["../pages/PluginsPage.tsx", "../pages/MarketplacePage.tsx", "../pages/DashboardPage.tsx"].map(src).join("\n");
+    const linked = (path: string, text: string) =>
+      text.includes(`to="${path}"`) || text.includes(`navigate("${path}")`) || text.includes(`href="${path}"`);
+    const unreachable = APP_PAGES.filter((p) => p.path !== "/" && !linked(p.path, shell) && !linked(p.path, pages)).map((p) => p.path);
+    expect(unreachable).toEqual([]);
+  });
+
   it("has no duplicate paths", () => {
     const paths = APP_PAGES.map((p) => p.path);
     expect(new Set(paths).size).toBe(paths.length);

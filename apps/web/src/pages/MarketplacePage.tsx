@@ -13,7 +13,7 @@ import {
   Trash2,
   ChevronRight,
   AlertTriangle,
-  Users, SearchX
+  Users, SearchX, GitBranch,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
@@ -364,7 +364,7 @@ export default function MarketplacePage() {
               onClick={() => navigate("/install-plugin")}
               className={buttonVariants({ variant: "primary", size: "md" })}
             >
-              <Download className="w-3.5 h-3.5" /> Install Plugin
+              <GitBranch className="w-3.5 h-3.5" /> Install from Git
             </button>
             <button
               onClick={() => navigate("/build-a-plugin")}

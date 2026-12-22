@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Settings2,
+  GitBranch,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -202,9 +203,14 @@ export default function PluginsPage() {
             : "Plugins you install appear here."
         }
         actions={
-          <Link to="/marketplace" className={buttonVariants({ variant: "primary" })}>
-            <Store /> Browse Marketplace
-          </Link>
+          <>
+            <Link to="/install-plugin" className={buttonVariants({ variant: "secondary" })}>
+              <GitBranch /> Install from Git
+            </Link>
+            <Link to="/marketplace" className={buttonVariants({ variant: "primary" })}>
+              <Store /> Browse Marketplace
+            </Link>
+          </>
         }
       />
 

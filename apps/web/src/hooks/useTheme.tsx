@@ -1,4 +1,5 @@
 import { useState, useEffect, useContext, createContext } from "react";
+import { LAST_PALETTE_KEY, modeOf, paletteForMode } from "@/lib/themeMode";
 
 export type Theme = "light" | "dark";
 export type ColorPalette = "default-light" | "default-dark" | "sovereign" | "aurora" | "nord" | "gruvbox" | "solarized" | "paper" | "custom";
@@ -37,6 +38,8 @@ interface ThemeContextValue {
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+const ALL_PALETTES: readonly ColorPalette[] = ["default-light", "default-dark", "sovereign", "aurora", "nord", "gruvbox", "solarized", "paper", "custom"];
+
 // ── Provider (mount once in App) ──────────────────────────────────────
 
 export function ThemeProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -67,7 +70,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
     const root = document.documentElement;
 
     // dark/light class
-    const isDark = palette !== "default-light" && palette !== "paper" && palette !== "solarized";
+    const isDark = modeOf(palette) === "dark";
     if (isDark) {
       root.classList.add("dark");
     } else {
@@ -92,23 +95,29 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
     localStorage.setItem("nousviz-palette", palette);
   }, [theme, palette, customColors]);
 
-  // setTheme: light = default-light, dark = sovereign (the NousViz default dark).
-  // Users can still pick default-dark or any other dark palette via the Settings palette picker.
+  // setTheme: switch to the last palette used in that mode (lib/themeMode),
+  // or the default one (light = default-light, dark = sovereign).
   const setTheme = (t: Theme) => {
+    let last: string | null = null;
+    try { last = localStorage.getItem(LAST_PALETTE_KEY[t]); } catch { /* storage blocked */ }
     setThemeState(t);
-    setPaletteState(t === "light" ? "default-light" : "sovereign");
+    setPaletteState(paletteForMode(t, last, ALL_PALETTES) as ColorPalette);
   };
 
   const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
+    setTheme(modeOf(palette) === "dark" ? "light" : "dark");
   };
 
   const setPalette = (p: ColorPalette) => {
     setPaletteState(p);
     // Keep theme state aligned for display purposes
-    const lightPalettes: ColorPalette[] = ["default-light", "paper", "solarized"];
-    setThemeState(lightPalettes.includes(p) ? "light" : "dark");
+    setThemeState(modeOf(p));
   };
+
+  // Remember the palette per mode, for the light/dark switch.
+  useEffect(() => {
+    try { localStorage.setItem(LAST_PALETTE_KEY[modeOf(palette)], palette); } catch { /* storage blocked */ }
+  }, [palette]);
 
   const setCustomColors = (c: CustomColors) => {
     setCustomColorsState(c);
