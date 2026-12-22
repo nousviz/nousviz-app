@@ -11,6 +11,9 @@ import {
 import { apiFetch } from "@/lib/api";
 import { cn, formatNumber } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface TableEntry {
   name: string;
@@ -89,7 +92,7 @@ export default function ConnectionDetailPage() {
       .filter((s) => s.tables.length > 0) ?? [];
 
   return (
-    <div className="max-w-[1200px] space-y-5">
+    <div className="max-w-[1200px] space-y-6">
       <Link
         to="/connections"
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -100,7 +103,7 @@ export default function ConnectionDetailPage() {
       {/* Header */}
       <div className="bg-card rounded-lg border border-border p-5">
         <div className="flex items-center gap-4">
-          <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-lg bg-info/10 flex items-center justify-center shrink-0">
             <Server className="w-5 h-5 text-info-foreground" />
           </div>
           <div className="flex-1 min-w-0">
@@ -109,7 +112,7 @@ export default function ConnectionDetailPage() {
                 {data?.connection.name ?? id}
               </span>
               {data && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground uppercase tracking-wider">
+                <span className={badgeVariants({ tone: "neutral" })}>
                   {data.connection.type}
                 </span>
               )}
@@ -126,7 +129,7 @@ export default function ConnectionDetailPage() {
           <button
             onClick={load}
             disabled={loading}
-            className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "icon" })}
             title="Refresh"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
@@ -136,12 +139,12 @@ export default function ConnectionDetailPage() {
 
       {/* Error states */}
       {error && error.status === 501 && (
-        <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-4 py-3 text-sm text-warning-foreground">
+        <div className="rounded-lg border border-warning/20 bg-warning/5 px-4 py-3 text-sm text-warning-foreground">
           {error.detail}
         </div>
       )}
       {error && error.status === 502 && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground space-y-2">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground space-y-2">
           <p className="font-medium">Could not reach the database.</p>
           <p className="text-xs opacity-80">{error.detail}</p>
           <p className="text-xs">
@@ -154,7 +157,7 @@ export default function ConnectionDetailPage() {
         </div>
       )}
       {error && error.status !== 501 && error.status !== 502 && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error.detail}
         </div>
       )}
@@ -173,7 +176,7 @@ export default function ConnectionDetailPage() {
                 placeholder="Filter tables…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-8 pl-8 pr-3 w-56 rounded-md bg-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "sm" }), "pl-8 pr-3 w-56")}
               />
             </div>
           </div>
@@ -209,10 +212,10 @@ export default function ConnectionDetailPage() {
             filteredSchemas.map((schemaGroup) => (
               <div key={schemaGroup.name} className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold">
+                  <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">
                     Schema: {schemaGroup.name}
                   </p>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground">
                     {schemaGroup.tables.length} table
                     {schemaGroup.tables.length !== 1 ? "s" : ""}
                   </span>
@@ -231,7 +234,7 @@ export default function ConnectionDetailPage() {
                             {t.name}
                           </span>
                           {t.table_type !== "BASE TABLE" && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                            <span className={badgeVariants({ tone: "neutral" })}>
                               {t.table_type.toLowerCase()}
                             </span>
                           )}

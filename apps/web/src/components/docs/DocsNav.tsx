@@ -56,7 +56,7 @@ export default function DocsNav({ docList, activeSlug, loading }: DocsNavProps) 
           if (!sectionDocs?.length) return null;
           return (
             <div key={section} className="mb-5">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground px-2 pb-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground px-2 pb-1.5">
                 {SECTION_LABELS[section] ?? section}
               </p>
               {sectionDocs.map(entry => (

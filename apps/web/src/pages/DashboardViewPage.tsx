@@ -4,6 +4,9 @@ import { apiFetch } from "@/lib/api";
 import DashboardRenderer, { type DashboardSpec } from "@/widgets/DashboardRenderer";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { nameRecentPage } from "@/lib/recentPages";
 
 interface UserDashboard {
   name: string;
@@ -17,6 +20,12 @@ export default function DashboardViewPage() {
   useMarkBootReadyOnMount();
   const { slug } = useParams();
   const [dashboard, setDashboard] = useState<UserDashboard | null>(null);
+  const { effective: currentUser } = useCurrentUser();
+  // The top bar can only call this page "Dashboards"; give the search
+  // palette's "Recent" list the dashboard's own name.
+  useEffect(() => {
+    if (dashboard?.name && slug) nameRecentPage(currentUser?.id, `/dashboards/${slug}`, dashboard.name);
+  }, [dashboard?.name, slug, currentUser?.id]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,13 +44,13 @@ export default function DashboardViewPage() {
 
   if (loading) {
     return (
-      <div className="max-w-[1400px] space-y-4">
-        <div className="h-8 w-48 bg-secondary rounded animate-pulse" />
+      <div className="max-w-[1400px] space-y-6">
+        <div className="h-8 w-48 bg-secondary rounded-md animate-pulse" />
         <div className="grid grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="bg-card rounded-lg border border-border p-4 animate-pulse">
-              <div className="h-3 w-20 bg-secondary rounded mb-3" />
-              <div className="h-7 w-24 bg-secondary rounded" />
+              <div className="h-3 w-20 bg-secondary rounded-md mb-3" />
+              <div className="h-7 w-24 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
@@ -79,7 +88,7 @@ export default function DashboardViewPage() {
         <div className="flex items-center gap-3">
           <Link
             to="/dashboards"
-            className="p-1.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
@@ -92,7 +101,7 @@ export default function DashboardViewPage() {
         </div>
         <Link
           to={`/dashboards/edit/${slug}`}
-          className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-secondary/80 transition-colors flex items-center gap-1.5"
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
         >
           <Pencil className="w-3.5 h-3.5" />
           Edit

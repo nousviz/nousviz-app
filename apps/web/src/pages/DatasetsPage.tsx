@@ -1,13 +1,18 @@
 import { apiFetch } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Database, Search, Clock, Package, ExternalLink, BookOpen } from "lucide-react";
-import { formatNumber, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
+import { Database, Search, Clock, Package, ExternalLink, BookOpen, SearchX } from "lucide-react";
+import { formatNumber, formatRelativeTime, formatAbsoluteTime, cn } from "@/lib/utils";
 import { classifyFreshness, FreshnessStatus } from "@/lib/freshness";
 import { DataTable } from "@/components/ui/DataTable";
 import { MobileCard, MobileCardRow } from "@/components/ui/MobileCard";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/DataGuide";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { badgeVariants } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface Dataset {
   name: string;
@@ -21,8 +26,8 @@ interface Dataset {
 }
 
 const FRESHNESS_PILL_STYLE: Record<FreshnessStatus, string> = {
-  ok:        "bg-green-500/15 text-success-foreground",
-  stale:     "bg-red-500/15 text-danger-foreground",
+  ok:        "bg-success/15 text-success-foreground",
+  stale:     "bg-danger/15 text-danger-foreground",
   never:     "bg-secondary text-muted-foreground",
   untracked: "bg-secondary/50 text-muted-foreground",
   unknown:   "bg-secondary text-muted-foreground",
@@ -44,7 +49,7 @@ function FreshnessPill({ lastSync, schedule }: { lastSync?: string; schedule?: s
   ].join(" · ");
   return (
     <span
-      className={`text-[10px] px-2 py-0.5 rounded-full font-mono-deck ${FRESHNESS_PILL_STYLE[status]}`}
+      className={`text-[11px] px-2 py-0.5 rounded-full ${FRESHNESS_PILL_STYLE[status]}`}
       title={tooltip}
     >
       {FRESHNESS_PILL_LABEL[status]}
@@ -138,64 +143,60 @@ export default function DatasetsPage() {
 
   return (
     <div className="max-w-[1400px] space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm text-muted-foreground font-body">
-          Browse all datasets registered by installed plugins.
-        </p>
-        <div className="flex items-center gap-2 flex-wrap">
-          {pluginFilter && (
-            <button
-              onClick={() => updateParam("plugin", null)}
-              className="px-2.5 py-1 rounded-full text-xs font-body bg-primary/15 text-primary hover:bg-primary/25 transition-colors flex items-center gap-1"
-              title="Clear plugin filter"
-            >
-              Plugin: {pluginFilter} ✕
-            </button>
-          )}
-          {allDbs.length > 1 && (
-            <div className="flex items-center gap-1">
-              {["all", ...allDbs].map(db => (
-                <button
-                  key={db}
-                  onClick={() => updateParam("db", db)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-body transition-colors ${
-                    dbFilter === db
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {db === "all" ? "All DBs" : db}
-                </button>
-              ))}
-            </div>
-          )}
-          {allGrains.length > 0 && (
-            <div className="flex items-center gap-1">
-              {["all", ...allGrains].map(g => (
-                <button
-                  key={g}
-                  onClick={() => updateParam("grain", g)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-mono-deck transition-colors ${
-                    grainFilter === g
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {g === "all" ? "All grains" : g}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Filter datasets..."
-              value={search}
-              onChange={(e) => updateParam("search", e.target.value)}
-              className="h-9 pl-9 pr-4 rounded-md bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
-            />
+      <PageHeader description="Browse all datasets registered by installed plugins." />
+      <div className="flex items-center gap-2 flex-wrap">
+        {pluginFilter && (
+          <button
+            onClick={() => updateParam("plugin", null)}
+            className="px-2.5 py-1 rounded-full text-xs font-body bg-primary/15 text-primary hover:bg-primary/25 transition-colors flex items-center gap-1"
+            title="Clear plugin filter"
+          >
+            Plugin: {pluginFilter} ✕
+          </button>
+        )}
+        {allDbs.length > 1 && (
+          <div className="flex items-center gap-1 flex-wrap">
+            {["all", ...allDbs].map(db => (
+              <button
+                key={db}
+                onClick={() => updateParam("db", db)}
+                className={`px-2.5 py-1 rounded-full text-xs font-body transition-colors ${
+                  dbFilter === db
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {db === "all" ? "All DBs" : db}
+              </button>
+            ))}
           </div>
+        )}
+        {allGrains.length > 0 && (
+          <div className="flex items-center gap-1 flex-wrap">
+            {["all", ...allGrains].map(g => (
+              <button
+                key={g}
+                onClick={() => updateParam("grain", g)}
+                className={`px-2.5 py-1 rounded-full text-xs font-mono-deck transition-colors ${
+                  grainFilter === g
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {g === "all" ? "All grains" : g}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="relative w-full sm:w-64 sm:ml-auto">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Filter datasets..."
+            value={search}
+            onChange={(e) => updateParam("search", e.target.value)}
+            className={cn(inputVariants({ size: "md" }), "w-full pl-9 pr-4")}
+          />
         </div>
       </div>
 
@@ -215,12 +216,12 @@ export default function DatasetsPage() {
             <tbody className="divide-y divide-border">
               {[...Array(5)].map((_, i) => (
                 <tr key={i}>
-                  <td className="px-4 py-3 sticky left-0 bg-card z-10"><div className="h-4 bg-secondary/50 rounded animate-pulse w-32" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded animate-pulse w-24" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded animate-pulse w-16" /></td>
-                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded animate-pulse w-12 ml-auto" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded animate-pulse w-14" /></td>
-                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded animate-pulse w-20 ml-auto" /></td>
+                  <td className="px-4 py-3 sticky left-0 bg-card z-10"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-32" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-24" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-16" /></td>
+                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-12 ml-auto" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-14" /></td>
+                  <td className="px-4 py-3 text-right"><div className="h-4 bg-secondary/50 rounded-md animate-pulse w-20 ml-auto" /></td>
                 </tr>
               ))}
             </tbody>
@@ -229,10 +230,16 @@ export default function DatasetsPage() {
       )}
 
       {!loading && datasets.length === 0 && (
-        <div className="py-20 text-center border border-dashed border-border rounded-lg">
-          <Package className="w-10 h-10 text-muted-foreground mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground">No datasets available. Install a plugin to register datasets.</p>
-        </div>
+        <EmptyState
+          icon={<Package />}
+          title="No datasets yet"
+          description="Each plugin registers its tables here when it is installed."
+          action={
+            <Link to="/marketplace" className={buttonVariants({ variant: "primary", size: "sm" })}>
+              Browse the Marketplace
+            </Link>
+          }
+        />
       )}
 
       {!loading && datasets.length > 0 && (() => {
@@ -244,7 +251,19 @@ export default function DatasetsPage() {
         const pluginNames = Object.keys(groups).sort();
 
         return pluginNames.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground py-8">No datasets match your filter.</p>
+          <EmptyState
+            icon={<SearchX />}
+            title="No datasets match these filters"
+            description="Try a different search, database or grain."
+            action={
+              <button
+                onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                Clear filters
+              </button>
+            }
+          />
         ) : (
           <div className="space-y-6">
             {pluginNames.map((pluginName) => {
@@ -281,7 +300,7 @@ export default function DatasetsPage() {
                         actions={
                           <Link
                             to={`/datasets/${ds.pluginSlug}/${encodeURIComponent(ds.name)}`}
-                            className="inline-flex items-center justify-center gap-1 text-xs text-primary hover:underline font-body w-full h-8 rounded border border-primary/30 bg-primary/5"
+                            className="inline-flex items-center justify-center gap-1 text-xs text-primary hover:underline font-body w-full h-8 rounded-md border border-primary/30 bg-primary/5"
                           >
                             View rows <ExternalLink className="w-3 h-3" />
                           </Link>
@@ -299,7 +318,7 @@ export default function DatasetsPage() {
                         </MobileCardRow>
                         <MobileCardRow label="Grain">
                           {ds.grain ? (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground font-mono-deck">
+                            <span className={badgeVariants({ tone: "neutral" })}>
                               {ds.grain}
                             </span>
                           ) : "—"}
@@ -354,7 +373,7 @@ export default function DatasetsPage() {
                             </td>
                             <td className="px-4 py-3">
                               {ds.grain ? (
-                                <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-muted-foreground font-mono-deck">
+                                <span className={badgeVariants({ tone: "neutral" })}>
                                   {ds.grain}
                                 </span>
                               ) : "—"}

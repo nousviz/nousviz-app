@@ -26,8 +26,8 @@ export default function KpiWidget({ label, value, change, format, loading }: Kpi
   if (loading) {
     return (
       <div className="bg-card rounded-lg border border-border p-4 animate-pulse">
-        <div className="h-3 w-20 bg-secondary rounded mb-3" />
-        <div className="h-7 w-24 bg-secondary rounded" />
+        <div className="h-3 w-20 bg-secondary rounded-md mb-3" />
+        <div className="h-7 w-24 bg-secondary rounded-md" />
       </div>
     );
   }

@@ -39,6 +39,8 @@ import {
   serializeFilter,
   parseFilter,
 } from "@/components/datasets/FilterChips";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types matching /api/catalog response shapes ───────────────────────
 
@@ -183,7 +185,7 @@ function Cell({
       </button>
       <pre
         className={cn(
-          "whitespace-pre-wrap text-xs bg-secondary/40 rounded p-2 max-h-64 overflow-auto pr-6",
+          "whitespace-pre-wrap text-xs bg-secondary/40 rounded-md p-2 max-h-64 overflow-auto pr-6",
           looksJson ? "font-mono-deck" : "",
         )}
       >
@@ -452,7 +454,7 @@ export default function DatasetDetailPage() {
           <ArrowLeft className="w-3 h-3" /> Back to Datasets
         </Link>
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="h-16 w-16 rounded-2xl bg-secondary flex items-center justify-center mb-4">
+          <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center mb-4">
             <Database className="w-8 h-8 text-muted-foreground" />
           </div>
           <h3 className="font-display text-lg text-foreground mb-2">
@@ -467,7 +469,7 @@ export default function DatasetDetailPage() {
           </p>
           <Link
             to={`/plugin/${pluginSlug}`}
-            className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-2 transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             <Package className="w-4 h-4" /> View plugin
           </Link>
@@ -480,9 +482,9 @@ export default function DatasetDetailPage() {
 
   if (loadingMeta) {
     return (
-      <div className="max-w-[1400px] space-y-4">
-        <div className="h-4 w-32 bg-secondary rounded animate-pulse" />
-        <div className="h-16 bg-secondary rounded animate-pulse" />
+      <div className="max-w-[1400px] space-y-6">
+        <div className="h-4 w-32 bg-secondary rounded-md animate-pulse" />
+        <div className="h-16 bg-secondary rounded-md animate-pulse" />
       </div>
     );
   }
@@ -496,7 +498,7 @@ export default function DatasetDetailPage() {
         >
           <ArrowLeft className="w-3 h-3" /> Back to Datasets
         </Link>
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error ?? "Failed to load table."}
         </div>
       </div>
@@ -535,7 +537,7 @@ export default function DatasetDetailPage() {
   // ── Render: dataset detail ───────────────────────────────────────────────
 
   return (
-    <div className="max-w-[1400px] space-y-4">
+    <div className="max-w-[1400px] space-y-6">
       <Link
         to="/datasets"
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
@@ -575,14 +577,14 @@ export default function DatasetDetailPage() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               maxLength={100}
-              className="h-8 pl-8 pr-3 w-56 rounded-md bg-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              className={cn(inputVariants({ size: "sm" }), "pl-8 pr-3 w-56")}
             />
           </div>
 
           <button
             onClick={fetchData}
             disabled={loadingData}
-            className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "secondary", size: "icon" })}
             title="Refresh"
           >
             <RefreshCw
@@ -601,7 +603,7 @@ export default function DatasetDetailPage() {
 
       {/* Error */}
       {error && (
-        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-danger-foreground">
+        <div className="rounded-lg border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger-foreground">
           {error}
         </div>
       )}
@@ -686,7 +688,7 @@ export default function DatasetDetailPage() {
                             ci === 0 && "sticky left-0 bg-card shadow-[inset_-1px_0_0_var(--border)]",
                           )}
                         >
-                          <div className="h-3 bg-secondary rounded animate-pulse w-20" />
+                          <div className="h-3 bg-secondary rounded-md animate-pulse w-20" />
                         </td>
                       ))}
                     </tr>
@@ -749,7 +751,7 @@ export default function DatasetDetailPage() {
                     )
                   }
                   disabled={page === 1}
-                  className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -761,7 +763,7 @@ export default function DatasetDetailPage() {
                     )
                   }
                   disabled={page === totalPages}
-                  className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-30 transition-colors"
+                  className={buttonVariants({ variant: "ghost", size: "icon" })}
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -776,7 +778,7 @@ export default function DatasetDetailPage() {
         <div className="bg-card rounded-lg border border-border p-4">
           <div className="space-y-2">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="h-4 bg-secondary rounded animate-pulse" />
+              <div key={i} className="h-4 bg-secondary rounded-md animate-pulse" />
             ))}
           </div>
         </div>

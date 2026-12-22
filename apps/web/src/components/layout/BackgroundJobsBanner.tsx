@@ -89,7 +89,7 @@ export default function BackgroundJobsBanner() {
     <div
       role="alert"
       data-testid="background-jobs-banner"
-      className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 text-sm text-warning-foreground flex items-start gap-2 shrink-0"
+      className="bg-warning/10 border-b border-warning/20 px-4 py-2 text-sm text-warning-foreground flex items-start gap-2 shrink-0"
     >
       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0">

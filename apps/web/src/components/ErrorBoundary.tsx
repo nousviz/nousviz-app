@@ -1,5 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 interface Props {
   children: ReactNode;
@@ -54,7 +56,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           )}
           <button
             onClick={() => { this.setState({ hasError: false, error: null }); window.location.reload(); }}
-            className="mt-4 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "mt-4")}
           >
             Reload page
           </button>

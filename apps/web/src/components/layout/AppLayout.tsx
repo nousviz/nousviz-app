@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -8,6 +8,7 @@ import ImpersonationBanner from "./ImpersonationBanner";
 import ImpersonationExpiredToast from "./ImpersonationExpiredToast";
 import StepUpController from "@/components/auth/StepUpController";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import PageLoading from "./PageLoading";
 import { useActivityTracking } from "@/hooks/useActivityTracking";
 
 export default function AppLayout() {
@@ -55,7 +56,11 @@ export default function AppLayout() {
         <BackgroundJobsBanner />
         <div className="flex-1 p-4 md:p-6 [overflow-x:clip]">
           <ErrorBoundary>
-            <Outlet />
+            {/* Pages load on demand: the sidebar and top bar stay put while
+                a page's code downloads. */}
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </ErrorBoundary>
         </div>
       </main>

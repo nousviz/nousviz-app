@@ -22,6 +22,9 @@ import {
 import { apiFetch } from "@/lib/api";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { cn, formatNumber } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 // ── Shapes (nousviz_sdk/schemas/inventory.schema.json) ───────────────
 
@@ -69,15 +72,15 @@ export interface SemanticSummary {
 // ── Score chip: shared with the marketplace card and the Datasets page ──
 
 function scoreTone(score: number): string {
-  if (score >= 80) return "bg-green-500/15 text-success-foreground";
-  if (score >= 50) return "bg-yellow-500/10 text-warning-foreground";
+  if (score >= 80) return "bg-success/15 text-success-foreground";
+  if (score >= 50) return "bg-warning/10 text-warning-foreground";
   return "bg-secondary text-muted-foreground";
 }
 
 export function SemanticScoreChip({ score, scoredWith, className }: { score: number; scoredWith?: string; className?: string }) {
   return (
     <span
-      className={cn("inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-mono-deck whitespace-nowrap", scoreTone(score), className)}
+      className={cn("inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap", scoreTone(score), className)}
       title={`Semantic score ${score} out of 100: how well this plugin explains its data to people and agents.${scoredWith ? ` Scored on this install with SDK ${scoredWith}.` : ""}`}
     >
       <Ruler className="w-2.5 h-2.5" /> Semantic score {score}
@@ -172,7 +175,7 @@ function Questions({ guide }: { guide: Guide }) {
                     <summary className="cursor-pointer text-sm text-foreground font-body list-none flex items-start gap-2">
                       <HelpCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                       <span className="flex-1">{q.question}</span>
-                      {q.audience.length > 0 && <span className="text-[10px] font-mono-deck text-muted-foreground shrink-0">{q.audience.join(", ")}</span>}
+                      {q.audience.length > 0 && <span className="text-[11px] font-mono-deck text-muted-foreground shrink-0">{q.audience.join(", ")}</span>}
                     </summary>
                     <div className="pl-5 pt-2 space-y-2 text-sm text-muted-foreground font-body">
                       {q.key_points.length > 0 && (
@@ -185,13 +188,13 @@ function Questions({ guide }: { guide: Guide }) {
                       {q.data.length > 0 && (
                         <p className="flex flex-wrap gap-1 items-center">
                           <span className="text-xs">Uses</span>
-                          {q.data.map((d) => <code key={d} className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded bg-secondary">{d}</code>)}
+                          {q.data.map((d) => <code key={d} className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md bg-secondary">{d}</code>)}
                         </p>
                       )}
                       {q.metric.length > 0 && (
                         <p className="flex flex-wrap gap-1 items-center">
                           <span className="text-xs">Key numbers</span>
-                          {q.metric.map((m) => <code key={m} className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded bg-secondary">{m}</code>)}
+                          {q.metric.map((m) => <code key={m} className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md bg-secondary">{m}</code>)}
                         </p>
                       )}
                     </div>
@@ -233,7 +236,7 @@ function Metrics({ guide }: { guide: Guide }) {
           <input
             type="text" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a number..."
             aria-label="Find a key number"
-            className="h-8 w-full pl-8 pr-3 rounded-md bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+            className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
           />
         </div>
       )}
@@ -242,9 +245,9 @@ function Metrics({ guide }: { guide: Guide }) {
           <div key={m.id} className="py-2.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm text-foreground font-body">{m.label}</span>
-              <code className="text-[10px] font-mono-deck text-muted-foreground">{m.id}</code>
-              {m.unit && <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">{m.unit}</span>}
-              {m.certified && <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded-full bg-green-500/15 text-success-foreground" title="One certified SQL expression in metrics.yaml">certified</span>}
+              <code className="text-[11px] font-mono-deck text-muted-foreground">{m.id}</code>
+              {m.unit && <span className={badgeVariants({ tone: "neutral" })}>{m.unit}</span>}
+              {m.certified && <span className={badgeVariants({ tone: "success" })} title="One certified SQL expression in metrics.yaml">certified</span>}
             </div>
             {m.description && <p className="text-sm text-muted-foreground font-body mt-0.5">{m.description}</p>}
             {(m.sql || m.formula) && <code className="block text-xs font-mono-deck text-muted-foreground mt-1 break-words">{m.sql || m.formula}</code>}
@@ -278,9 +281,9 @@ function Tables({ guide, pluginId }: { guide: Guide; pluginId: string }) {
               <div className="flex items-center gap-2 flex-wrap">
                 <Database className="w-3.5 h-3.5 text-info-foreground shrink-0" />
                 <span className="text-sm text-foreground font-body">{d.label || d.name}</span>
-                <code className="text-[10px] font-mono-deck text-muted-foreground">{d.name}</code>
-                {d.db && <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">{d.db}</span>}
-                {d.semantic_type && <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded-full bg-secondary text-muted-foreground">{d.semantic_type}</span>}
+                <code className="text-[11px] font-mono-deck text-muted-foreground">{d.name}</code>
+                {d.db && <span className={badgeVariants({ tone: "neutral" })}>{d.db}</span>}
+                {d.semantic_type && <span className={badgeVariants({ tone: "neutral" })}>{d.semantic_type}</span>}
                 {(!d.db || d.db === "postgres") && (
                   <Link to={`/datasets/${pluginId}/${encodeURIComponent(d.name)}`} className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline font-body">
                     View rows <ExternalLink className="w-3 h-3" />
@@ -314,8 +317,8 @@ function Tables({ guide, pluginId }: { guide: Guide; pluginId: string }) {
                               {c.description || <span className="italic text-muted-foreground/70">Not described yet.</span>}
                             </td>
                             <td className="py-1.5 align-top text-right whitespace-nowrap">
-                              {c.unit && <span className="text-[10px] font-mono-deck text-muted-foreground">{c.unit}</span>}
-                              {c.sensitive && <span className="ml-1 text-[10px] font-mono-deck px-1.5 py-0.5 rounded-full bg-red-500/15 text-danger-foreground">sensitive</span>}
+                              {c.unit && <span className="text-[11px] font-mono-deck text-muted-foreground">{c.unit}</span>}
+                              {c.sensitive && <span className={cn(badgeVariants({ tone: "danger" }), "ml-1")}>sensitive</span>}
                             </td>
                           </tr>
                         ))}
@@ -368,7 +371,7 @@ function ScoreByArea({ guide }: { guide: Guide }) {
               <span className="font-mono-deck text-xs text-muted-foreground">{got} / {max}</span>
             </div>
             <div className="h-1.5 rounded-full bg-secondary overflow-hidden" role="img" aria-label={`${area}: ${got} of ${max} points`}>
-              <div className={cn("h-full rounded-full", got >= max ? "bg-green-500/70" : "bg-primary/70")} style={{ width: `${max ? Math.min(100, (got / max) * 100) : 0}%` }} />
+              <div className={cn("h-full rounded-full", got >= max ? "bg-success/70" : "bg-primary/70")} style={{ width: `${max ? Math.min(100, (got / max) * 100) : 0}%` }} />
             </div>
             <ul className="mt-1.5 space-y-0.5">
               {guide.score.items.filter((i) => i.area === area).map((i, n) => (
@@ -400,7 +403,7 @@ function NextFixes({ guide }: { guide: Guide }) {
               <li key={i} className="py-1.5 flex items-start gap-3 text-sm font-body">
                 <span className="font-mono-deck text-xs text-success-foreground w-12 shrink-0 text-right">+{g.points}</span>
                 <span className="flex-1 text-foreground">{g.todo}</span>
-                <span className="text-[10px] font-mono-deck text-muted-foreground shrink-0">{g.area}</span>
+                <span className="text-[11px] font-mono-deck text-muted-foreground shrink-0">{g.area}</span>
               </li>
             ))}
           </ul>
@@ -479,7 +482,7 @@ function TestNow({ pluginId, guide }: { pluginId: string; guide: Guide }) {
       </p>
       <button
         onClick={run} disabled={running}
-        className="inline-flex items-center gap-2 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-body hover:opacity-90 disabled:opacity-60"
+        className={buttonVariants({ variant: "primary", size: "sm" })}
       >
         {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
         {running ? "Testing…" : checks ? "Test again" : "Test now"}
@@ -535,7 +538,7 @@ function TestNow({ pluginId, guide }: { pluginId: string; guide: Guide }) {
             <div key={label}>
               <p className="text-sm text-foreground font-body">{label} <span className="font-mono-deck text-xs text-muted-foreground">({items.length})</span></p>
               <p className="flex flex-wrap gap-1 mt-1">
-                {items.map((x) => <code key={x} className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">{x}</code>)}
+                {items.map((x) => <code key={x} className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md bg-secondary text-muted-foreground">{x}</code>)}
               </p>
             </div>
           ))}
@@ -616,13 +619,13 @@ export function DataGuide({ pluginId }: { pluginId: string }) {
             <p className="text-xs text-muted-foreground font-body mt-1" title="How well this plugin explains its data to people and agents, from its files.">
               Semantic score
             </p>
-            <p className="text-[10px] text-muted-foreground font-mono-deck">scored with SDK {guide.scored_with}</p>
+            <p className="text-[11px] text-muted-foreground font-mono-deck">scored with SDK {guide.scored_with}</p>
           </div>
         </div>
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-border">
           {stats.map(([label, value]) => (
             <div key={label}>
-              <dt className="text-[10px] text-muted-foreground uppercase tracking-wider font-body">{label}</dt>
+              <dt className="text-[11px] text-muted-foreground uppercase tracking-wider font-body">{label}</dt>
               <dd className="font-mono-deck text-sm text-foreground">{value}</dd>
             </div>
           ))}

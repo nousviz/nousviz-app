@@ -23,13 +23,16 @@ import {
   type AlertCreate,
   type SparklineDay,
 } from "@/lib/alerts";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { badgeVariants } from "@/components/ui/Badge";
 
 // ── Alert Sparkline ──────────────────────────────────────────────────
 
 const SCORE_COLOR: Record<string, string> = {
-  useful:  "bg-green-500",
-  neutral: "bg-yellow-500",
-  useless: "bg-red-500",
+  useful:  "bg-success",
+  neutral: "bg-warning",
+  useless: "bg-danger",
 };
 
 function AlertSparklineBar({ alertId }: { alertId: string }) {
@@ -55,7 +58,7 @@ function AlertSparklineBar({ alertId }: { alertId: string }) {
           title={`${day.date}: ${day.count} trigger${day.count !== 1 ? "s" : ""}${day.score ? ` · ${day.score}` : ""}`}
         >
           <div className={cn(
-            "w-full h-full rounded-sm",
+            "w-full h-full rounded-md",
             day.count === 0
               ? "bg-secondary/40"
               : day.score
@@ -220,7 +223,7 @@ function AlertBuilder({
         value={form.label}
         onChange={(e) => setForm({ ...form, label: e.target.value })}
         placeholder="Alert name"
-        className="w-full h-10 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+        className={cn(inputVariants({ size: "lg" }), "w-full")}
       />
 
       <textarea
@@ -228,7 +231,7 @@ function AlertBuilder({
         onChange={(e) => setForm({ ...form, description: e.target.value })}
         placeholder="Description (optional)"
         rows={2}
-        className="w-full px-3 py-2 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body resize-none"
+        className={cn(inputVariants({ size: "area" }), "w-full resize-none")}
       />
 
       {/* What to monitor */}
@@ -238,7 +241,7 @@ function AlertBuilder({
           <select
             value={form.dataset}
             onChange={(e) => setForm({ ...form, dataset: e.target.value, metric: "" })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
           >
             {tables.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
@@ -249,7 +252,7 @@ function AlertBuilder({
             value={form.metric}
             onChange={(e) => setForm({ ...form, metric: e.target.value })}
             disabled={columnsLoading}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground disabled:opacity-50"
+            className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
           >
             {columnsLoading && <option>Loading…</option>}
             {numericColumns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
@@ -258,13 +261,13 @@ function AlertBuilder({
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Aggregation</label>
-          <select value={form.aggregation} onChange={(e) => setForm({ ...form, aggregation: e.target.value })} className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground">
+          <select value={form.aggregation} onChange={(e) => setForm({ ...form, aggregation: e.target.value })} className={cn(inputVariants({ size: "md" }), "w-full")}>
             {["sum", "avg", "count", "min", "max"].map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Compare to</label>
-          <select value={form.compare_to} onChange={(e) => setForm({ ...form, compare_to: e.target.value })} className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground">
+          <select value={form.compare_to} onChange={(e) => setForm({ ...form, compare_to: e.target.value })} className={cn(inputVariants({ size: "md" }), "w-full")}>
             <option value="7d_avg">7-day average</option>
             <option value="14d_avg">14-day average</option>
             <option value="30d_avg">30-day average</option>
@@ -273,7 +276,7 @@ function AlertBuilder({
       </div>
 
       {columnsError && (
-        <div className="flex items-center gap-2 p-3 rounded-md bg-red-500/10 border border-red-500/20 text-danger-foreground text-xs">
+        <div className="flex items-center gap-2 p-3 rounded-md bg-danger/10 border border-danger/20 text-danger-foreground text-xs">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           Failed to load columns for <span className="font-mono-deck">{form.dataset}</span>: {columnsError}
         </div>
@@ -283,7 +286,7 @@ function AlertBuilder({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Condition</label>
-          <select value={form.condition_type} onChange={(e) => setForm({ ...form, condition_type: e.target.value })} className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground">
+          <select value={form.condition_type} onChange={(e) => setForm({ ...form, condition_type: e.target.value })} className={cn(inputVariants({ size: "md" }), "w-full")}>
             <option value="threshold_drop">Drops by %</option>
             <option value="threshold_rise">Rises by %</option>
             <option value="absolute_below">Falls below value</option>
@@ -299,7 +302,7 @@ function AlertBuilder({
             type="number"
             value={form.threshold ?? ""}
             onChange={(e) => setForm({ ...form, threshold: Number(e.target.value) })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
           />
         </div>
         <div>
@@ -307,7 +310,7 @@ function AlertBuilder({
           <select
             value={form.scope}
             onChange={(e) => setForm({ ...form, scope: e.target.value, group_by: e.target.value === "all" ? undefined : (textColumns[0]?.name || undefined) })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           >
             <option value="all">All combined</option>
             <option value="per_group">Per dimension</option>
@@ -320,7 +323,7 @@ function AlertBuilder({
               value={form.group_by || ""}
               onChange={(e) => setForm({ ...form, group_by: e.target.value })}
               disabled={columnsLoading}
-              className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground disabled:opacity-50"
+              className={cn(inputVariants({ size: "md" }), "w-full")}
             >
               {textColumns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
               {!columnsLoading && textColumns.length === 0 && <option>No text columns</option>}
@@ -337,9 +340,9 @@ function AlertBuilder({
             type="number"
             value={form.min_baseline ?? 0}
             onChange={(e) => setForm({ ...form, min_baseline: Number(e.target.value) })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
           />
-          <p className="text-[10px] text-muted-foreground mt-0.5">Ignore if avg below this</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Ignore if avg below this</p>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Cooldown (hours)</label>
@@ -347,13 +350,13 @@ function AlertBuilder({
             type="number"
             value={form.cooldown_hours ?? 24}
             onChange={(e) => setForm({ ...form, cooldown_hours: Number(e.target.value) })}
-            className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs font-mono-deck text-foreground"
+            className={cn(inputVariants({ size: "md" }), "w-full font-mono-deck")}
           />
-          <p className="text-[10px] text-muted-foreground mt-0.5">Don't re-alert within</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Don't re-alert within</p>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1 block">Check frequency</label>
-          <select value={form.check_frequency} onChange={(e) => setForm({ ...form, check_frequency: e.target.value })} className="w-full h-9 px-2 rounded-md bg-background border border-border text-xs text-foreground">
+          <select value={form.check_frequency} onChange={(e) => setForm({ ...form, check_frequency: e.target.value })} className={cn(inputVariants({ size: "md" }), "w-full")}>
             <option value="daily">Daily</option>
             <option value="hourly">Hourly</option>
           </select>
@@ -362,11 +365,11 @@ function AlertBuilder({
 
       {/* Submit */}
       <div className="flex items-center justify-end gap-2 pt-2">
-        <button onClick={onCancel} className="h-9 px-4 rounded-md text-sm text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
+        <button onClick={onCancel} className={buttonVariants({ variant: "ghost", size: "md" })}>Cancel</button>
         <button
           onClick={handleSubmit}
           disabled={!form.label || !form.metric || saving}
-          className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+          className={buttonVariants({ variant: "primary", size: "md" })}
         >
           {saving ? "Creating..." : "Create Alert"}
         </button>
@@ -433,7 +436,7 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
         {!showBuilder && tables.length > 0 && (
           <button
             onClick={() => setShowBuilder(true)}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             <Plus className="w-4 h-4" /> Custom Alert
           </button>
@@ -469,12 +472,12 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
             {alerts.map((alert) => (
               <div key={alert.id} className={cn(
                 "bg-card rounded-lg border p-4",
-                alert.enabled ? "border-green-500/20" : "border-border"
+                alert.enabled ? "border-success/20" : "border-border"
               )}>
                 <div className="flex items-start gap-3">
                   <button
                     onClick={async () => { await updateAlert(alert.id, { enabled: !alert.enabled }); fetchAlerts(); }}
-                    className={cn("mt-0.5 w-10 h-5 rounded-full transition-colors shrink-0 relative", alert.enabled ? "bg-green-500" : "bg-secondary")}
+                    className={cn("mt-0.5 w-10 h-5 rounded-full transition-colors shrink-0 relative", alert.enabled ? "bg-success" : "bg-secondary")}
                   >
                     <div className={cn("w-4 h-4 rounded-full bg-white absolute top-0.5 transition-transform", alert.enabled ? "translate-x-5" : "translate-x-0.5")} />
                   </button>
@@ -485,7 +488,7 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
                         <Clock className="w-3 h-3" />{FREQ_LABEL[alert.check_frequency] ?? alert.frequency_label} · {PERIOD_LABEL[alert.check_period] ?? alert.period_label}
                       </span>
                       {alert.enabled && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-success-foreground">
+                        <span className={badgeVariants({ tone: "success" })}>
                           Active
                         </span>
                       )}
@@ -506,14 +509,14 @@ export default function PluginAlerts({ pluginId, tables = [] }: { pluginId: stri
                         // Could show test result inline — for now just trigger
                         void result;
                       }}
-                      className="h-7 px-2 rounded text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                      className={buttonVariants({ variant: "ghost", size: "sm" })}
                     >
                       <Play className="w-3 h-3" /> Test
                     </button>
                     <button
                       onClick={() => setPendingDelete(alert)}
                       title="Delete"
-                      className="h-7 w-7 rounded flex items-center justify-center text-muted-foreground hover:text-danger-foreground"
+                      className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-danger-foreground"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

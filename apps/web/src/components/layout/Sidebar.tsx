@@ -17,56 +17,27 @@ import {
   Clock,
   MessageSquareText,
   Puzzle,
-  Search,
   Users,
-  Link2,
-  Gift,
-  BarChart2,
-  Globe,
   Shield,
-  ShieldAlert,
-  Zap,
   ChevronLeft,
-  BookOpen,
   FileText,
   Share2,
-  Terminal,
-  Download,
   Layers,
-  Code,
   HardDrive,
-  type LucideProps,
+  Sun,
+  Moon,
 } from "lucide-react";
 
-// ── Icon resolution (P21) ─────────────────────────────────────────────
-// Plugin manifests reference icon names as strings. Explicit allowlist only —
-// no dynamic import (bundle size + no tree-shaking).
-
-type IconComponent = React.ComponentType<LucideProps>;
-
-const ICON_MAP: Record<string, IconComponent> = {
-  LayoutDashboard,
-  Activity,
-  BarChart2,
-  Database,
-  FileText,
-  Gift,
-  Globe,
-  Link2,
-  Plug,
-  Puzzle,
-  Search,
-  Settings,
-  ShieldAlert,
-  Users,
-  Zap,
-};
-
-function resolveIcon(name?: string): IconComponent {
-  return (name && ICON_MAP[name]) ? ICON_MAP[name] : Puzzle;
-}
+// Icon resolution (P21) lives in lib/pluginIcons, shared with PluginAvatar.
 import { cn } from "@/lib/utils";
+import PluginAvatar from "@/components/plugins/PluginAvatar";
 import SidebarLogo from "./SidebarLogo";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { useTheme } from "@/hooks/useTheme";
+import { useCompactNumbers } from "@/hooks/useCompactNumbers";
+import { modeOf } from "@/lib/themeMode";
+
+const FOOTER_BUTTON = "h-8 w-8 rounded-md flex items-center justify-center transition-colors";
 
 // ── Nav primitives ───────────────────────────────────────────────────
 
@@ -140,14 +111,14 @@ function NavItem({
           "px-3",
           active
             ? "bg-sidebar-accent text-sidebar-accent-foreground"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
         );
       }}
     >
       <span className="w-4 h-4 shrink-0 ml-0">{icon}</span>
       <span className="flex-1 font-body truncate sidebar-label">{label}</span>
       {badge && (
-        <span className="text-xs font-mono-deck px-1.5 py-0.5 rounded bg-[hsl(var(--primary))/0.15] text-[hsl(var(--primary))] sidebar-label">
+        <span className="text-xs font-mono-deck px-1.5 py-0.5 rounded-md bg-primary/15 text-[hsl(var(--primary))] sidebar-label">
           {badge}
         </span>
       )}
@@ -161,7 +132,7 @@ function NavSection({ label, children, defaultOpen = true }: { label: string; ch
     <div>
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))] hover:text-foreground transition-colors sidebar-label"
+        className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))] hover:text-foreground transition-colors sidebar-label"
       >
         {label}
         <ChevronDown className={cn("w-3 h-3 transition-transform sidebar-label", !open && "-rotate-90")} />
@@ -183,7 +154,7 @@ function SubNavItem({ to, label }: { to: string; label: string }) {
           "flex items-center gap-2 pl-10 pr-3 py-1.5 rounded-md text-[13px] transition-colors",
           isActive
             ? "text-sidebar-accent-foreground bg-sidebar-accent/50"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.3]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
         )
       }
     >
@@ -207,7 +178,7 @@ function DashboardSubGroup({ entries }: { entries: { label: string; path: string
           "w-full flex items-center gap-2 pl-10 pr-3 py-1.5 rounded-md text-[13px] transition-colors",
           isActive
             ? "text-sidebar-accent-foreground"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.3]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
         )}
       >
         <span className="flex-1 text-left">Dashboards</span>
@@ -225,7 +196,7 @@ function DashboardSubGroup({ entries }: { entries: { label: string; path: string
                   "flex items-center gap-2 pl-14 pr-3 py-1 rounded-md text-[12px] transition-colors",
                   active
                     ? "text-sidebar-accent-foreground bg-sidebar-accent/50"
-                    : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.3]"
+                    : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
                 );
               }}
             >
@@ -260,7 +231,6 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
   const queryClient = useQueryClient();
   const isInPlugin = plugin.navigation.some(n => location.pathname.startsWith(n.path));
   const [open, setOpen] = useState(isInPlugin);
-  const GroupIcon = resolveIcon(plugin.icon);
 
   // v0.10.0.7.1 (Phase 14 / P14.1): prefetch this plugin's manifest on
   // first sidebar hover. PluginPage uses the same query key, so by the
@@ -277,7 +247,6 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
 
   if (plugin.navigation.length === 1 || collapsed) {
     const entry = plugin.navigation[0];
-    const EntryIcon = resolveIcon(entry.icon ?? plugin.icon);
     return (
       <NavLink
         to={entry.path}
@@ -289,12 +258,16 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
             "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors overflow-hidden",
             isActive
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+              : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
           )
         }
       >
-        <span className="w-4 h-4 shrink-0"><EntryIcon className="w-4 h-4" /></span>
-        <span className="flex-1 font-body truncate sidebar-label">{plugin.name}</span>
+        <PluginAvatar
+          // The default menu entry carries "Puzzle"; the plugin's own icon wins over it.
+          icon={entry.icon && entry.icon !== "Puzzle" ? entry.icon : plugin.icon}
+          size="sm"
+        />
+        <span className="flex-1 font-body truncate sidebar-label" title={plugin.name}>{plugin.name}</span>
       </NavLink>
     );
   }
@@ -309,11 +282,11 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
           "w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
           isInPlugin
             ? "text-sidebar-accent-foreground"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
         )}
       >
-        <span className="w-4 h-4 shrink-0"><GroupIcon className="w-4 h-4" /></span>
-        <span className="flex-1 font-body text-left sidebar-label">{plugin.name}</span>
+        <PluginAvatar icon={plugin.icon} size="sm" />
+        <span className="flex-1 font-body text-left truncate sidebar-label" title={plugin.name}>{plugin.name}</span>
         {open ? (
           <ChevronDown className="w-3 h-3 opacity-40 sidebar-label" />
         ) : (
@@ -355,6 +328,9 @@ function _defaultNav(slug: string, name: string): NavEntry[] {
 export default function Sidebar({ open, collapsed = false, onClose, onToggleCollapse }: { open: boolean; collapsed?: boolean; onClose: () => void; onToggleCollapse?: () => void }) {
   const location = useLocation();
   const { hasPermission } = useCurrentUser();
+  const { palette, toggleTheme } = useTheme();
+  const { compact, toggle: toggleCompact } = useCompactNumbers();
+  const isDark = modeOf(palette) === "dark";
   const queryClient = useQueryClient();
 
   // v0.10.0.15: plugin + health fetches go through TanStack Query so they
@@ -447,30 +423,15 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
           <NavItem to="/annotations" icon={<MessageSquareText className="w-4 h-4" />} label="Annotations" />
         </NavSection>
 
-        {/* Plugins — installed user-facing instances (excludes utilities) */}
-        {plugins.filter(p => !p.isUtility).length > 0 && (
-          <NavSection label="Your Plugins">
-            {plugins.filter(p => !p.isUtility).map((plugin) => (
-              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
-            ))}
-          </NavSection>
-        )}
-
-        {/* Plugins — discovery & management */}
-        <NavSection label="Plugins">
-          <NavItem to="/marketplace" icon={<Store className="w-4 h-4" />} label="Marketplace" />
-          <NavItem to="/install-plugin" icon={<Download className="w-4 h-4" />} label="Install Plugin" />
+        {/* Plugins — installed user-facing instances (excludes utilities),
+            then "Installed", the page that manages every plugin. Always shown,
+            so Installed stays reachable before any plugin is installed. */}
+        <NavSection label="Your Plugins">
+          {plugins.filter(p => !p.isUtility).map((plugin) => (
+            <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
+          ))}
           <NavItem to="/plugins" icon={<Puzzle className="w-4 h-4" />} label="Installed" onPrefetch={prefetchPluginsList} />
         </NavSection>
-
-        {/* Utilities — installed platform services, separate from user-facing plugins */}
-        {plugins.filter(p => p.isUtility).length > 0 && (
-          <NavSection label="Utilities">
-            {plugins.filter(p => p.isUtility).map((plugin) => (
-              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
-            ))}
-          </NavSection>
-        )}
 
         {/* Data — v1.0 unified explorer. Replaces the separate Connections
             + Datasets entries; both pages still exist (for credential
@@ -490,8 +451,16 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
             hint="Manage database credentials and health. Browsing happens in Explorer."
           />
           <NavItem to="/analytics" icon={<Activity className="w-4 h-4" />} label="Usage" />
-          <NavItem to="/shares" icon={<Share2 className="w-4 h-4" />} label="Shared Links" badge={activeShares > 0 ? String(activeShares) : undefined} />
         </NavSection>
+
+        {/* Utilities — installed platform services, separate from user-facing plugins */}
+        {plugins.filter(p => p.isUtility).length > 0 && (
+          <NavSection label="Utilities">
+            {plugins.filter(p => p.isUtility).map((plugin) => (
+              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
+            ))}
+          </NavSection>
+        )}
 
         {/* System — operator observability: health, resources, jobs, logs, permissions, users.
             Order MUST match SystemTabBar.SYSTEM_TABS so the sidebar and tab strip never disagree.
@@ -518,51 +487,100 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
           )}
         </NavSection>
 
-        <NavSection label="Resources">
-          {/* B252 (v0.9.10.0.2): /docs is active for /docs and /docs/<slug>
-              but NOT for /docs/api (which is its own sibling nav item).
-              Without notMatching, both items lit up on /docs/api. */}
-          <NavItem
-            to="/docs"
-            icon={<BookOpen className="w-4 h-4" />}
-            label="Docs"
-            notMatching={["/docs/api"]}
-          />
-          <NavItem to="/docs/api" icon={<Code className="w-4 h-4" />} label="API Docs" />
-          {/* B230: Admin CLI requires superadmin (admin.cli permission) */}
-          {hasPermission("admin.cli") && (
-            <NavItem to="/admin/cli" icon={<Terminal className="w-4 h-4" />} label="Admin CLI" />
-          )}
-        </NavSection>
       </nav>
 
       {/* Scroll fade — hint that nav scrolls */}
       <div className="h-6 bg-gradient-to-t from-sidebar to-transparent shrink-0 -mt-6 pointer-events-none relative z-10" />
 
-      {/* Footer — settings + collapse */}
-      <div className={cn("py-2 border-t border-sidebar-border shrink-0 space-y-0.5 bg-sidebar", collapsed ? "px-1" : "px-2")}>
-        <NavLink
-          to="/settings"
-          title="Settings"
-          className={({ isActive }) => cn(
-            "flex items-center gap-3 py-1.5 rounded-md text-xs transition-colors overflow-hidden",
-            collapsed ? "px-2 justify-center" : "px-3",
-            isActive
-              ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-[hsl(var(--muted-foreground)/0.6)] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
-          )}
+      {/* Footer: Settings, Marketplace, Shared links, number format,
+          light/dark and minimize, as one row of icons (a column when the sidebar is
+          minimized). Each has a tooltip. */}
+      <div className={cn(
+        "py-2 border-t border-sidebar-border shrink-0 bg-sidebar flex gap-1",
+        collapsed ? "px-1 flex-col items-center" : "px-2 items-center",
+      )}>
+        <Tooltip label="Settings" side={collapsed ? "right" : "top"} align="start">
+          <NavLink
+            to="/settings"
+            aria-label="Settings"
+            className={({ isActive }) => cn(
+              FOOTER_BUTTON,
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            <Settings className="w-4 h-4" />
+          </NavLink>
+        </Tooltip>
+        <Tooltip label="Marketplace" side={collapsed ? "right" : "top"}>
+          <NavLink
+            to="/marketplace"
+            aria-label="Marketplace"
+            className={({ isActive }) => cn(
+              FOOTER_BUTTON,
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            <Store className="w-4 h-4" />
+          </NavLink>
+        </Tooltip>
+        <Tooltip label={activeShares > 0 ? `Shared links (${activeShares} active)` : "Shared links"} side={collapsed ? "right" : "top"}>
+          <NavLink
+            to="/shares"
+            aria-label={activeShares > 0 ? `Shared links, ${activeShares} active` : "Shared links"}
+            className={({ isActive }) => cn(
+              FOOTER_BUTTON, "relative",
+              isActive
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            <Share2 className="w-4 h-4" />
+            {activeShares > 0 && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-info pointer-events-none" />
+            )}
+          </NavLink>
+        </Tooltip>
+        <Tooltip label={compact ? "Show full numbers (1,234,567)" : "Show short numbers (1.2M)"} side={collapsed ? "right" : "top"}>
+          <button
+            onClick={toggleCompact}
+            aria-label="Short numbers"
+            aria-pressed={compact}
+            className={cn(
+              FOOTER_BUTTON, "font-mono-deck text-[11px] font-semibold tracking-tight",
+              compact
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
+            )}
+          >
+            1K
+          </button>
+        </Tooltip>
+        <Tooltip label={isDark ? "Switch to light" : "Switch to dark"} side={collapsed ? "right" : "top"}>
+          <button
+            onClick={toggleTheme}
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            className={cn(FOOTER_BUTTON, "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </Tooltip>
+        <Tooltip
+          label={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+          side={collapsed ? "right" : "top"}
+          className={cn("hidden md:inline-flex", !collapsed && "ml-auto")}
         >
-          <Settings className="w-3.5 h-3.5 shrink-0" />
-          {!collapsed && <span className="flex-1 font-body">Settings</span>}
-        </NavLink>
-        <button
-          onClick={onToggleCollapse}
-          className={cn("hidden md:flex w-full items-center gap-3 py-1.5 rounded-md text-xs text-[hsl(var(--muted-foreground)/0.4)] hover:text-muted-foreground transition-colors", collapsed ? "px-2 justify-center" : "px-3")}
-          title={collapsed ? "Expand sidebar" : "Minimize sidebar"}
-        >
-          <ChevronLeft className={cn("w-3.5 h-3.5 transition-transform", collapsed && "rotate-180")} />
-          {!collapsed && <span className="flex-1 font-body text-left">Minimize</span>}
-        </button>
+          <button
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+            className={cn(FOOTER_BUTTON, "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50")}
+          >
+            <ChevronLeft className={cn("w-4 h-4 transition-transform", collapsed && "rotate-180")} />
+          </button>
+        </Tooltip>
       </div>
     </aside>
     </>

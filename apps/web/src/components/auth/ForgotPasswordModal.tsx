@@ -13,6 +13,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Mail, X } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface ForgotPasswordModalProps {
   open: boolean;
@@ -114,7 +117,7 @@ export default function ForgotPasswordModal({ open, defaultEmail, onClose }: For
               <button
                 type="button"
                 onClick={onClose}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 Got it
               </button>
@@ -133,7 +136,7 @@ export default function ForgotPasswordModal({ open, defaultEmail, onClose }: For
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               disabled={submitting}
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+              className={cn(inputVariants({ size: "md" }), "w-full")}
               autoComplete="email"
             />
 
@@ -145,14 +148,14 @@ export default function ForgotPasswordModal({ open, defaultEmail, onClose }: For
               <button
                 type="button"
                 onClick={onClose}
-                className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!email || submitting}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 {submitting ? "Sending…" : "Send reset link"}
               </button>

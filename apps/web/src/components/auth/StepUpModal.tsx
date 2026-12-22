@@ -16,6 +16,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Lock, X } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface StepUpModalProps {
   open: boolean;
@@ -134,7 +137,7 @@ export default function StepUpModal({ open, onSuccess, onCancel }: StepUpModalPr
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"
             disabled={submitting}
-            className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary font-body"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
             autoComplete="current-password"
           />
 
@@ -148,14 +151,14 @@ export default function StepUpModal({ open, onSuccess, onCancel }: StepUpModalPr
             <button
               type="button"
               onClick={onCancel}
-              className="h-8 px-3 text-xs text-muted-foreground hover:text-foreground"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!password || submitting}
-              className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium disabled:opacity-50 hover:bg-primary/90"
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               {submitting ? "Verifying…" : "Confirm"}
             </button>

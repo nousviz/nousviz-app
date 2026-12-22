@@ -122,7 +122,7 @@ export default function PluginAccessPicker({
   return (
     <div className="space-y-2">
       {withInlineLabel && (
-        <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">
+        <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold block">
           Plugin access
         </label>
       )}
@@ -137,7 +137,7 @@ export default function PluginAccessPicker({
             className="accent-primary"
           />
           <span>All plugins</span>
-          <span className="text-muted-foreground text-[10px]">
+          <span className="text-muted-foreground text-[11px]">
             (default — every installed plugin, including future ones)
           </span>
         </label>
@@ -152,7 +152,7 @@ export default function PluginAccessPicker({
           />
           <span>Specific plugins</span>
           {value.mode === "specific" && (
-            <span className="text-muted-foreground text-[10px]">
+            <span className="text-muted-foreground text-[11px]">
               ({ticked.size} ticked)
             </span>
           )}
@@ -171,7 +171,7 @@ export default function PluginAccessPicker({
             </p>
           ) : (
             <>
-              <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+              <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
                 <button
                   type="button"
                   onClick={tickAll}
@@ -204,13 +204,13 @@ export default function PluginAccessPicker({
                       className="accent-primary"
                     />
                     <span className="truncate">{p.display_name || p.id}</span>
-                    <span className="text-muted-foreground font-mono-deck text-[10px] truncate">
+                    <span className="text-muted-foreground font-mono-deck text-[11px] truncate">
                       {p.id}
                     </span>
                   </label>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground pt-1 border-t border-border">
+              <p className="text-[11px] text-muted-foreground pt-1 border-t border-border">
                 Utility plugins (ClickHouse, Postgres, etc.) are always visible
                 regardless of this list.
               </p>

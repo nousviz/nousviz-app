@@ -11,7 +11,9 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+import { AXIS_TICK, BAR_CURSOR, GRID_PROPS, LINE_CURSOR, formatAxisLabel } from "./chartStyle";
 import { MoreHorizontal, Image, FileCode, FileSpreadsheet, Link2 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
 
 const COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4"];
 
@@ -162,7 +164,7 @@ function ChartMenu({
     <div className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+        className={buttonVariants({ variant: "ghost", size: "icon" })}
       >
         <MoreHorizontal className="w-4 h-4" />
       </button>
@@ -220,8 +222,8 @@ export default function ChartWidget({ title, type, data, xKey, yKeys, yLabels, l
   if (loading) {
     return (
       <div className="bg-card rounded-lg border border-border p-5 animate-pulse">
-        {title && <div className="h-4 w-32 bg-secondary rounded mb-4" />}
-        <div className="h-[250px] bg-secondary/30 rounded" />
+        {title && <div className="h-4 w-32 bg-secondary rounded-md mb-4" />}
+        <div className="h-[250px] bg-secondary/30 rounded-md" />
       </div>
     );
   }
@@ -257,12 +259,12 @@ export default function ChartWidget({ title, type, data, xKey, yKeys, yLabels, l
         <ResponsiveContainer width="100%" height={250}>
           {type === "line" ? (
             <LineChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "#6b7280" }} />
-              <YAxis tick={{ fontSize: 11, fill: "#6b7280" }} />
+              <CartesianGrid {...GRID_PROPS} />
+              <XAxis dataKey={xKey} tick={AXIS_TICK} tickFormatter={(v) => formatAxisLabel(v)} />
+              <YAxis tick={AXIS_TICK} />
               <Tooltip
                 content={<CustomTooltip />}
-                cursor={{ stroke: "rgba(255,255,255,0.15)", strokeWidth: 1 }}
+                cursor={LINE_CURSOR}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {yKeys.map((key, i) => (
@@ -279,12 +281,12 @@ export default function ChartWidget({ title, type, data, xKey, yKeys, yLabels, l
             </LineChart>
           ) : (
             <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: "#6b7280" }} />
-              <YAxis tick={{ fontSize: 11, fill: "#6b7280" }} />
+              <CartesianGrid {...GRID_PROPS} />
+              <XAxis dataKey={xKey} tick={AXIS_TICK} tickFormatter={(v) => formatAxisLabel(v)} />
+              <YAxis tick={AXIS_TICK} />
               <Tooltip
                 content={<CustomTooltip />}
-                cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                cursor={BAR_CURSOR}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {yKeys.map((key, i) => (
