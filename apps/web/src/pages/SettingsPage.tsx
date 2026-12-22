@@ -138,6 +138,8 @@ interface ApiKey {
 }
 
 function ApiKeysSection() {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -176,15 +178,16 @@ function ApiKeysSection() {
     }
   }
 
-  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
-
   async function revoke(id: string) {
-    if (confirmRevoke !== id) {
-      setConfirmRevoke(id);
-      return;
-    }
-    setConfirmRevoke(null);
-    await apiFetch(`/api/settings/api-keys/${id}`, { method: "DELETE" });
+    const name = keys.find(k => k.id === id)?.name;
+    if (!(await confirm({
+      title: "Revoke this API key?",
+      message: `${name ? `"${name}" stops working immediately.` : "It stops working immediately."} Scripts and integrations that use it will be refused.`,
+      confirmLabel: "Revoke",
+    }))) return;
+    const res = await apiFetch(`/api/settings/api-keys/${id}`, { method: "DELETE" });
+    if (!res.ok) { toast.error("Couldn't revoke the API key", await apiErrorMessage(res)); return; }
+    toast.success("API key revoked", name);
     setKeys(prev => prev.filter(k => k.id !== id));
     if (revealed?.id === id) setRevealed(null);
   }
@@ -247,17 +250,11 @@ function ApiKeysSection() {
               </div>
               <button
                 onClick={() => revoke(k.id)}
-                onBlur={() => setConfirmRevoke(null)}
-                className={cn(
-                  "text-xs font-body px-2 py-1 rounded-md transition-colors shrink-0 flex items-center gap-1",
-                  confirmRevoke === k.id
-                    ? "bg-danger/10 text-danger-foreground border border-danger/30"
-                    : "text-muted-foreground hover:text-danger-foreground"
-                )}
-                title={confirmRevoke === k.id ? "Click again to confirm" : "Revoke key"}
+                className="text-xs font-body px-2 py-1 rounded-md transition-colors shrink-0 flex items-center gap-1 text-muted-foreground hover:text-danger-foreground"
+                title="Revoke key"
+                aria-label={`Revoke ${k.name}`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                {confirmRevoke === k.id && <span>Confirm revoke</span>}
               </button>
             </div>
           ))}

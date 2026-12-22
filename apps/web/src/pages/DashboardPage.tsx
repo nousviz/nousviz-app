@@ -19,6 +19,7 @@ import {
 } from "@/lib/health-checks";
 import { buttonVariants } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -102,10 +103,6 @@ function SectionCard({ title, icon: Icon, to, badge, children }: {
       <div className="p-4">{children}</div>
     </div>
   );
-}
-
-function EmptyState({ message }: { message: string }) {
-  return <p className="text-xs text-muted-foreground py-2">{message}</p>;
 }
 
 const SETTINGS_LABELS: Record<string, string> = {
@@ -312,7 +309,13 @@ export default function DashboardPage() {
               {lp.alerts_summary.enabled} of {lp.alerts_summary.total} alerts enabled. No alerts fired in the last 24 hours.
             </p>
           ) : (
-            <EmptyState message="No alerts configured yet. Create your first alert to monitor data anomalies." />
+            <EmptyState
+              compact
+              icon={<Bell />}
+              title="No alerts yet"
+              description="Get told when a number drops, spikes or hits zero on any data source."
+              action={<Link to="/alerts" className={buttonVariants({ variant: "secondary", size: "sm" })}>Set up an alert</Link>}
+            />
           )}
         </SectionCard>
 
@@ -337,7 +340,13 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : (
-            <EmptyState message="No plugin data syncs recorded yet." />
+            <EmptyState
+              compact
+              icon={<Plug />}
+              title="No syncs yet"
+              description="Each installed plugin shows up here after its first sync."
+              action={<Link to="/plugins" className={buttonVariants({ variant: "secondary", size: "sm" })}>Installed plugins</Link>}
+            />
           )}
         </SectionCard>
       </div>
@@ -363,7 +372,12 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <EmptyState message="No recent activity." />
+          <EmptyState
+            compact
+            icon={<Activity />}
+            title="No activity yet"
+            description="Plugin installs, settings changes and other admin actions show up here."
+          />
         )}
       </SectionCard>
 

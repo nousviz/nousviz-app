@@ -22,7 +22,7 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Settings,
+  Settings, SearchX
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn, formatNumber, formatRelativeTime } from "@/lib/utils";
@@ -31,6 +31,7 @@ import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { badgeVariants } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type SourceKind = "operator" | "plugin";
 
@@ -266,26 +267,32 @@ export default function DataPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-border rounded-lg">
-          <Database className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
-          {sources.length === 0 ? (
-            <>
-              <p className="text-sm text-muted-foreground mb-3">
-                No data sources yet.
-              </p>
-              <Link
-                to="/connections"
-                className={buttonVariants({ variant: "primary", size: "sm" })}
-              >
+        sources.length === 0 ? (
+          <EmptyState
+            icon={<Database />}
+            title="No data sources yet"
+            description="Add a database connection or install a plugin, and its data shows up here."
+            action={
+              <Link to="/connections" className={buttonVariants({ variant: "primary", size: "sm" })}>
                 <Plus className="w-3 h-3" /> Add a connection
               </Link>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No sources match your filter.
-            </p>
-          )}
-        </div>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<SearchX />}
+            title="No sources match"
+            description="Try a different search or source type."
+            action={
+              <button
+                onClick={() => { setSearch(""); setTypeFilter("all"); }}
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                Clear filters
+              </button>
+            }
+          />
+        )
       ) : (
         <div className="space-y-1.5">
           {filtered.map((s) => (

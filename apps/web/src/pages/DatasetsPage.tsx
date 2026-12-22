@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Database, Search, Clock, Package, ExternalLink, BookOpen } from "lucide-react";
+import { Database, Search, Clock, Package, ExternalLink, BookOpen, SearchX } from "lucide-react";
 import { formatNumber, formatRelativeTime, formatAbsoluteTime, cn } from "@/lib/utils";
 import { classifyFreshness, FreshnessStatus } from "@/lib/freshness";
 import { DataTable } from "@/components/ui/DataTable";
@@ -11,6 +11,8 @@ import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/D
 import { inputVariants } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { badgeVariants } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface Dataset {
   name: string;
@@ -228,10 +230,16 @@ export default function DatasetsPage() {
       )}
 
       {!loading && datasets.length === 0 && (
-        <div className="py-20 text-center border border-dashed border-border rounded-lg">
-          <Package className="w-10 h-10 text-muted-foreground mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground">No datasets available. Install a plugin to register datasets.</p>
-        </div>
+        <EmptyState
+          icon={<Package />}
+          title="No datasets yet"
+          description="Each plugin registers its tables here when it is installed."
+          action={
+            <Link to="/marketplace" className={buttonVariants({ variant: "primary", size: "sm" })}>
+              Browse the Marketplace
+            </Link>
+          }
+        />
       )}
 
       {!loading && datasets.length > 0 && (() => {
@@ -243,7 +251,19 @@ export default function DatasetsPage() {
         const pluginNames = Object.keys(groups).sort();
 
         return pluginNames.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground py-8">No datasets match your filter.</p>
+          <EmptyState
+            icon={<SearchX />}
+            title="No datasets match these filters"
+            description="Try a different search, database or grain."
+            action={
+              <button
+                onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                Clear filters
+              </button>
+            }
+          />
         ) : (
           <div className="space-y-6">
             {pluginNames.map((pluginName) => {

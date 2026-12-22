@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Changed
 
+- **Empty pages say what goes there and how to fill them.** Lists that
+  have nothing in them now show the same panel everywhere: an icon, a
+  line on what the page is for, and a button for the next step.
+  - Home: the Alerts, Data Changes and Recent Activity cards were a grey
+    line of text; they now offer "Set up an alert" and "Installed plugins".
+  - Shared Links explains that links are made from a dashboard's Share
+    button, and links to Dashboards. Datasets with no plugins installed
+    links to the Marketplace.
+  - "Nothing yet" and "nothing matches" are now told apart. A search or
+    filter that matches nothing on Alerts, Annotations, Datasets, the Data
+    Explorer or the Marketplace says so and offers Clear filters / Clear
+    search. Before, a filtered Alerts list went blank, and a filtered
+    Annotations list said "No annotations yet".
+  - Dashboards, Alerts and Annotations keep their wording on the shared
+    `EmptyState` component.
+
 - **In-app confirmations and notifications instead of browser pop-ups.**
   The 14 grey "localhost says…" boxes (deleting a connection, webhook,
   deploy key, revoking a shared link or grant, deactivating a user,
@@ -122,6 +138,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     are unchanged.
 
 ### Fixed
+
+- **Deleting an annotation asks first.** The first click on a live
+  annotation's trash icon armed the delete with no visible change, so the
+  second click seemed to delete at once. It now opens the confirm dialog,
+  which says the annotation moves to the archive (archived ones say they
+  are deleted for good). Revoking an API key in Settings uses the same
+  dialog instead of "click again to confirm".
 
 - **Some pages kept the loading screen up for 3 seconds.** The Health,
   Resources, Jobs and Logs tabs, Admin CLI, Analytics, API reference, Docs,

@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { apiErrorMessage } from "@/lib/apiError";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -119,6 +120,11 @@ export default function AlertsPage() {
   );
 
   const alerts: Alert[] = alertsData?.alerts ?? [];
+  const visibleAlerts = alerts.filter(alert => {
+    if (pluginFilter === "all") return true;
+    if (pluginFilter === "core") return !alert.plugin_id;
+    return alert.plugin_id === pluginFilter;
+  });
   const loading = isLoading;
   const installedPlugins = (pluginsData?.plugins ?? []).map((p) => ({
     id: p.id,
@@ -252,34 +258,38 @@ export default function AlertsPage() {
         )}
 
         {!loading && alerts.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center mb-4">
-              <Zap className="w-8 h-8 text-muted-foreground" />
-            </div>
-            <h3 className="font-display text-lg text-foreground mb-2">No alerts yet</h3>
-            <p className="text-sm text-muted-foreground font-body max-w-sm mb-6">
-              {canWriteAlerts
-                ? "Create an alert on any connected data source. Get notified when a value drops, spikes, or hits zero."
-                : "No alerts are configured yet. Ask an analyst or admin to create one."}
-            </p>
-            {canWriteAlerts && (
+          <EmptyState
+            icon={<Zap />}
+            title="No alerts yet"
+            description={canWriteAlerts
+              ? "Create an alert on any connected data source. Get notified when a value drops, spikes, or hits zero."
+              : "No alerts are configured yet. Ask an analyst or admin to create one."}
+            action={canWriteAlerts && (
               <button
                 onClick={() => setShowCreate(true)}
                 className={buttonVariants({ variant: "primary", size: "md" })}
               >
-                <Plus className="w-4 h-4" /> Create Alert
+                <Plus className="w-4 h-4" /> Create alert
               </button>
             )}
-          </div>
+          />
         )}
 
-        {!loading && alerts.length > 0 && (
+        {!loading && alerts.length > 0 && visibleAlerts.length === 0 && (
+          <EmptyState
+            title="No alerts from this source"
+            description="Alerts on other sources are hidden by the filter above."
+            action={
+              <button onClick={() => setPluginFilter("all")} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                Show all alerts
+              </button>
+            }
+          />
+        )}
+
+        {!loading && visibleAlerts.length > 0 && (
           <div className="space-y-2">
-            {alerts.filter(alert => {
-              if (pluginFilter === "all") return true;
-              if (pluginFilter === "core") return !alert.plugin_id;
-              return alert.plugin_id === pluginFilter;
-            }).map(alert => (
+            {visibleAlerts.map(alert => (
               <div key={alert.id} className="bg-card rounded-lg border border-border px-4 py-3 flex items-center gap-4">
                 <div className={cn(
                   "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",

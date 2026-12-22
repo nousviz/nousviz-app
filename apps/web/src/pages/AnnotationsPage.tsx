@@ -16,7 +16,7 @@ import {
   Database,
   Plug,
   Globe,
-  RotateCcw,
+  RotateCcw, SearchX
 } from "lucide-react";
 import { cn, formatStatus } from "@/lib/utils";
 import {
@@ -31,6 +31,9 @@ import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { badgeVariants } from "@/components/ui/Badge";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -332,6 +335,8 @@ function AnnotationCard({
   const cat = CATEGORIES.find((c) => c.value === annotation.category);
   const sev = SEVERITIES.find((s) => s.value === annotation.severity);
   const CatIcon = cat?.icon || MessageSquareText;
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const handlePin = async () => {
     await updateAnnotation(annotation.id, { pinned: !annotation.pinned });
@@ -348,13 +353,27 @@ function AnnotationCard({
     onUpdate();
   };
 
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
+  // The API archives a live annotation on delete (it can be restored) and
+  // removes an archived one for good. The dialog says which will happen.
+  // Before, the first click on a live row's trash icon armed the delete with
+  // no visible change, so the second click seemed to delete instantly.
   const handleDelete = async () => {
-    if (!confirmDelete) { setConfirmDelete(true); return; }
-    // Permanent delete for archived rows; soft-delete (archive) for live rows
-    await deleteAnnotation(annotation.id, annotation.archived);
-    onDelete();
+    const permanent = annotation.archived;
+    const ok = await confirm({
+      title: permanent ? "Delete this annotation permanently?" : "Delete this annotation?",
+      message: permanent
+        ? `"${annotation.title}" will be removed for good. This can't be undone.`
+        : `"${annotation.title}" moves to the archive. You can restore it or delete it permanently from there (Show archived).`,
+      confirmLabel: permanent ? "Delete permanently" : "Delete",
+    });
+    if (!ok) return;
+    try {
+      await deleteAnnotation(annotation.id, permanent);
+      toast.success(permanent ? "Annotation deleted" : "Annotation moved to the archive", annotation.title);
+      onDelete();
+    } catch (e) {
+      toast.error("Couldn't delete the annotation", e instanceof Error ? e.message : undefined);
+    }
   };
 
   return (
@@ -449,17 +468,11 @@ function AnnotationCard({
               </button>
               <button
                 onClick={handleDelete}
-                className={cn(
-                  "h-7 px-2 rounded-md flex items-center gap-1 text-xs transition-colors",
-                  confirmDelete
-                    ? "bg-danger/15 text-danger-foreground hover:bg-danger/25"
-                    : "text-muted-foreground hover:text-danger-foreground hover:bg-danger/10"
-                )}
-                title={confirmDelete ? "Click again to permanently delete" : "Delete permanently"}
-                onBlur={() => setConfirmDelete(false)}
+                className="h-7 px-2 rounded-md flex items-center gap-1 text-xs transition-colors text-muted-foreground hover:text-danger-foreground hover:bg-danger/10"
+                title="Delete permanently"
               >
                 <Trash2 className="w-3 h-3" />
-                {confirmDelete ? "Confirm delete" : "Delete"}
+                Delete
               </button>
             </>
           ) : (
@@ -485,6 +498,7 @@ function AnnotationCard({
                 onClick={handleDelete}
                 className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-danger-foreground transition-colors"
                 title="Delete"
+                aria-label={`Delete ${annotation.title}`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -624,22 +638,35 @@ export default function AnnotationsPage() {
           ))}
         </div>
       ) : annotations.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="h-14 w-14 rounded-lg bg-secondary flex items-center justify-center mb-4">
-            <MessageSquareText className="w-7 h-7 text-muted-foreground" />
-          </div>
-          <h3 className="font-display text-lg text-foreground mb-2">No annotations yet</h3>
-          <p className="text-sm text-muted-foreground font-body max-w-md mb-6">
-            Add your first annotation — mark an algorithm update, campaign launch, or anything
-            that gives context to your data.
-          </p>
-          <button
-            onClick={() => setShowForm(true)}
-            className={buttonVariants({ variant: "primary", size: "md" })}
-          >
-            <Plus className="w-4 h-4" /> Create Annotation
-          </button>
-        </div>
+        (filterCategory || filterPlugin) ? (
+          <EmptyState
+            icon={<SearchX />}
+            title="No annotations match these filters"
+            description="Try another category or plugin, or clear the filters to see every annotation."
+            action={
+              <button
+                onClick={() => { setFilterCategory(""); setFilterPlugin(""); }}
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                Clear filters
+              </button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<MessageSquareText />}
+            title="No annotations yet"
+            description="Mark an algorithm update, a campaign launch, or anything else that explains a change in your data. Annotations show on the matching dashboards."
+            action={
+              <button
+                onClick={() => setShowForm(true)}
+                className={buttonVariants({ variant: "primary", size: "md" })}
+              >
+                <Plus className="w-4 h-4" /> Create annotation
+              </button>
+            }
+          />
+        )
       ) : (
         <div className="space-y-3">
           {annotations.map((a) => (

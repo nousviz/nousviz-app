@@ -13,7 +13,7 @@ import {
   Trash2,
   ChevronRight,
   AlertTriangle,
-  Users,
+  Users, SearchX
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
@@ -23,6 +23,7 @@ import { buttonVariants } from "@/components/ui/Button";
 import { inputVariants } from "@/components/ui/Input";
 import PluginAvatar from "@/components/plugins/PluginAvatar";
 import { badgeVariants } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type PluginCategory = "all" | "analytics" | "marketing" | "finance" | "monitoring" | "content" | "integration" | "premium";
 
@@ -508,9 +509,19 @@ export default function MarketplacePage() {
           )}
 
           {filtered.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground text-sm">
-              No plugins found matching your search.
-            </div>
+            <EmptyState
+              icon={<SearchX />}
+              title={search.trim() ? `No plugins match "${search.trim()}"` : "No plugins in this category"}
+              description="Try another word or category."
+              action={
+                <button
+                  onClick={() => { setSearch(""); setCategory("all"); }}
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}
+                >
+                  Clear search
+                </button>
+              }
+            />
           )}
         </div>
       )}

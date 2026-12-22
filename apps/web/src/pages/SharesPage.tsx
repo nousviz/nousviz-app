@@ -11,6 +11,8 @@ import { badgeVariants } from "@/components/ui/Badge";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/Toast";
 import { apiErrorMessage } from "@/lib/apiError";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Link } from "react-router-dom";
 
 interface ShareLink {
   share_id: string;
@@ -114,15 +116,16 @@ export default function SharesPage() {
       )}
 
       {!loading && filtered.length === 0 && (
-        <div className="py-16 text-center border border-dashed border-border rounded-lg">
-          <Share2 className="w-8 h-8 text-muted-foreground/30 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">
-            {filter === "active" ? "No active shared links." : "No shared links found."}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Share a dashboard using the share button on any dashboard page.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Share2 />}
+          title={filter === "active" ? "No active shared links" : filter === "expired" ? "No expired or revoked links" : "No shared links yet"}
+          description="To share a dashboard with someone outside NousViz, open it and use the Share button in the top bar. Links show up here with their views, and you can revoke them at any time."
+          action={
+            <Link to="/dashboards" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Open dashboards
+            </Link>
+          }
+        />
       )}
 
       {!loading && filtered.length > 0 && (

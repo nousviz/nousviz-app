@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/Toast";
 import { apiErrorMessage } from "@/lib/apiError";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 interface UserDashboard {
   id: string;
@@ -87,20 +88,17 @@ export default function DashboardManagerPage() {
           ))}
         </div>
       ) : dashboards.length === 0 ? (
-        <div className="py-20 text-center border border-dashed border-border rounded-lg">
-          <LayoutDashboard className="w-10 h-10 text-muted-foreground/40 mx-auto mb-4" />
-          <h2 className="font-display text-lg text-foreground mb-2">No dashboards yet</h2>
-          <p className="text-sm text-muted-foreground mb-4 max-w-sm mx-auto">
-            Create your first dashboard by composing widgets from plugin datasets, fusions, and custom components.
-          </p>
-          <Link
-            to="/dashboards/new"
-            className={buttonVariants({ variant: "primary", size: "md" })}
-          >
-            <Plus className="w-4 h-4" />
-            Create Dashboard
-          </Link>
-        </div>
+        <EmptyState
+          icon={<LayoutDashboard />}
+          title="No dashboards yet"
+          description="Build one from plugin datasets and widgets: charts, number tiles and tables on one page."
+          action={
+            <Link to="/dashboards/new" className={buttonVariants({ variant: "primary", size: "md" })}>
+              <Plus className="w-4 h-4" />
+              Create dashboard
+            </Link>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {dashboards.map((d) => (
