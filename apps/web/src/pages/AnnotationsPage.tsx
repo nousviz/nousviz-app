@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import {
   MessageSquareText,
@@ -517,6 +518,14 @@ export default function AnnotationsPage() {
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+
+  // /annotations?new=1 (the search palette's "Add an annotation") opens the form.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    setShowForm(true);
+    setSearchParams((p) => { p.delete("new"); return p; }, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [filterCategory, setFilterCategory] = useState("");
   const [filterPlugin, setFilterPlugin] = useState("");
   const [showArchived, setShowArchived] = useState(false);

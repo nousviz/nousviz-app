@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { Bell, Plus, Zap, Trash2, ToggleLeft, ToggleRight, Play } from "lucide-react";
@@ -83,6 +84,15 @@ export default function AlertsPage() {
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [pluginFilter, setPluginFilter] = useState<string>("all");
+
+  // /alerts?new=1 (the search palette's "Create an alert") opens the builder.
+  // Permissions load after the page, so this waits for them.
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get("new") !== "1" || !canWriteAlerts) return;
+    setShowCreate(true);
+    setSearchParams((p) => { p.delete("new"); return p; }, { replace: true });
+  }, [searchParams, canWriteAlerts, setSearchParams]);
   // B331: deleting is permanent, so it is confirmed first.
   const [pendingDelete, setPendingDelete] = useState<Alert | null>(null);
   const [deleting, setDeleting] = useState(false);

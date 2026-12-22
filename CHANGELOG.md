@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Changed
 
+- **Search (Ctrl/Cmd+K) does things and remembers where you were.**
+  - Recent: opening the search shows the last five pages you visited,
+    named the way you know them (a dashboard's own name, a plugin tab like
+    "Brands · Casino Complaints"). Kept in this browser, per user.
+  - Actions: type what to do and press Enter. Create a dashboard, Create an
+    alert and Add an annotation open their form straight away; Invite a
+    user puts the cursor in the invite field; Add a note to this page opens
+    the notes panel; Copy link to this page copies the address (and says
+    that people need a NousViz account to open it; Share is for outsiders).
+    Add a database connection and Install a plugin go to their pages.
+    Each action shows only to people allowed to do it.
 - **Top-bar buttons say what they do.** Hovering an icon in the top bar
   shows a short label after a moment (keyboard focus shows it at once):
   Notes on this page, Share this page, System status, Account. These
@@ -150,6 +161,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **System status: the re-check button re-checks.** The refresh icon in
+  the System Status panel closed the panel instead of checking again. It
+  now runs the checks straight away (the icon spins while it does) and
+  keeps the panel open. Escape also closes the panel now.
 - **Deleting an annotation asks first.** The first click on a live
   annotation's trash icon armed the delete with no visible change, so the
   second click seemed to delete at once. It now opens the confirm dialog,

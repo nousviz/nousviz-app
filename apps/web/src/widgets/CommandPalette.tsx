@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Search,
   LayoutDashboard,
@@ -16,11 +16,19 @@ import {
   StickyNote,
   Hash,
   BookOpen,
+  Clock,
+  Zap,
+  Plus,
+  UserPlus,
+  Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { APP_PAGES, type AppPage } from "@/lib/navigation";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useToast } from "@/components/ui/Toast";
+import { readRecentPages } from "@/lib/recentPages";
+import { copyText } from "@/lib/clipboard";
 
 const API_BASE = "/api";
 
@@ -69,11 +77,40 @@ const HELP: SearchResult[] = [
   { id: "h-datasets",    section: "Help", icon: HelpCircle, title: "Where is my data?",            subtitle: "Datasets shows all tables registered by installed plugins", path: "/datasets" },
 ];
 
+// ── Actions ──────────────────────────────────────────────────────────
+
+// Things to do, not just places to go. Each is shown only to people who may
+// do it (the server checks again). "new=1" / "invite=1" open the page's form.
+interface ActionDef extends Omit<SearchResult, "section"> {
+  permission?: string;
+}
+
+function actionResults(
+  hasPermission: (permission: string) => boolean,
+  run: { openNotes?: () => void; copyLink: () => void },
+): SearchResult[] {
+  const all: ActionDef[] = [
+    { id: "a-dashboard",  icon: LayoutDashboard,   title: "Create a dashboard",       path: "/dashboards/new",       permission: "dashboards.write",  aliases: ["new dashboard", "build"] },
+    { id: "a-alert",      icon: Bell,              title: "Create an alert",          path: "/alerts?new=1",         permission: "alerts.write",      aliases: ["new alert", "notify", "monitor"] },
+    { id: "a-annotation", icon: MessageSquareText, title: "Add an annotation",        path: "/annotations?new=1",    permission: "annotations.write", aliases: ["new annotation", "mark event"] },
+    { id: "a-note",       icon: StickyNote,        title: "Add a note to this page",  action: run.openNotes,                                       aliases: ["new note", "comment"] },
+    { id: "a-link",       icon: Link2,             title: "Copy link to this page",   action: run.copyLink,                                        aliases: ["url", "copy"] },
+    { id: "a-connection", icon: Database,          title: "Add a database connection", path: "/connections",         permission: "connections.write", aliases: ["new connection", "mysql", "postgres", "clickhouse"] },
+    { id: "a-install",    icon: Plus,              title: "Install a plugin",         path: "/marketplace",          permission: "plugins.install",   aliases: ["add plugin", "marketplace"] },
+    { id: "a-invite",     icon: UserPlus,          title: "Invite a user",            path: "/system/users?invite=1", permission: "users.manage",     aliases: ["add user", "new user", "team"] },
+  ];
+  return all
+    .filter((a) => (!a.permission || hasPermission(a.permission)) && (a.path || a.action))
+    .map(({ permission: _permission, ...a }) => ({ ...a, section: "Actions" }));
+}
+
 // ── Section config ───────────────────────────────────────────────────
 
-const SECTION_ORDER = ["Pages", "Plugins", "Datasets", "Annotations", "Notes", "Alerts", "Docs", "Help"];
+const SECTION_ORDER = ["Recent", "Actions", "Pages", "Plugins", "Datasets", "Annotations", "Notes", "Alerts", "Docs", "Help"];
 
 const SECTION_ICONS: Record<string, typeof Search> = {
+  Recent: Clock,
+  Actions: Zap,
   Pages: LayoutDashboard,
   Plugins: Plug,
   Datasets: Database,
@@ -99,11 +136,16 @@ export function orderForDisplay(results: SearchResult[]): SearchResult[] {
 export default function CommandPalette({
   open,
   onClose,
+  onOpenNotes,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Opens the page-notes panel, for the "Add a note to this page" action. */
+  onOpenNotes?: () => void;
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -112,8 +154,22 @@ export default function CommandPalette({
   const [dynamicResults, setDynamicResults] = useState<SearchResult[]>([]);
   const [loadingDynamic, setLoadingDynamic] = useState(false);
   const [pluginPages, setPluginPages] = useState<SearchResult[]>([]);
-  const { hasPermission } = useCurrentUser();
+  const { hasPermission, effective: currentUser } = useCurrentUser();
   const pages = useMemo(() => pageResults(hasPermission), [hasPermission]);
+  const actions = useMemo(
+    () =>
+      actionResults(hasPermission, {
+        openNotes: onOpenNotes,
+        copyLink: async () => {
+          const ok = await copyText(window.location.href);
+          if (ok) toast.success("Link copied", "People need a NousViz account to open it. To share outside NousViz, use Share.");
+          else toast.error("Couldn't copy the link", "Copy it from the address bar instead.");
+        },
+      }),
+    [hasPermission, onOpenNotes, toast],
+  );
+  // Recent pages are read when the palette opens; the top bar records them.
+  const [recent, setRecent] = useState<SearchResult[]>([]);
 
   // Load installed plugin pages on mount
   useEffect(() => {
@@ -145,6 +201,22 @@ export default function CommandPalette({
       })
       .catch(() => {});
   }, []);
+
+  // Recent pages, named from the palette's own list where it can (a plugin
+  // tab's label rather than just the plugin's name). The current page is left out.
+  useEffect(() => {
+    if (!open) return;
+    const known = new Map([...pages, ...pluginPages].map((r) => [r.path, r]));
+    setRecent(
+      readRecentPages(currentUser?.id)
+        .filter((p) => p.path !== location.pathname)
+        .slice(0, 5)
+        .map((p) => {
+          const k = known.get(p.path);
+          return { id: `r-${p.path}`, section: "Recent", icon: Clock, title: k?.title ?? p.title, subtitle: k?.subtitle ?? (p.path.startsWith("/dashboards/") ? "Dashboard" : undefined), path: p.path };
+        }),
+    );
+  }, [open, pages, pluginPages, currentUser?.id, location.pathname]);
 
   // Focus input when opened
   useEffect(() => {
@@ -257,8 +329,13 @@ export default function CommandPalette({
     let all: SearchResult[] = [];
 
     if (!q) {
-      // Show core pages + installed plugins when empty
-      all = [...pages.slice(0, 6), ...pluginPages.filter(r => r.section === "Plugins")];
+      // Empty: where you were lately (or the main pages, the first time),
+      // a few common actions, and the installed plugins.
+      all = [
+        ...(recent.length > 0 ? recent : pages.slice(0, 6)),
+        ...actions.slice(0, 4),
+        ...pluginPages.filter(r => r.section === "Plugins"),
+      ];
     } else {
       // Filter static results
       const matchStatic = (r: SearchResult) =>
@@ -267,6 +344,7 @@ export default function CommandPalette({
         (r.aliases && r.aliases.some(a => a.toLowerCase().includes(q)));
 
       all = [
+        ...actions.filter(matchStatic),
         ...pages.filter(matchStatic),
         ...pluginPages.filter(matchStatic),
         ...HELP.filter(matchStatic),
@@ -276,7 +354,7 @@ export default function CommandPalette({
 
     setResults(orderForDisplay(all));
     setSelectedIdx(0);
-  }, [query, dynamicResults, pages, pluginPages]);
+  }, [query, dynamicResults, pages, pluginPages, actions, recent]);
 
   // Keep the highlighted row in view as the arrow keys move it.
   useEffect(() => {
@@ -344,7 +422,7 @@ export default function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search pages, plugins, datasets, annotations..."
+            placeholder="Search, or type what to do (new alert, invite…)"
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none font-body"
           />
           <kbd className="h-5 px-1.5 rounded-md border border-border bg-background text-[11px] font-mono-deck text-muted-foreground flex items-center">

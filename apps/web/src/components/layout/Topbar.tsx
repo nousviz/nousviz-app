@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { setPageTitle } from "@/lib/documentTitle";
+import { recordRecentPage } from "@/lib/recentPages";
 import { pageTitle } from "@/lib/navigation";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocation, Link, NavLink } from "react-router-dom";
@@ -42,6 +43,9 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
   const [configData, setConfigData] = useState<ConfigData | null>(null);
   const [healthOpen, setHealthOpen] = useState(false);
   const [healthChecking, setHealthChecking] = useState(false);
+  // A manual re-check can finish in a few milliseconds; keep the icon
+  // spinning briefly so the click visibly did something.
+  const [manualCheck, setManualCheck] = useState(false);
   const healthRef = useRef<HTMLDivElement>(null);
   const [healthWarnings, setHealthWarnings] = useState<{ id: string; label: string; detail: string; onClick?: string; href?: string }[]>([]);
   const [showBanner, setShowBanner] = useState(false);
@@ -62,7 +66,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     document.documentElement.style.setProperty("--banner-h", bannerVisible ? "30px" : "0px");
   }, [bannerVisible]);
 
-  // Close health dropdown on outside click
+  // Close health dropdown on outside click or Escape
   useEffect(() => {
     if (!healthOpen) return;
     function handleClick(e: MouseEvent) {
@@ -70,8 +74,15 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
         setHealthOpen(false);
       }
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setHealthOpen(false);
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [healthOpen]);
   const path = location.pathname;
   // Same cache entry as the sidebar's plugin list, so this adds no request.
@@ -90,6 +101,13 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     setPageTitle(path === "/" ? undefined : title);
   }, [path, title]);
 
+  // Remember the page for "Recent" in the search palette.
+  useEffect(() => {
+    recordRecentPage(currentUser?.id, { path, title });
+  }, [path, title, currentUser?.id]);
+
+  const openNotes = useCallback(() => setNotesOpen(true), []);
+
   // Cmd+K to open search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -102,42 +120,51 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Health check polling — every 30 seconds
-  useEffect(() => {
-    const checkHealth = async () => {
-      setHealthChecking(true);
-      try {
-        const bust = `?_=${Date.now()}`;
-        const [healthRes, configRes] = await Promise.all([
-          fetch(`${API_BASE}/health${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
-          fetch(`${API_BASE}/health/config${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
-        ]);
-        let hData: HealthData | null = null;
-        let cData: ConfigData | null = null;
-        if (healthRes.ok) { hData = await healthRes.json(); setHealthData(hData); }
-        if (configRes.ok) { cData = await configRes.json(); setConfigData(cData); }
+  // Health check — polled every 30 seconds, and on demand from the
+  // System Status panel's re-check button.
+  const checkHealth = useCallback(async () => {
+    setHealthChecking(true);
+    try {
+      const bust = `?_=${Date.now()}`;
+      const [healthRes, configRes] = await Promise.all([
+        fetch(`${API_BASE}/health${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
+        fetch(`${API_BASE}/health/config${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
+      ]);
+      let hData: HealthData | null = null;
+      let cData: ConfigData | null = null;
+      if (healthRes.ok) { hData = await healthRes.json(); setHealthData(hData); }
+      if (configRes.ok) { cData = await configRes.json(); setConfigData(cData); }
 
-        // Compute warnings for banner
-        const checks = evaluateChecks(hData, cData);
-        const warns = checks.filter(c => c.status === "warn" || c.status === "fail");
-        setHealthWarnings(warns.map(c => ({ id: c.id, label: c.label, detail: c.detail, onClick: c.action?.onClick, href: c.action?.href })));
-        // P215: closing the banner sticks (across tabs and logins) until
-        // the set of warnings changes.
-        const sig = warns.map(c => `${c.id}:${c.status}:${c.detail}`).sort().join("|");
-        bannerSigRef.current = sig;
-        let dismissedSig: string | null = null;
-        try { dismissedSig = localStorage.getItem(BANNER_DISMISSED_KEY); } catch { /* storage blocked */ }
-        setShowBanner(warns.length > 0 && dismissedSig !== sig);
-      } catch {
-        setHealthData(null);
-      } finally {
-        setHealthChecking(false);
-      }
-    };
+      // Compute warnings for banner
+      const checks = evaluateChecks(hData, cData);
+      const warns = checks.filter(c => c.status === "warn" || c.status === "fail");
+      setHealthWarnings(warns.map(c => ({ id: c.id, label: c.label, detail: c.detail, onClick: c.action?.onClick, href: c.action?.href })));
+      // P215: closing the banner sticks (across tabs and logins) until
+      // the set of warnings changes.
+      const sig = warns.map(c => `${c.id}:${c.status}:${c.detail}`).sort().join("|");
+      bannerSigRef.current = sig;
+      let dismissedSig: string | null = null;
+      try { dismissedSig = localStorage.getItem(BANNER_DISMISSED_KEY); } catch { /* storage blocked */ }
+      setShowBanner(warns.length > 0 && dismissedSig !== sig);
+    } catch {
+      setHealthData(null);
+    } finally {
+      setHealthChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
     checkHealth();
     const interval = setInterval(checkHealth, 30_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [checkHealth]);
+
+  const recheckHealth = async () => {
+    const started = Date.now();
+    setManualCheck(true);
+    await checkHealth();
+    setTimeout(() => setManualCheck(false), Math.max(0, 600 - (Date.now() - started)));
+  };
 
   // B230 (v0.9.8.3): currentUser comes from useCurrentUser() context
   // (provided by CurrentUserProvider in App.tsx). No per-component
@@ -309,9 +336,16 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
                       <h3 className="font-display text-sm text-foreground">System Status</h3>
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] font-mono-deck text-muted-foreground">NousViz v{healthData?.version ?? "—"}</span>
-                        <button onClick={() => setHealthOpen(false)} className="text-muted-foreground hover:text-foreground">
-                          <RefreshCw className={cn("w-3.5 h-3.5", healthChecking && "animate-spin")} />
-                        </button>
+                        <Tooltip label="Check again" align="end">
+                          <button
+                            onClick={recheckHealth}
+                            disabled={healthChecking || manualCheck}
+                            aria-label="Check again"
+                            className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:hover:bg-transparent transition-colors"
+                          >
+                            <RefreshCw className={cn("w-3.5 h-3.5", (healthChecking || manualCheck) && "animate-spin")} />
+                          </button>
+                        </Tooltip>
                       </div>
                     </div>
 
@@ -438,7 +472,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
       <NotesPanel open={notesOpen} onClose={() => setNotesOpen(false)} />
 
       {/* Command palette */}
-      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} onOpenNotes={openNotes} />
     </>
   );
 }

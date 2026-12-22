@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { apiFetch } from "@/lib/api";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { UserPlus, Copy, Check, Trash2, Shield, ChevronDown, UserCheck, Puzzle, X } from "lucide-react";
@@ -110,6 +111,12 @@ export default function UsersPanel() {
 
   // Invite form
   const [inviteEmail, setInviteEmail] = useState("");
+  // ?invite=1 (the search palette's "Invite a user") puts the cursor in the email field.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [focusInvite] = useState(() => searchParams.get("invite") === "1");
+  useEffect(() => {
+    if (searchParams.get("invite") === "1") setSearchParams((p) => { p.delete("invite"); return p; }, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [inviteRole, setInviteRole] = useState("analyst");
   const [invitePluginAccess, setInvitePluginAccess] = useState<PluginAccessValue>({
     mode: "all",
@@ -322,6 +329,7 @@ export default function UsersPanel() {
             <input
               type="email"
               value={inviteEmail}
+              autoFocus={focusInvite}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="user@example.com"
               className={cn(inputVariants({ size: "md" }), "w-full")}

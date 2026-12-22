@@ -5,6 +5,8 @@ import DashboardRenderer, { type DashboardSpec } from "@/widgets/DashboardRender
 import { ArrowLeft, Pencil } from "lucide-react";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { buttonVariants } from "@/components/ui/Button";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { nameRecentPage } from "@/lib/recentPages";
 
 interface UserDashboard {
   name: string;
@@ -18,6 +20,12 @@ export default function DashboardViewPage() {
   useMarkBootReadyOnMount();
   const { slug } = useParams();
   const [dashboard, setDashboard] = useState<UserDashboard | null>(null);
+  const { effective: currentUser } = useCurrentUser();
+  // The top bar can only call this page "Dashboards"; give the search
+  // palette's "Recent" list the dashboard's own name.
+  useEffect(() => {
+    if (dashboard?.name && slug) nameRecentPage(currentUser?.id, `/dashboards/${slug}`, dashboard.name);
+  }, [dashboard?.name, slug, currentUser?.id]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
