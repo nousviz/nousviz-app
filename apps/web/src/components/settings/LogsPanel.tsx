@@ -26,6 +26,8 @@ import {
   X,
   Search,
 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 interface LogEntry {
   id: number;
@@ -251,13 +253,13 @@ export default function LogsPanel() {
       {/* Filter bar — row 1: dropdowns. B288 (v0.9.11.26): stacks vertically below sm so the refresh group doesn't strand on its own row via ml-auto. */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Source
           </label>
           <select
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           >
             {SOURCES.map((s) => (
               <option key={s} value={s}>
@@ -267,13 +269,13 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Level
           </label>
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           >
             {LEVELS.map((l) => (
               <option key={l} value={l}>
@@ -283,13 +285,13 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Plugin
           </label>
           <select
             value={pluginId}
             onChange={(e) => setPluginId(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           >
             <option value="">All Plugins</option>
             {filterOptions.plugins.map((p) => (
@@ -300,13 +302,13 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             User
           </label>
           <select
             value={actorUserId}
             onChange={(e) => setActorUserId(e.target.value)}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground w-full sm:w-auto sm:min-w-[180px]"
+            className={cn(inputVariants({ size: "sm" }), "w-full sm:w-auto sm:min-w-[180px]")}
           >
             <option value="">All Users</option>
             {filterOptions.users.map((u) => (
@@ -317,7 +319,7 @@ export default function LogsPanel() {
           </select>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Run ID
           </label>
           <input
@@ -325,7 +327,7 @@ export default function LogsPanel() {
             value={runId}
             onChange={(e) => setRunId(e.target.value)}
             placeholder="run_id"
-            className="h-8 px-2 rounded-md bg-background border border-border text-sm text-foreground font-mono-deck w-24"
+            className={cn(inputVariants({ size: "sm" }), "font-mono-deck w-24")}
           />
         </div>
 
@@ -335,14 +337,14 @@ export default function LogsPanel() {
               type="checkbox"
               checked={autoRefresh}
               onChange={(e) => setAutoRefresh(e.target.checked)}
-              className="rounded"
+              className="rounded-md"
             />
             Auto-refresh
           </label>
           <button
             onClick={load}
             disabled={loading}
-            className="h-8 px-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
             title="Refresh"
           >
             <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
@@ -353,7 +355,7 @@ export default function LogsPanel() {
       {/* Filter bar — row 2: text search + date range + clear. B288 (v0.9.11.26): stacks vertically below sm. */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3">
         <div className="w-full sm:flex-1 sm:min-w-[240px]">
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Search message
           </label>
           <div className="relative">
@@ -363,12 +365,12 @@ export default function LogsPanel() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="filter by message text…"
-              className="w-full h-8 pl-8 pr-3 rounded-md bg-background border border-border text-sm text-foreground"
+              className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
             />
           </div>
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Since
           </label>
           {/* B212 (v0.9.6.3): date-only precision. API normalizes to
@@ -377,11 +379,11 @@ export default function LogsPanel() {
             type="date"
             value={since}
             onChange={(e) => setSince(e.target.value)}
-            className="h-8 px-2 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           />
         </div>
         <div>
-          <label className="text-[10px] font-mono-deck text-muted-foreground uppercase block mb-1">
+          <label className="text-[11px] text-muted-foreground uppercase font-medium block mb-1">
             Until
           </label>
           {/* B212: API normalizes to end-of-day UTC so until=2026-04-29
@@ -390,13 +392,13 @@ export default function LogsPanel() {
             type="date"
             value={until}
             onChange={(e) => setUntil(e.target.value)}
-            className="h-8 px-2 rounded-md bg-background border border-border text-sm text-foreground"
+            className={inputVariants({ size: "sm" })}
           />
         </div>
         {anyFilterActive && (
           <button
             onClick={clearAll}
-            className="h-8 px-3 rounded-md bg-secondary/50 hover:bg-secondary text-xs text-foreground flex items-center gap-1"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <X className="w-3 h-3" />
             Clear all
@@ -449,7 +451,7 @@ export default function LogsPanel() {
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="h-8 px-4 rounded-md bg-secondary hover:bg-secondary/80 text-xs text-foreground transition-colors disabled:opacity-50"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
@@ -458,7 +460,7 @@ export default function LogsPanel() {
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-[11px] text-muted-foreground">
         Showing {logs.length} {logs.length === 1 ? "entry" : "entries"}
         {nextCursor != null ? " (more available)" : ""}.
       </p>
@@ -522,7 +524,7 @@ function LogRow({
           {new Date(log.created_at).toLocaleString()}
         </td>
         <td className="px-3 py-2">
-          <span className="font-mono-deck text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded text-[10px]">
+          <span className="font-mono-deck text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded-md text-[11px]">
             {log.source.replace(/_/g, " ")}
           </span>
         </td>
@@ -536,7 +538,7 @@ function LogRow({
           <div className="truncate">{log.message}</div>
           {log.error_summary && (
             <div
-              className="mt-0.5 text-[10px] text-danger-foreground truncate font-mono-deck"
+              className="mt-0.5 text-[11px] text-danger-foreground truncate font-mono-deck"
               title={log.error_summary}
             >
               {log.error_summary}
@@ -567,7 +569,7 @@ function DetailChips({
   return (
     <div className="space-y-2">
       {log.error_summary && (
-        <div className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-[11px] text-danger-foreground font-mono-deck">
+        <div className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-[11px] text-danger-foreground font-mono-deck">
           <span className="text-danger-foreground mr-1.5">error:</span>
           {log.error_summary}
         </div>
@@ -615,7 +617,7 @@ function DetailChips({
       </div>
 
       {otherDetails.length > 0 && (
-        <dl className="grid grid-cols-[max-content,1fr] gap-x-3 gap-y-1 text-[10px] font-mono-deck">
+        <dl className="grid grid-cols-[max-content,1fr] gap-x-3 gap-y-1 text-[11px] font-mono-deck">
           {otherDetails.map((k) => {
             const v = log.detail?.[k];
             return (
@@ -649,7 +651,7 @@ function Chip({
   title?: string;
 }) {
   const inner = (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-secondary/40 text-[10px] font-mono-deck">
+    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-secondary/40 text-[11px] font-mono-deck">
       <span className="text-muted-foreground">{label}:</span>
       <span className="text-foreground">{value}</span>
     </span>

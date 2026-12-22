@@ -118,7 +118,7 @@ export default function DocsToc({ markdown, variant = "sidebar" }: DocsTocProps)
   if (variant === "inline") {
     return (
       <details className="xl:hidden mb-6 rounded-lg border border-border bg-secondary/30 p-4 group">
-        <summary className="cursor-pointer text-[10px] text-muted-foreground uppercase tracking-wider font-semibold list-none flex items-center justify-between">
+        <summary className="cursor-pointer text-[11px] text-muted-foreground uppercase tracking-wider font-semibold list-none flex items-center justify-between">
           <span>On this page</span>
           <span className="text-muted-foreground group-open:rotate-180 transition-transform">▾</span>
         </summary>
@@ -130,7 +130,7 @@ export default function DocsToc({ markdown, variant = "sidebar" }: DocsTocProps)
   return (
     <aside className="hidden xl:block w-56 shrink-0">
       <div className="sticky top-[calc(var(--topbar-h,64px)+1rem)] max-h-[calc(100vh-var(--topbar-h,64px)-2rem)] overflow-y-auto pr-2">
-        <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-2">
+        <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-2">
           On this page
         </p>
         {list}

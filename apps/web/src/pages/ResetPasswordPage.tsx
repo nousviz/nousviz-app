@@ -15,6 +15,9 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { Lock, CheckCircle2, AlertCircle } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
+import { inputVariants } from "@/components/ui/Input";
 
 interface ApiErrorDetail {
   error?: "token_invalid" | "token_expired" | "token_used";
@@ -137,7 +140,7 @@ export default function ResetPasswordPage() {
                 }}
                 disabled={!token || submitting}
                 placeholder="At least 8 characters"
-                className="w-full h-10 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
                 autoComplete="new-password"
                 autoFocus
               />
@@ -156,7 +159,7 @@ export default function ResetPasswordPage() {
                 }}
                 disabled={!token || submitting}
                 placeholder="Re-enter password"
-                className="w-full h-10 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "lg" }), "w-full")}
                 autoComplete="new-password"
               />
             </div>
@@ -168,12 +171,12 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={!token || !password || !confirm || submitting}
-              className="w-full h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 hover:bg-primary/90"
+              className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}
             >
               {submitting ? "Resetting…" : "Reset password"}
             </button>
 
-            <p className="text-[10px] text-muted-foreground text-center pt-1">
+            <p className="text-[11px] text-muted-foreground text-center pt-1">
               The link expires 1 hour after it was issued. If yours has
               expired, request a new one from the login page.
             </p>

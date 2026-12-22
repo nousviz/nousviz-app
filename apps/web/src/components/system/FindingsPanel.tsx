@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
 
 type Severity = "critical" | "warn" | "info";
 
@@ -76,22 +77,22 @@ const SEVERITY_META: Record<
     label: "Critical",
     icon: AlertOctagon,
     tone: "text-danger-foreground",
-    bg: "bg-red-500/10",
-    border: "border-red-500/30",
+    bg: "bg-danger/10",
+    border: "border-danger/30",
   },
   warn: {
     label: "Warning",
     icon: AlertTriangle,
     tone: "text-warning-foreground",
-    bg: "bg-yellow-500/10",
-    border: "border-yellow-500/30",
+    bg: "bg-warning/10",
+    border: "border-warning/30",
   },
   info: {
     label: "Info",
     icon: Info,
     tone: "text-info-foreground",
-    bg: "bg-blue-500/10",
-    border: "border-blue-500/30",
+    bg: "bg-info/10",
+    border: "border-info/30",
   },
 };
 
@@ -181,7 +182,7 @@ export default function FindingsPanel() {
                       key={sev}
                       onClick={() => setActiveFilter(isActive ? null : sev)}
                       className={cn(
-                        "text-[10px] font-mono-deck flex items-center gap-1 px-1.5 py-0.5 rounded border tabular-nums transition-colors",
+                        "text-[11px] font-mono-deck flex items-center gap-1 px-1.5 py-0.5 rounded-md border tabular-nums transition-colors",
                         isActive
                           ? `${meta.bg} ${meta.tone} ${meta.border}`
                           : "bg-secondary text-muted-foreground border-border hover:text-foreground",
@@ -196,7 +197,7 @@ export default function FindingsPanel() {
                 {activeFilter && (
                   <button
                     onClick={() => setActiveFilter(null)}
-                    className="text-[10px] text-muted-foreground hover:text-foreground"
+                    className="text-[11px] text-muted-foreground hover:text-foreground"
                   >
                     Clear filter
                   </button>
@@ -207,7 +208,7 @@ export default function FindingsPanel() {
           <div className="flex items-center gap-2 shrink-0">
             {data?.collected_at && (
               <span
-                className="text-[10px] text-muted-foreground"
+                className="text-[11px] text-muted-foreground"
                 title={formatAbsoluteTime(data.collected_at)}
               >
                 {formatRelativeTime(data.collected_at)}
@@ -216,7 +217,7 @@ export default function FindingsPanel() {
             <button
               onClick={() => load(true)}
               disabled={refreshing}
-              className="h-7 px-2 rounded-md bg-secondary text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
             >
               <RefreshCw className={cn("w-3 h-3", refreshing && "animate-spin")} />
               Refresh
@@ -263,7 +264,7 @@ export default function FindingsPanel() {
               <h3 className="text-sm font-display text-foreground">{manualAction.label}</h3>
               <button
                 onClick={() => setManualAction(null)}
-                className="h-7 w-7 rounded hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "icon" })}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -272,14 +273,14 @@ export default function FindingsPanel() {
               <p className="text-[11px] text-muted-foreground mb-2">
                 {manualAction.sql ? "SQL — copy and run as a Postgres superuser:" : "Shell command — run on the host:"}
               </p>
-              <pre className="bg-secondary/40 border border-border rounded p-3 text-[11px] font-mono-deck text-foreground whitespace-pre-wrap break-all overflow-x-auto">
+              <pre className="bg-secondary/40 border border-border rounded-md p-3 text-[11px] font-mono-deck text-foreground whitespace-pre-wrap break-all overflow-x-auto">
                 {manualAction.sql || manualAction.shell}
               </pre>
             </div>
             <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-border/50">
               <button
                 onClick={() => handleCopy((manualAction.sql || manualAction.shell || ""))}
-                className="h-8 px-3 rounded-md bg-blue-700 text-white text-xs hover:bg-blue-800 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 {copyState === "copied" ? (
                   <>
@@ -295,7 +296,7 @@ export default function FindingsPanel() {
               </button>
               <button
                 onClick={() => setManualAction(null)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Close
               </button>
@@ -358,7 +359,7 @@ function FindingTimeline({ findingId }: { findingId: string }) {
   if (loading) {
     return (
       <div>
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
           History (last 30 days)
         </p>
         <p className="text-[11px] text-muted-foreground">Loading timeline…</p>
@@ -369,7 +370,7 @@ function FindingTimeline({ findingId }: { findingId: string }) {
   if (error) {
     return (
       <div>
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
           History (last 30 days)
         </p>
         <p className="text-[11px] text-danger-foreground">Failed to load: {error}</p>
@@ -380,7 +381,7 @@ function FindingTimeline({ findingId }: { findingId: string }) {
   if (!history || history.points.length === 0) {
     return (
       <div>
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
           History (last 30 days)
         </p>
         <p className="text-[11px] text-muted-foreground">
@@ -404,7 +405,7 @@ function FindingTimeline({ findingId }: { findingId: string }) {
 
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
         History (last {history.days} days)
       </p>
       <div className="flex items-center gap-px">
@@ -421,7 +422,7 @@ function FindingTimelineCell({ point }: { point: FindingHistoryPoint }) {
   if (!point.present) {
     return (
       <span
-        className="w-2 h-4 bg-secondary/40 rounded-sm"
+        className="w-2 h-4 bg-secondary/40 rounded-md"
         title={`${formatAbsoluteTime(point.snapshot_at)} — not detected`}
       />
     );
@@ -430,13 +431,13 @@ function FindingTimelineCell({ point }: { point: FindingHistoryPoint }) {
   const meta = SEVERITY_META[sev] ?? SEVERITY_META.info;
   const cellTone =
     sev === "critical"
-      ? "bg-red-500/80"
+      ? "bg-danger/80"
       : sev === "warn"
-      ? "bg-yellow-500/80"
-      : "bg-blue-500/80";
+      ? "bg-warning/80"
+      : "bg-info/80";
   return (
     <span
-      className={cn("w-2 h-4 rounded-sm", cellTone)}
+      className={cn("w-2 h-4 rounded-md", cellTone)}
       title={`${formatAbsoluteTime(point.snapshot_at)} — ${meta.label}`}
     />
   );
@@ -475,7 +476,7 @@ function FindingCard({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={cn("text-[10px] font-mono-deck font-semibold uppercase", meta.tone)}>
+            <span className={cn("text-[11px] font-semibold uppercase", meta.tone)}>
               {meta.label}
             </span>
             <span className="text-sm text-foreground">{finding.title}</span>
@@ -483,7 +484,7 @@ function FindingCard({
                 bridge has dispatched a webhook for this finding. */}
             {finding.last_alerted_at && (
               <span
-                className="text-[10px] font-mono-deck flex items-center gap-1 px-1.5 py-0.5 rounded border border-blue-500/30 bg-blue-500/10 text-info-foreground"
+                className="text-[11px] font-mono-deck flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-info/30 bg-info/10 text-info-foreground"
                 title={`Webhook alert sent at ${formatAbsoluteTime(finding.last_alerted_at)}`}
               >
                 <Bell className="w-2.5 h-2.5" />
@@ -508,7 +509,7 @@ function FindingCard({
       {expanded && (
         <div className="border-t border-border/50 px-4 py-3 space-y-3 bg-secondary/20">
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
               Evidence
             </p>
             <p className="text-[11px] text-foreground whitespace-pre-wrap leading-relaxed">
@@ -518,14 +519,14 @@ function FindingCard({
 
           {finding.affected.length > 0 && (
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
                 Affected ({finding.affected.length})
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {finding.affected.map((a, i) => (
                   <span
                     key={`${a.type}-${a.name}-${i}`}
-                    className="text-[10px] font-mono-deck bg-secondary/40 border border-border rounded px-1.5 py-0.5"
+                    className="text-[11px] font-mono-deck bg-secondary/40 border border-border rounded-md px-1.5 py-0.5"
                     title={a.detail ?? undefined}
                   >
                     <span className="text-muted-foreground">{a.type}:</span>{" "}
@@ -538,7 +539,7 @@ function FindingCard({
           )}
 
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
               Recommendation
             </p>
             <p className="text-[11px] text-foreground whitespace-pre-wrap leading-relaxed">
@@ -551,7 +552,7 @@ function FindingCard({
               {finding.action.type === "external" && finding.action.url ? (
                 <a
                   href={finding.action.url}
-                  className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded border border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20"
+                  className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-md border border-info/30 bg-info/10 text-info-foreground hover:bg-info/20"
                 >
                   {finding.action.label}
                   <ExternalLink className="w-3 h-3" />
@@ -559,7 +560,7 @@ function FindingCard({
               ) : (
                 <button
                   onClick={() => onManualAction(finding.action!)}
-                  className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded border border-border bg-secondary/40 hover:bg-secondary text-foreground"
+                  className="inline-flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-md border border-border bg-secondary/40 hover:bg-secondary text-foreground"
                 >
                   {finding.action.label}
                   <Copy className="w-3 h-3" />
@@ -573,7 +574,7 @@ function FindingCard({
               history requests for every finding on initial render. */}
           <FindingTimeline findingId={finding.id} />
 
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             Rule: <code className="font-mono-deck">{finding.id}</code>
           </p>
         </div>

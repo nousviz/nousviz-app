@@ -13,6 +13,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Trash2, Plus, Shield, AlertTriangle } from "lucide-react";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
+import { apiErrorMessage } from "@/lib/apiError";
 
 interface AclGrant {
   id: number;
@@ -41,6 +44,8 @@ interface Props {
 }
 
 export function AccessTab({ resourceType, resourceId, permissions }: Props) {
+  const confirm = useConfirm();
+  const toast = useToast();
   const [data, setData] = useState<AclList | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,15 +80,20 @@ export function AccessTab({ resourceType, resourceId, permissions }: Props) {
   }, [load]);
 
   const onRevoke = async (grantId: number) => {
-    if (!confirm("Revoke this grant?")) return;
+    if (!(await confirm({
+      title: "Revoke this grant?",
+      message: "The access it gives ends immediately.",
+      confirmLabel: "Revoke",
+    }))) return;
     const res = await apiFetch(
       `/api/resource-acls/${resourceType}/${encodeURIComponent(resourceId)}/${grantId}`,
       { method: "DELETE" },
     );
     if (!res.ok) {
-      alert(`Revoke failed: ${res.status} ${res.statusText}`);
+      toast.error("Couldn't revoke the grant", await apiErrorMessage(res));
       return;
     }
+    toast.success("Grant revoked");
     await load();
   };
 
@@ -109,7 +119,7 @@ export function AccessTab({ resourceType, resourceId, permissions }: Props) {
       {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
 
       {error && error !== "forbidden" && (
-        <p className="text-xs text-red-600 flex items-center gap-1">
+        <p className="text-xs text-danger-foreground flex items-center gap-1">
           <AlertTriangle className="w-3 h-3" /> {error}
         </p>
       )}
@@ -145,7 +155,7 @@ export function AccessTab({ resourceType, resourceId, permissions }: Props) {
                     type="button"
                     onClick={() => void onRevoke(g.id)}
                     title="Revoke grant"
-                    className="text-muted-foreground hover:text-red-600"
+                    className="text-muted-foreground hover:text-danger-foreground"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -172,7 +182,7 @@ export function AccessTab({ resourceType, resourceId, permissions }: Props) {
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="text-xs flex items-center gap-1 text-blue-600 hover:underline"
+            className="text-xs flex items-center gap-1 text-info-foreground hover:underline"
           >
             <Plus className="w-3 h-3" /> Add grant
           </button>
@@ -239,7 +249,7 @@ function NewGrantForm(props: {
           <select
             value={principalKind}
             onChange={e => setPrincipalKind(e.target.value as "role" | "user")}
-            className="border border-border rounded px-2 py-1 bg-background"
+            className="border border-border rounded-md px-2 py-1 bg-background"
           >
             <option value="role">role</option>
             <option value="user">user</option>
@@ -251,7 +261,7 @@ function NewGrantForm(props: {
             value={principalId}
             onChange={e => setPrincipalId(e.target.value)}
             placeholder={principalKind === "role" ? "analyst" : "user uuid"}
-            className="border border-border rounded px-2 py-1 bg-background font-mono"
+            className="border border-border rounded-md px-2 py-1 bg-background font-mono"
           />
         </label>
         <label className="text-xs flex flex-col gap-1">
@@ -259,7 +269,7 @@ function NewGrantForm(props: {
           <select
             value={permission}
             onChange={e => setPermission(e.target.value)}
-            className="border border-border rounded px-2 py-1 bg-background font-mono"
+            className="border border-border rounded-md px-2 py-1 bg-background font-mono"
           >
             {permissions.map(p => (
               <option key={p} value={p}>
@@ -274,12 +284,12 @@ function NewGrantForm(props: {
             value={note}
             onChange={e => setNote(e.target.value)}
             placeholder="why this grant exists"
-            className="border border-border rounded px-2 py-1 bg-background"
+            className="border border-border rounded-md px-2 py-1 bg-background"
           />
         </label>
       </div>
       {err && (
-        <p className="text-xs text-red-600 flex items-center gap-1">
+        <p className="text-xs text-danger-foreground flex items-center gap-1">
           <AlertTriangle className="w-3 h-3" /> {err}
         </p>
       )}
@@ -287,14 +297,14 @@ function NewGrantForm(props: {
         <button
           type="submit"
           disabled={submitting}
-          className="text-xs px-3 py-1 rounded bg-blue-600 text-white disabled:opacity-50"
+          className="text-xs px-3 py-1 rounded-md bg-primary text-primary-foreground disabled:opacity-50"
         >
           {submitting ? "Saving…" : "Grant"}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs px-3 py-1 rounded border border-border"
+          className="text-xs px-3 py-1 rounded-md border border-border"
         >
           Cancel
         </button>

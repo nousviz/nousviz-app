@@ -32,6 +32,7 @@ import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { DataTable } from "@/components/ui/DataTable";
 import { MobileCard, MobileCardRow } from "@/components/ui/MobileCard";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface RetentionPolicyState {
   key: string;
@@ -212,7 +213,7 @@ export default function MaintenancePanel() {
             <button
               onClick={() => setConfirmRunAll(true)}
               disabled={actionInFlight !== null}
-              className="h-8 px-3 rounded-md text-xs font-medium border border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20 flex items-center gap-2 disabled:opacity-50"
+              className="h-8 px-3 rounded-md text-xs font-medium border border-info/30 bg-info/10 text-info-foreground hover:bg-info/20 flex items-center gap-2 disabled:opacity-50"
               title="Run every UNPAUSED policy now"
             >
               <Play className="w-3.5 h-3.5" />
@@ -222,7 +223,7 @@ export default function MaintenancePanel() {
           <button
             onClick={load}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh
@@ -232,7 +233,7 @@ export default function MaintenancePanel() {
 
       {/* Paused-by-default banner */}
       {policies.every((p) => p.paused) && (
-        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-4 py-3 flex items-start gap-3">
+        <div className="bg-warning/10 border border-warning/20 rounded-lg px-4 py-3 flex items-start gap-3">
           <AlertTriangle className="w-4 h-4 text-warning-foreground mt-0.5 shrink-0" />
           <div>
             <p className="text-sm text-foreground font-medium">All retention policies are paused.</p>
@@ -247,7 +248,7 @@ export default function MaintenancePanel() {
       )}
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2 flex items-center gap-2">
+        <div className="bg-danger/10 border border-danger/20 rounded-lg px-4 py-2 flex items-center gap-2">
           <XCircle className="w-3.5 h-3.5 text-danger-foreground shrink-0" />
           <p className="text-xs text-danger-foreground">Failed to load policies: {error}</p>
         </div>
@@ -258,8 +259,8 @@ export default function MaintenancePanel() {
           className={cn(
             "rounded-lg px-4 py-2 border",
             toast.kind === "ok"
-              ? "bg-green-500/10 border-green-500/20 text-success-foreground"
-              : "bg-red-500/10 border-red-500/20 text-danger-foreground",
+              ? "bg-success/10 border-success/20 text-success-foreground"
+              : "bg-danger/10 border-danger/20 text-danger-foreground",
           )}
         >
           <p className="text-xs">{toast.msg}</p>
@@ -282,17 +283,17 @@ export default function MaintenancePanel() {
               title={
                 <div>
                   <div className="font-mono-deck text-foreground text-sm break-words">{p.key}</div>
-                  <div className="text-[10px] text-muted-foreground mt-0.5">{p.description}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{p.description}</div>
                 </div>
               }
               badge={
                 p.paused ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-yellow-500/30 bg-yellow-500/10 text-warning-foreground">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground">
                     <Pause className="w-2.5 h-2.5" />
                     paused
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-blue-500/30 bg-blue-500/10 text-info-foreground">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-info/30 bg-info/10 text-info-foreground">
                     <Check className="w-2.5 h-2.5" />
                     active
                   </span>
@@ -303,7 +304,7 @@ export default function MaintenancePanel() {
                   <button
                     onClick={() => updatePolicy(p.key, { paused: !p.paused })}
                     disabled={actionInFlight === updateKey}
-                    className="flex-1 text-xs px-2 py-1.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 disabled:opacity-50"
+                    className="flex-1 text-xs px-2 py-1.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 disabled:opacity-50"
                   >
                     {p.paused ? (
                       <><Play className="w-3 h-3" /> Activate</>
@@ -314,7 +315,7 @@ export default function MaintenancePanel() {
                   <button
                     onClick={() => setConfirmRun(p)}
                     disabled={actionInFlight === runKey}
-                    className="flex-1 text-xs px-2 py-1.5 rounded border border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20 flex items-center justify-center gap-1 disabled:opacity-50"
+                    className="flex-1 text-xs px-2 py-1.5 rounded-md border border-info/30 bg-info/10 text-info-foreground hover:bg-info/20 flex items-center justify-center gap-1 disabled:opacity-50"
                   >
                     <Play className="w-3 h-3" /> Run now
                   </button>
@@ -350,7 +351,7 @@ export default function MaintenancePanel() {
                       });
                     }
                   }}
-                  className="w-16 bg-secondary/40 border border-border rounded px-1.5 py-0.5 text-right tabular-nums font-mono-deck text-foreground"
+                  className="w-16 bg-secondary/40 border border-border rounded-md px-1.5 py-0.5 text-right tabular-nums font-mono-deck text-foreground"
                 />
                 <span className="text-muted-foreground ml-1">d</span>
               </MobileCardRow>
@@ -370,7 +371,7 @@ export default function MaintenancePanel() {
                 {p.last_run_at ? (
                   <div title={formatAbsoluteTime(p.last_run_at)}>
                     <div className="text-foreground">{formatRelativeTime(p.last_run_at)}</div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground">
                       {p.last_run_rows_deleted ?? 0} deleted
                     </div>
                   </div>
@@ -379,7 +380,7 @@ export default function MaintenancePanel() {
                 )}
               </MobileCardRow>
               {p.last_run_error && (
-                <div className="text-[10px] text-danger-foreground break-words" title={p.last_run_error}>
+                <div className="text-[11px] text-danger-foreground break-words" title={p.last_run_error}>
                   last error: {p.last_run_error}
                 </div>
               )}
@@ -392,7 +393,7 @@ export default function MaintenancePanel() {
       <div className="hidden sm:block bg-card border border-border rounded-lg overflow-hidden">
         <DataTable minWidth="780px">
           <thead className="bg-secondary/30 border-b border-border">
-            <tr className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr className="text-[11px] uppercase tracking-wider text-muted-foreground">
               <th className="text-left font-semibold px-3 py-2 sticky left-0 bg-card z-10">Policy</th>
               <th className="text-right font-semibold px-3 py-2 w-20">Keep</th>
               <th className="text-right font-semibold px-3 py-2 w-24">Rows</th>
@@ -409,12 +410,12 @@ export default function MaintenancePanel() {
               const editing = pendingDays[p.key] !== undefined;
               const daysValue = editing ? pendingDays[p.key] : p.retention_days;
               return (
-                <tr key={p.key} className={cn(p.paused ? "" : "bg-blue-500/5")}>
+                <tr key={p.key} className={cn(p.paused ? "" : "bg-info/5")}>
                   <td className="px-3 py-2 sticky left-0 bg-card z-10 shadow-[inset_-1px_0_0_var(--border)]">
                     <div className="font-mono-deck text-foreground">{p.key}</div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">{p.description}</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">{p.description}</div>
                     {p.last_run_error && (
-                      <div className="text-[10px] text-danger-foreground mt-0.5 truncate" title={p.last_run_error}>
+                      <div className="text-[11px] text-danger-foreground mt-0.5 truncate" title={p.last_run_error}>
                         last error: {p.last_run_error}
                       </div>
                     )}
@@ -450,7 +451,7 @@ export default function MaintenancePanel() {
                           });
                         }
                       }}
-                      className="w-14 bg-secondary/40 border border-border rounded px-1.5 py-0.5 text-right tabular-nums font-mono-deck text-foreground"
+                      className="w-14 bg-secondary/40 border border-border rounded-md px-1.5 py-0.5 text-right tabular-nums font-mono-deck text-foreground"
                     />
                     <span className="text-muted-foreground ml-1">d</span>
                   </td>
@@ -469,7 +470,7 @@ export default function MaintenancePanel() {
                     {p.last_run_at ? (
                       <div title={formatAbsoluteTime(p.last_run_at)}>
                         <div className="text-foreground">{formatRelativeTime(p.last_run_at)}</div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[11px] text-muted-foreground">
                           {p.last_run_rows_deleted ?? 0} deleted
                         </div>
                       </div>
@@ -479,12 +480,12 @@ export default function MaintenancePanel() {
                   </td>
                   <td className="px-3 py-2">
                     {p.paused ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-yellow-500/30 bg-yellow-500/10 text-warning-foreground">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground">
                         <Pause className="w-2.5 h-2.5" />
                         paused
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-blue-500/30 bg-blue-500/10 text-info-foreground">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-info/30 bg-info/10 text-info-foreground">
                         <Check className="w-2.5 h-2.5" />
                         active
                       </span>
@@ -495,7 +496,7 @@ export default function MaintenancePanel() {
                       <button
                         onClick={() => updatePolicy(p.key, { paused: !p.paused })}
                         disabled={actionInFlight === updateKey}
-                        className="text-[10px] px-1.5 py-0.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
+                        className="text-[11px] px-1.5 py-0.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
                         title={p.paused ? "Activate this policy" : "Pause this policy"}
                       >
                         {p.paused ? (
@@ -513,7 +514,7 @@ export default function MaintenancePanel() {
                       <button
                         onClick={() => setConfirmRun(p)}
                         disabled={actionInFlight === runKey}
-                        className="text-[10px] px-1.5 py-0.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
+                        className="text-[11px] px-1.5 py-0.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
                         title="Run this policy now (bypasses paused state)"
                       >
                         <Play className="w-2.5 h-2.5" />
@@ -558,14 +559,14 @@ export default function MaintenancePanel() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setConfirmRun(null)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={() => runPolicy(confirmRun.key)}
                 disabled={actionInFlight !== null}
-                className="h-8 px-3 rounded-md bg-blue-700 text-white text-xs hover:bg-blue-800 disabled:opacity-50 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 <Play className="w-3 h-3" />
                 Run now
@@ -598,14 +599,14 @@ export default function MaintenancePanel() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setConfirmRunAll(false)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={runAll}
                 disabled={actionInFlight !== null}
-                className="h-8 px-3 rounded-md bg-blue-700 text-white text-xs hover:bg-blue-800 disabled:opacity-50 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 <Play className="w-3 h-3" />
                 Run all
@@ -744,7 +745,7 @@ function DiagnosticAlertSubscriptionsSection() {
             <button
               onClick={sendTest}
               disabled={actionInFlight !== null}
-              className="h-8 px-3 rounded-md text-xs font-medium border border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20 flex items-center gap-1.5 disabled:opacity-50"
+              className="h-8 px-3 rounded-md text-xs font-medium border border-info/30 bg-info/10 text-info-foreground hover:bg-info/20 flex items-center gap-1.5 disabled:opacity-50"
               title="Fire a synthetic critical finding to every subscribed webhook"
             >
               <Play className="w-3 h-3" />
@@ -754,7 +755,7 @@ function DiagnosticAlertSubscriptionsSection() {
           <button
             onClick={load}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh
@@ -763,7 +764,7 @@ function DiagnosticAlertSubscriptionsSection() {
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2">
+        <div className="bg-danger/10 border border-danger/20 rounded-lg px-4 py-2">
           <p className="text-[11px] text-danger-foreground">Failed to load: {error}</p>
         </div>
       )}
@@ -773,8 +774,8 @@ function DiagnosticAlertSubscriptionsSection() {
           className={cn(
             "rounded-lg px-4 py-2 border",
             toast.kind === "ok"
-              ? "bg-green-500/10 border-green-500/20 text-success-foreground"
-              : "bg-red-500/10 border-red-500/20 text-danger-foreground",
+              ? "bg-success/10 border-success/20 text-success-foreground"
+              : "bg-danger/10 border-danger/20 text-danger-foreground",
           )}
         >
           <p className="text-xs">{toast.msg}</p>
@@ -803,23 +804,23 @@ function DiagnosticAlertSubscriptionsSection() {
                       <span className="font-mono-deck text-foreground text-sm break-words">{s.name}</span>
                       {s.channel_type === "slack" && (
                         <span
-                          className="text-[9px] font-mono-deck px-1 py-0.5 rounded border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
+                          className="text-[11px] font-mono-deck px-1 py-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
                           title="Block Kit formatting (B283)"
                         >
                           slack
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-muted-foreground font-mono-deck">{s.webhook_id.slice(0, 8)}…</div>
+                    <div className="text-[11px] text-muted-foreground font-mono-deck">{s.webhook_id.slice(0, 8)}…</div>
                   </div>
                 }
                 badge={
                   s.is_active ? (
-                    <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-green-500/30 bg-green-500/10 text-success-foreground">
+                    <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-success/30 bg-success/10 text-success-foreground">
                       active
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-border bg-secondary text-muted-foreground">
+                    <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-border bg-secondary text-muted-foreground">
                       inactive
                     </span>
                   )
@@ -829,9 +830,9 @@ function DiagnosticAlertSubscriptionsSection() {
                     onClick={() => toggleSubscription(s.webhook_id, s.name, !s.subscribed)}
                     disabled={actionInFlight === `toggle-${s.webhook_id}` || !s.is_active}
                     className={cn(
-                      "w-full text-xs px-2 py-1.5 rounded border flex items-center justify-center gap-1 disabled:opacity-50",
+                      "w-full text-xs px-2 py-1.5 rounded-md border flex items-center justify-center gap-1 disabled:opacity-50",
                       s.subscribed
-                        ? "border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20"
+                        ? "border-info/30 bg-info/10 text-info-foreground hover:bg-info/20"
                         : "border-border bg-secondary/40 hover:bg-secondary text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -854,7 +855,7 @@ function DiagnosticAlertSubscriptionsSection() {
           <div className="hidden sm:block bg-card border border-border rounded-lg overflow-hidden">
           <DataTable minWidth="600px">
             <thead className="bg-secondary/30 border-b border-border">
-              <tr className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <tr className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="text-left font-semibold px-3 py-2 sticky left-0 bg-card z-10">Webhook</th>
                 <th className="text-left font-semibold px-3 py-2">URL</th>
                 <th className="text-left font-semibold px-3 py-2 w-28">Status</th>
@@ -869,14 +870,14 @@ function DiagnosticAlertSubscriptionsSection() {
                       <span className="font-mono-deck text-foreground">{s.name}</span>
                       {s.channel_type === "slack" && (
                         <span
-                          className="text-[9px] font-mono-deck px-1 py-0.5 rounded border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
+                          className="text-[11px] font-mono-deck px-1 py-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
                           title="Block Kit formatting (B283)"
                         >
                           slack
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-muted-foreground font-mono-deck">{s.webhook_id.slice(0, 8)}…</div>
+                    <div className="text-[11px] text-muted-foreground font-mono-deck">{s.webhook_id.slice(0, 8)}…</div>
                   </td>
                   <td className="px-3 py-2">
                     <span
@@ -888,11 +889,11 @@ function DiagnosticAlertSubscriptionsSection() {
                   </td>
                   <td className="px-3 py-2">
                     {s.is_active ? (
-                      <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-green-500/30 bg-green-500/10 text-success-foreground">
+                      <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-success/30 bg-success/10 text-success-foreground">
                         active
                       </span>
                     ) : (
-                      <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-border bg-secondary text-muted-foreground">
+                      <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-border bg-secondary text-muted-foreground">
                         inactive
                       </span>
                     )}
@@ -902,9 +903,9 @@ function DiagnosticAlertSubscriptionsSection() {
                       onClick={() => toggleSubscription(s.webhook_id, s.name, !s.subscribed)}
                       disabled={actionInFlight === `toggle-${s.webhook_id}` || !s.is_active}
                       className={cn(
-                        "text-[11px] px-2 py-1 rounded border flex items-center gap-1 ml-auto disabled:opacity-50",
+                        "text-[11px] px-2 py-1 rounded-md border flex items-center gap-1 ml-auto disabled:opacity-50",
                         s.subscribed
-                          ? "border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20"
+                          ? "border-info/30 bg-info/10 text-info-foreground hover:bg-info/20"
                           : "border-border bg-secondary/40 hover:bg-secondary text-muted-foreground hover:text-foreground",
                       )}
                       title={
@@ -1177,7 +1178,7 @@ function JobRunAlertsSection() {
           <button
             onClick={openCreateForm}
             disabled={actionInFlight !== null || webhooks.length === 0}
-            className="h-8 px-3 rounded-md text-xs font-medium border border-blue-500/30 bg-blue-500/10 text-info-foreground hover:bg-blue-500/20 flex items-center gap-1.5 disabled:opacity-50"
+            className="h-8 px-3 rounded-md text-xs font-medium border border-info/30 bg-info/10 text-info-foreground hover:bg-info/20 flex items-center gap-1.5 disabled:opacity-50"
             title={
               webhooks.length === 0
                 ? "Install the webhooks plugin and add an outbound webhook first"
@@ -1190,7 +1191,7 @@ function JobRunAlertsSection() {
           <button
             onClick={load}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             Refresh
@@ -1199,7 +1200,7 @@ function JobRunAlertsSection() {
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2">
+        <div className="bg-danger/10 border border-danger/20 rounded-lg px-4 py-2">
           <p className="text-[11px] text-danger-foreground">Failed to load: {error}</p>
         </div>
       )}
@@ -1209,8 +1210,8 @@ function JobRunAlertsSection() {
           className={cn(
             "rounded-lg px-4 py-2 border",
             toast.kind === "ok"
-              ? "bg-green-500/10 border-green-500/20 text-success-foreground"
-              : "bg-red-500/10 border-red-500/20 text-danger-foreground",
+              ? "bg-success/10 border-success/20 text-success-foreground"
+              : "bg-danger/10 border-danger/20 text-danger-foreground",
           )}
         >
           <p className="text-xs">{toast.msg}</p>
@@ -1250,15 +1251,15 @@ function JobRunAlertsSection() {
                   }
                   badge={
                     !s.enabled ? (
-                      <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-border bg-secondary text-muted-foreground">
+                      <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-border bg-secondary text-muted-foreground">
                         disabled
                       </span>
                     ) : !s.webhook_active ? (
-                      <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-yellow-500/30 bg-yellow-500/10 text-warning-foreground">
+                      <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground">
                         webhook inactive
                       </span>
                     ) : (
-                      <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-green-500/30 bg-green-500/10 text-success-foreground">
+                      <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-success/30 bg-success/10 text-success-foreground">
                         active
                       </span>
                     )
@@ -1268,14 +1269,14 @@ function JobRunAlertsSection() {
                       <button
                         onClick={() => sendTest(s)}
                         disabled={actionInFlight !== null || orphan || !s.webhook_active}
-                        className="flex-1 text-xs px-2 py-1.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 disabled:opacity-40"
+                        className="flex-1 text-xs px-2 py-1.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 disabled:opacity-40"
                       >
                         <Send className="w-3 h-3" /> Test
                       </button>
                       <button
                         onClick={() => toggleEnabled(s)}
                         disabled={actionInFlight === `toggle-${s.id}`}
-                        className="flex-1 text-xs px-2 py-1.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 disabled:opacity-50"
+                        className="flex-1 text-xs px-2 py-1.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center justify-center gap-1 disabled:opacity-50"
                       >
                         {s.enabled ? (
                           <><Pause className="w-3 h-3" /> Disable</>
@@ -1286,7 +1287,7 @@ function JobRunAlertsSection() {
                       <button
                         onClick={() => setConfirmDelete(s)}
                         disabled={actionInFlight === `delete-${s.id}`}
-                        className="flex-1 text-xs px-2 py-1.5 rounded border border-red-500/30 hover:bg-red-500/10 text-danger-foreground flex items-center justify-center gap-1 disabled:opacity-50"
+                        className="flex-1 text-xs px-2 py-1.5 rounded-md border border-danger/30 hover:bg-danger/10 text-danger-foreground flex items-center justify-center gap-1 disabled:opacity-50"
                       >
                         <Trash2 className="w-3 h-3" /> Delete
                       </button>
@@ -1298,7 +1299,7 @@ function JobRunAlertsSection() {
                       {s.on_status.map((st) => (
                         <span
                           key={st}
-                          className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-yellow-500/30 bg-yellow-500/10 text-warning-foreground"
+                          className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground"
                         >
                           {st}
                         </span>
@@ -1316,7 +1317,7 @@ function JobRunAlertsSection() {
                           <span className="font-mono-deck text-foreground">{s.webhook_name}</span>
                           {s.webhook_channel_type === "slack" && (
                             <span
-                              className="text-[9px] font-mono-deck px-1 py-0.5 rounded border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
+                              className="text-[11px] font-mono-deck px-1 py-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
                               title="Block Kit formatting (B283)"
                             >
                               slack
@@ -1325,7 +1326,7 @@ function JobRunAlertsSection() {
                         </div>
                       </MobileCardRow>
                       {s.webhook_url && (
-                        <MobileCardRow label="URL" valueClassName="text-[10px] text-muted-foreground truncate max-w-[14rem]">
+                        <MobileCardRow label="URL" valueClassName="text-[11px] text-muted-foreground truncate max-w-[14rem]">
                           <span title={s.webhook_url}>{s.webhook_url}</span>
                         </MobileCardRow>
                       )}
@@ -1340,7 +1341,7 @@ function JobRunAlertsSection() {
           <div className="hidden sm:block bg-card border border-border rounded-lg overflow-hidden">
           <DataTable minWidth="780px">
             <thead className="bg-secondary/30 border-b border-border">
-              <tr className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <tr className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="text-left font-semibold px-3 py-2 sticky left-0 bg-card z-10">Plugin</th>
                 <th className="text-left font-semibold px-3 py-2 w-44">Alert on</th>
                 <th className="text-left font-semibold px-3 py-2">Webhook</th>
@@ -1367,7 +1368,7 @@ function JobRunAlertsSection() {
                         {s.on_status.map((st) => (
                           <span
                             key={st}
-                            className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-yellow-500/30 bg-yellow-500/10 text-warning-foreground"
+                            className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground"
                           >
                             {st}
                           </span>
@@ -1385,7 +1386,7 @@ function JobRunAlertsSection() {
                             <span className="font-mono-deck text-foreground">{s.webhook_name}</span>
                             {s.webhook_channel_type === "slack" && (
                               <span
-                                className="text-[9px] font-mono-deck px-1 py-0.5 rounded border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
+                                className="text-[11px] font-mono-deck px-1 py-0.5 rounded-md border border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400"
                                 title="Block Kit formatting (B283)"
                               >
                                 slack
@@ -1393,7 +1394,7 @@ function JobRunAlertsSection() {
                             )}
                           </div>
                           <div
-                            className="text-[10px] text-muted-foreground truncate max-w-[20rem]"
+                            className="text-[11px] text-muted-foreground truncate max-w-[20rem]"
                             title={s.webhook_url ?? ""}
                           >
                             {s.webhook_url ?? "—"}
@@ -1403,15 +1404,15 @@ function JobRunAlertsSection() {
                     </td>
                     <td className="px-3 py-2">
                       {!s.enabled ? (
-                        <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-border bg-secondary text-muted-foreground">
+                        <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-border bg-secondary text-muted-foreground">
                           disabled
                         </span>
                       ) : !s.webhook_active ? (
-                        <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-yellow-500/30 bg-yellow-500/10 text-warning-foreground">
+                        <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground">
                           webhook inactive
                         </span>
                       ) : (
-                        <span className="text-[10px] font-mono-deck px-1.5 py-0.5 rounded border border-green-500/30 bg-green-500/10 text-success-foreground">
+                        <span className="text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md border border-success/30 bg-success/10 text-success-foreground">
                           active
                         </span>
                       )}
@@ -1421,7 +1422,7 @@ function JobRunAlertsSection() {
                         <button
                           onClick={() => sendTest(s)}
                           disabled={actionInFlight !== null || orphan || !s.webhook_active}
-                          className="text-[10px] px-1.5 py-0.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-40"
+                          className="text-[11px] px-1.5 py-0.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-40"
                           title={
                             orphan
                               ? "Webhook missing — can't test"
@@ -1436,7 +1437,7 @@ function JobRunAlertsSection() {
                         <button
                           onClick={() => toggleEnabled(s)}
                           disabled={actionInFlight === `toggle-${s.id}`}
-                          className="text-[10px] px-1.5 py-0.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
+                          className="text-[11px] px-1.5 py-0.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
                           title={s.enabled ? "Disable this subscription" : "Enable this subscription"}
                         >
                           {s.enabled ? (
@@ -1454,7 +1455,7 @@ function JobRunAlertsSection() {
                         <button
                           onClick={() => setConfirmDelete(s)}
                           disabled={actionInFlight === `delete-${s.id}`}
-                          className="text-[10px] px-1.5 py-0.5 rounded border border-red-500/30 hover:bg-red-500/10 text-danger-foreground flex items-center gap-1 disabled:opacity-50"
+                          className="text-[11px] px-1.5 py-0.5 rounded-md border border-danger/30 hover:bg-danger/10 text-danger-foreground flex items-center gap-1 disabled:opacity-50"
                           title="Delete this subscription"
                         >
                           <Trash2 className="w-2.5 h-2.5" />
@@ -1496,9 +1497,9 @@ function JobRunAlertsSection() {
                   value={formPluginId}
                   onChange={(e) => setFormPluginId(e.target.value)}
                   placeholder="* (any plugin) or a slug like 'github-issues'"
-                  className="w-full bg-secondary/40 border border-border rounded px-2 py-1.5 text-xs font-mono-deck text-foreground"
+                  className="w-full bg-secondary/40 border border-border rounded-md px-2 py-1.5 text-xs font-mono-deck text-foreground"
                 />
-                <p className="text-[10px] text-muted-foreground mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   Use <code className="font-mono-deck">*</code> to receive alerts from every
                   plugin, or a specific plugin slug.
                 </p>
@@ -1513,9 +1514,9 @@ function JobRunAlertsSection() {
                     <label
                       key={s}
                       className={cn(
-                        "text-[11px] font-mono-deck px-2 py-1 rounded border cursor-pointer flex items-center gap-1.5",
+                        "text-[11px] font-mono-deck px-2 py-1 rounded-md border cursor-pointer flex items-center gap-1.5",
                         formStatuses.has(s)
-                          ? "border-yellow-500/30 bg-yellow-500/10 text-warning-foreground"
+                          ? "border-warning/30 bg-warning/10 text-warning-foreground"
                           : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground",
                       )}
                     >
@@ -1539,7 +1540,7 @@ function JobRunAlertsSection() {
                 <select
                   value={formWebhookId}
                   onChange={(e) => setFormWebhookId(e.target.value)}
-                  className="w-full bg-secondary/40 border border-border rounded px-2 py-1.5 text-xs font-mono-deck text-foreground"
+                  className="w-full bg-secondary/40 border border-border rounded-md px-2 py-1.5 text-xs font-mono-deck text-foreground"
                 >
                   <option value="">Select a webhook…</option>
                   {webhooks.map((w) => (
@@ -1552,7 +1553,7 @@ function JobRunAlertsSection() {
               </div>
 
               {formError && (
-                <div className="bg-red-500/10 border border-red-500/20 rounded px-3 py-2">
+                <div className="bg-danger/10 border border-danger/20 rounded-md px-3 py-2">
                   <p className="text-[11px] text-danger-foreground">{formError}</p>
                 </div>
               )}
@@ -1565,14 +1566,14 @@ function JobRunAlertsSection() {
                   resetForm();
                 }}
                 disabled={actionInFlight === "create"}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={submitCreate}
                 disabled={actionInFlight === "create"}
-                className="h-8 px-3 rounded-md bg-blue-700 text-white text-xs hover:bg-blue-800 disabled:opacity-50 flex items-center gap-1.5"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 <Plus className="w-3 h-3" />
                 Create subscription
@@ -1607,14 +1608,14 @@ function JobRunAlertsSection() {
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 onClick={() => setConfirmDelete(null)}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={() => deleteSubscription(confirmDelete)}
                 disabled={actionInFlight !== null}
-                className="h-8 px-3 rounded-md bg-red-700 text-white text-xs hover:bg-red-800 disabled:opacity-50 flex items-center gap-1.5"
+                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
                 <Trash2 className="w-3 h-3" />
                 Delete

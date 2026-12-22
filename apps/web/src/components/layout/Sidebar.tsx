@@ -17,15 +17,8 @@ import {
   Clock,
   MessageSquareText,
   Puzzle,
-  Search,
   Users,
-  Link2,
-  Gift,
-  BarChart2,
-  Globe,
   Shield,
-  ShieldAlert,
-  Zap,
   ChevronLeft,
   BookOpen,
   FileText,
@@ -35,37 +28,11 @@ import {
   Layers,
   Code,
   HardDrive,
-  type LucideProps,
 } from "lucide-react";
 
-// ── Icon resolution (P21) ─────────────────────────────────────────────
-// Plugin manifests reference icon names as strings. Explicit allowlist only —
-// no dynamic import (bundle size + no tree-shaking).
-
-type IconComponent = React.ComponentType<LucideProps>;
-
-const ICON_MAP: Record<string, IconComponent> = {
-  LayoutDashboard,
-  Activity,
-  BarChart2,
-  Database,
-  FileText,
-  Gift,
-  Globe,
-  Link2,
-  Plug,
-  Puzzle,
-  Search,
-  Settings,
-  ShieldAlert,
-  Users,
-  Zap,
-};
-
-function resolveIcon(name?: string): IconComponent {
-  return (name && ICON_MAP[name]) ? ICON_MAP[name] : Puzzle;
-}
+// Icon resolution (P21) lives in lib/pluginIcons, shared with PluginAvatar.
 import { cn } from "@/lib/utils";
+import PluginAvatar from "@/components/plugins/PluginAvatar";
 import SidebarLogo from "./SidebarLogo";
 
 // ── Nav primitives ───────────────────────────────────────────────────
@@ -140,14 +107,14 @@ function NavItem({
           "px-3",
           active
             ? "bg-sidebar-accent text-sidebar-accent-foreground"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
         );
       }}
     >
       <span className="w-4 h-4 shrink-0 ml-0">{icon}</span>
       <span className="flex-1 font-body truncate sidebar-label">{label}</span>
       {badge && (
-        <span className="text-xs font-mono-deck px-1.5 py-0.5 rounded bg-[hsl(var(--primary))/0.15] text-[hsl(var(--primary))] sidebar-label">
+        <span className="text-xs font-mono-deck px-1.5 py-0.5 rounded-md bg-primary/15 text-[hsl(var(--primary))] sidebar-label">
           {badge}
         </span>
       )}
@@ -161,7 +128,7 @@ function NavSection({ label, children, defaultOpen = true }: { label: string; ch
     <div>
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))] hover:text-foreground transition-colors sidebar-label"
+        className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))] hover:text-foreground transition-colors sidebar-label"
       >
         {label}
         <ChevronDown className={cn("w-3 h-3 transition-transform sidebar-label", !open && "-rotate-90")} />
@@ -183,7 +150,7 @@ function SubNavItem({ to, label }: { to: string; label: string }) {
           "flex items-center gap-2 pl-10 pr-3 py-1.5 rounded-md text-[13px] transition-colors",
           isActive
             ? "text-sidebar-accent-foreground bg-sidebar-accent/50"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.3]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
         )
       }
     >
@@ -207,7 +174,7 @@ function DashboardSubGroup({ entries }: { entries: { label: string; path: string
           "w-full flex items-center gap-2 pl-10 pr-3 py-1.5 rounded-md text-[13px] transition-colors",
           isActive
             ? "text-sidebar-accent-foreground"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.3]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
         )}
       >
         <span className="flex-1 text-left">Dashboards</span>
@@ -225,7 +192,7 @@ function DashboardSubGroup({ entries }: { entries: { label: string; path: string
                   "flex items-center gap-2 pl-14 pr-3 py-1 rounded-md text-[12px] transition-colors",
                   active
                     ? "text-sidebar-accent-foreground bg-sidebar-accent/50"
-                    : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.3]"
+                    : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/30"
                 );
               }}
             >
@@ -260,7 +227,6 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
   const queryClient = useQueryClient();
   const isInPlugin = plugin.navigation.some(n => location.pathname.startsWith(n.path));
   const [open, setOpen] = useState(isInPlugin);
-  const GroupIcon = resolveIcon(plugin.icon);
 
   // v0.10.0.7.1 (Phase 14 / P14.1): prefetch this plugin's manifest on
   // first sidebar hover. PluginPage uses the same query key, so by the
@@ -277,7 +243,6 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
 
   if (plugin.navigation.length === 1 || collapsed) {
     const entry = plugin.navigation[0];
-    const EntryIcon = resolveIcon(entry.icon ?? plugin.icon);
     return (
       <NavLink
         to={entry.path}
@@ -289,12 +254,16 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
             "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors overflow-hidden",
             isActive
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+              : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
           )
         }
       >
-        <span className="w-4 h-4 shrink-0"><EntryIcon className="w-4 h-4" /></span>
-        <span className="flex-1 font-body truncate sidebar-label">{plugin.name}</span>
+        <PluginAvatar
+          // The default menu entry carries "Puzzle"; the plugin's own icon wins over it.
+          icon={entry.icon && entry.icon !== "Puzzle" ? entry.icon : plugin.icon}
+          size="sm"
+        />
+        <span className="flex-1 font-body truncate sidebar-label" title={plugin.name}>{plugin.name}</span>
       </NavLink>
     );
   }
@@ -309,11 +278,11 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
           "w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
           isInPlugin
             ? "text-sidebar-accent-foreground"
-            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+            : "text-[hsl(var(--muted-foreground))] hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
         )}
       >
-        <span className="w-4 h-4 shrink-0"><GroupIcon className="w-4 h-4" /></span>
-        <span className="flex-1 font-body text-left sidebar-label">{plugin.name}</span>
+        <PluginAvatar icon={plugin.icon} size="sm" />
+        <span className="flex-1 font-body text-left truncate sidebar-label" title={plugin.name}>{plugin.name}</span>
         {open ? (
           <ChevronDown className="w-3 h-3 opacity-40 sidebar-label" />
         ) : (
@@ -549,7 +518,7 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
             collapsed ? "px-2 justify-center" : "px-3",
             isActive
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-[hsl(var(--muted-foreground)/0.6)] hover:text-sidebar-foreground hover:bg-[hsl(var(--sidebar-accent))/0.5]"
+              : "text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent/50"
           )}
         >
           <Settings className="w-3.5 h-3.5 shrink-0" />
@@ -557,7 +526,7 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
         </NavLink>
         <button
           onClick={onToggleCollapse}
-          className={cn("hidden md:flex w-full items-center gap-3 py-1.5 rounded-md text-xs text-[hsl(var(--muted-foreground)/0.4)] hover:text-muted-foreground transition-colors", collapsed ? "px-2 justify-center" : "px-3")}
+          className={cn("hidden md:flex w-full items-center gap-3 py-1.5 rounded-md text-xs text-muted-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/50 transition-colors", collapsed ? "px-2 justify-center" : "px-3")}
           title={collapsed ? "Expand sidebar" : "Minimize sidebar"}
         >
           <ChevronLeft className={cn("w-3.5 h-3.5 transition-transform", collapsed && "rotate-180")} />

@@ -27,6 +27,10 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import SystemTabBar from "@/components/system/SystemTabBar";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/Toast";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -124,6 +128,8 @@ function resourceOf(permission: string): string {
 // ── Page ─────────────────────────────────────────────────────────────
 
 export default function SystemPermissionsPage() {
+  const confirm = useConfirm();
+  const toast = useToast();
   useMarkBootReadyOnMount();
   const { hasPermission, loading: userLoading } = useCurrentUser();
   const canEdit = hasPermission("rbac.edit");
@@ -316,9 +322,9 @@ export default function SystemPermissionsPage() {
     // If sensitive and would be a grant on a non-admin role, block.
     const wouldGrant = state.overrideKind === null && !state.default;
     if (wouldGrant && isSensitive && !["admin", "superadmin"].includes(role)) {
-      window.alert(
-        `Cannot grant sensitive permission "${permission}" to role "${role}". ` +
-        "Sensitive permissions can only be held by admin or superadmin roles."
+      toast.error(
+        `Can't grant "${permission}" to ${role}`,
+        "Sensitive permissions can only be held by the admin and superadmin roles.",
       );
       return;
     }
@@ -329,10 +335,13 @@ export default function SystemPermissionsPage() {
         ? "clear the override on"
         : (state.default ? "revoke the default permission" : "grant the permission")
           + " on";
-      const ok = window.confirm(
-        `You're about to ${action} the built-in "${role}" role for permission "${permission}". ` +
-        "This affects every user with this role across the platform. Continue?"
-      );
+      const ok = await confirm({
+        title: `Change the built-in ${role} role?`,
+        message: `You're about to ${action} the built-in "${role}" role for "${permission}". ` +
+          "This affects every user with this role across the platform.",
+        confirmLabel: "Continue",
+        tone: "default",
+      });
       if (!ok) return;
     }
 
@@ -366,9 +375,9 @@ export default function SystemPermissionsPage() {
       // Reload to pick up the change.
       await load();
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : "Failed to update permission");
+      toast.error("Couldn't update the permission", e instanceof Error ? e.message : undefined);
     }
-  }, [canEdit, roleData]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canEdit, roleData, confirm, toast]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Permissions filtered by role + resource + search.
   const filteredPermissions = useMemo(() => {
@@ -454,7 +463,7 @@ export default function SystemPermissionsPage() {
   if (!hasPermission("system.audit")) {
     return (
       <div className="max-w-2xl mx-auto py-12">
-        <div className="bg-card rounded-lg border border-amber-500/30 p-6 text-sm">
+        <div className="bg-card rounded-lg border border-warning/30 p-6 text-sm">
           <div className="flex items-start gap-3">
             <Lock className="w-5 h-5 text-warning-foreground flex-shrink-0 mt-0.5" />
             <div>
@@ -486,7 +495,7 @@ export default function SystemPermissionsPage() {
   if (error) {
     return (
       <div className="max-w-2xl mx-auto py-12">
-        <div className="bg-card rounded-lg border border-rose-500/30 p-6 text-sm">
+        <div className="bg-card rounded-lg border border-danger/30 p-6 text-sm">
           <div className="flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-danger-foreground flex-shrink-0 mt-0.5" />
             <div>
@@ -524,7 +533,7 @@ export default function SystemPermissionsPage() {
           </span>
           {snapshot.shadow_mode && (
             <span
-              className="text-[10px] font-mono-deck uppercase tracking-wide bg-amber-500/10 text-warning-foreground px-2 py-0.5 rounded"
+              className="text-[11px] uppercase font-medium tracking-wide bg-warning/10 text-warning-foreground px-2 py-0.5 rounded-md"
               title="Registry verdicts are logged to auth_audit but not enforced. Inline _require_* shims do the actual gating until v0.9.9.x."
             >
               shadow mode
@@ -564,7 +573,7 @@ export default function SystemPermissionsPage() {
 
       {/* Honest-banner: matrix capabilities. Dismissable; persists. */}
       {!noticeDismissed ? (
-        <div className="bg-card rounded-lg border border-amber-500/30 p-4 text-xs flex items-start gap-3">
+        <div className="bg-card rounded-lg border border-warning/30 p-4 text-xs flex items-start gap-3">
           <AlertTriangle className="w-4 h-4 text-warning-foreground flex-shrink-0 mt-0.5" />
           <div className="text-muted-foreground space-y-1 flex-1">
             <p>
@@ -588,7 +597,7 @@ export default function SystemPermissionsPage() {
             </p>
             <p>
               Plugin routes (rows tagged{" "}
-              <span className="inline-block px-1.5 py-0.5 text-[10px] font-mono-deck bg-secondary text-muted-foreground rounded">
+              <span className="inline-block px-1.5 py-0.5 text-[11px] font-mono-deck bg-secondary text-muted-foreground rounded-md">
                 plugin
               </span>
               ) are gated by per-plugin permissions of the form{" "}
@@ -596,7 +605,7 @@ export default function SystemPermissionsPage() {
               (B247, v0.9.10.6). Plugins that haven&apos;t declared a{" "}
               <span className="font-mono-deck">permissions:</span> block in their manifest fall back
               to the legacy method-derived default and show the{" "}
-              <span className="inline-block px-1.5 py-0.5 text-[10px] font-mono-deck bg-secondary text-muted-foreground rounded">
+              <span className="inline-block px-1.5 py-0.5 text-[11px] font-mono-deck bg-secondary text-muted-foreground rounded-md">
                 legacy
               </span>{" "}
               tag. Operators override per-plugin grants the same way as core permissions.
@@ -605,7 +614,7 @@ export default function SystemPermissionsPage() {
           <button
             type="button"
             onClick={dismissNotice}
-            className="text-muted-foreground hover:text-foreground p-1 -m-1 rounded hover:bg-secondary"
+            className="text-muted-foreground hover:text-foreground p-1 -m-1 rounded-md hover:bg-secondary"
             title="Dismiss this notice (you can restore it from the link below)"
             aria-label="Dismiss"
           >
@@ -663,7 +672,7 @@ export default function SystemPermissionsPage() {
                 }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-8 pl-8 pr-3 rounded-md border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className={cn(inputVariants({ size: "sm" }), "w-full pl-8 pr-3")}
               />
             </div>
           </div>
@@ -914,7 +923,7 @@ function SummaryTile({
     "text-foreground";
   return (
     <div className="bg-card rounded-lg border border-border p-3" title={title}>
-      <div className="text-[10px] font-mono-deck uppercase tracking-wide text-muted-foreground mb-1">
+      <div className="text-[11px] uppercase font-medium tracking-wide text-muted-foreground mb-1">
         {label}
       </div>
       <div className={cn("text-lg font-display", toneClass)}>{value}</div>
@@ -934,7 +943,7 @@ function ViewTab({
       type="button"
       onClick={onClick}
       className={cn(
-        "px-2.5 py-1 text-xs rounded transition-colors",
+        "px-2.5 py-1 text-xs rounded-md transition-colors",
         active
           ? "bg-background text-foreground shadow-sm"
           : "text-muted-foreground hover:text-foreground"
@@ -955,11 +964,11 @@ function Filter({
 }) {
   return (
     <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-      <span className="font-mono-deck uppercase tracking-wide">{label}</span>
+      <span className=" uppercase font-medium tracking-wide">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 px-2 rounded-md border border-border bg-background text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+        className={inputVariants({ size: "sm" })}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
@@ -1033,7 +1042,7 @@ function MatrixView({
         <table className="w-full text-xs">
           <thead className="bg-secondary/50">
             <tr className="border-b border-border">
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Permission
               </th>
               {orderedRoles.map((r) => {
@@ -1041,14 +1050,14 @@ function MatrixView({
                 return (
                   <th
                     key={r}
-                    className="text-center px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground"
+                    className="text-center px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground"
                     title={`${data.permissions.length} permissions${data.kind === "custom" ? " (custom role)" : ""}`}
                   >
                     <div className="inline-flex items-center gap-1">
                       <span>{data.display_name || r}</span>
                       {data.kind === "custom" && (
                         <span
-                          className="text-[8px] px-1 py-0.5 rounded bg-blue-500/10 text-info-foreground normal-case"
+                          className="text-[11px] px-1 py-0.5 rounded-md bg-info/10 text-info-foreground normal-case"
                           title="Custom role"
                         >
                           custom
@@ -1058,7 +1067,7 @@ function MatrixView({
                   </th>
                 );
               })}
-              <th className="text-right px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-right px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Routes
               </th>
             </tr>
@@ -1128,7 +1137,7 @@ function PermissionRow({
                 <span className="font-mono-deck text-foreground">{name}</span>
                 {meta.sensitive && (
                   <span
-                    className="inline-flex items-center gap-0.5 text-[10px] font-mono-deck bg-rose-500/10 text-danger-foreground px-1.5 py-0.5 rounded"
+                    className="inline-flex items-center gap-0.5 text-[11px] font-mono-deck bg-danger/10 text-danger-foreground px-1.5 py-0.5 rounded-md"
                     title="Sensitive — cannot be granted to non-admin or custom roles"
                   >
                     <Lock className="w-2.5 h-2.5" />
@@ -1274,7 +1283,7 @@ function PermissionCell({
       )}
       {isModified && (
         <span
-          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"
+          className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-warning"
           aria-label="Modified from default"
         />
       )}
@@ -1304,22 +1313,22 @@ function RoutesView({
         <table className="w-full text-xs">
           <thead className="bg-secondary/50">
             <tr className="border-b border-border">
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Method
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Path
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Required permission
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Held by
               </th>
               {ROLE_ORDER.map((r) => (
                 <th
                   key={r}
-                  className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground"
+                  className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground"
                   title={`Most recent allow decision by ${r} in the last 30 days`}
                 >
                   {r} last
@@ -1353,7 +1362,7 @@ function RoutesView({
                       ) : heldBy.map((role) => (
                         <span
                           key={role}
-                          className="text-[10px] font-mono-deck bg-secondary text-muted-foreground px-1.5 py-0.5 rounded"
+                          className="text-[11px] font-mono-deck bg-secondary text-muted-foreground px-1.5 py-0.5 rounded-md"
                         >
                           {role}
                         </span>
@@ -1456,7 +1465,7 @@ function HistoryView({
 
   if (error) {
     return (
-      <div className="bg-card rounded-lg border border-rose-500/30 p-6 text-sm">
+      <div className="bg-card rounded-lg border border-danger/30 p-6 text-sm">
         <div className="flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-danger-foreground flex-shrink-0 mt-0.5" />
           <div>
@@ -1549,7 +1558,7 @@ function HistoryRow({
             <span className={cn("font-mono-deck", tone)}>{verb}</span>
             <span className="text-foreground">{headlineRest}</span>
             {entry.actor_role && (
-              <span className="text-[10px] font-mono-deck bg-secondary text-muted-foreground px-1.5 py-0.5 rounded">
+              <span className="text-[11px] font-mono-deck bg-secondary text-muted-foreground px-1.5 py-0.5 rounded-md">
                 as {entry.actor_role}
               </span>
             )}
@@ -1566,20 +1575,20 @@ function HistoryRow({
         <div className="px-4 pb-3 pl-10 space-y-2 text-[11px]">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <div className="text-[10px] font-mono-deck uppercase tracking-wide text-muted-foreground mb-1">
+              <div className="text-[11px] uppercase font-medium tracking-wide text-muted-foreground mb-1">
                 Before
               </div>
-              <pre className="bg-background/50 border border-border rounded p-2 overflow-x-auto text-foreground/80">
+              <pre className="bg-background/50 border border-border rounded-md p-2 overflow-x-auto text-foreground/80">
                 {entry.before_state
                   ? JSON.stringify(entry.before_state, null, 2)
                   : <span className="text-muted-foreground italic">none</span>}
               </pre>
             </div>
             <div>
-              <div className="text-[10px] font-mono-deck uppercase tracking-wide text-muted-foreground mb-1">
+              <div className="text-[11px] uppercase font-medium tracking-wide text-muted-foreground mb-1">
                 After
               </div>
-              <pre className="bg-background/50 border border-border rounded p-2 overflow-x-auto text-foreground/80">
+              <pre className="bg-background/50 border border-border rounded-md p-2 overflow-x-auto text-foreground/80">
                 {entry.after_state
                   ? JSON.stringify(entry.after_state, null, 2)
                   : <span className="text-muted-foreground italic">none</span>}
@@ -1587,7 +1596,7 @@ function HistoryRow({
             </div>
           </div>
           <div className="text-muted-foreground">
-            <span className="font-mono-deck text-[10px] uppercase tracking-wide">Audit ID:</span>{" "}
+            <span className=" text-[11px] uppercase font-medium tracking-wide">Audit ID:</span>{" "}
             <span className="font-mono-deck text-foreground">#{entry.id}</span>
           </div>
         </div>
@@ -1632,7 +1641,7 @@ function UsersView({
 
   if (error) {
     return (
-      <div className="bg-card rounded-lg border border-rose-500/30 p-6 text-sm">
+      <div className="bg-card rounded-lg border border-danger/30 p-6 text-sm">
         <div className="flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-danger-foreground flex-shrink-0 mt-0.5" />
           <div>
@@ -1667,22 +1676,22 @@ function UsersView({
         <table className="w-full text-xs">
           <thead className="bg-secondary/50">
             <tr className="border-b border-border">
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Email
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Name
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Role
               </th>
-              <th className="text-right px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-right px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Permissions
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Status
               </th>
-              <th className="text-left px-3 py-2 font-mono-deck uppercase tracking-wide text-[10px] text-muted-foreground">
+              <th className="text-left px-3 py-2 uppercase font-medium tracking-wide text-[11px] text-muted-foreground">
                 Last activity
               </th>
             </tr>
@@ -1745,12 +1754,12 @@ function UserRow({
         </td>
         <td className="px-3 py-2">
           {user.is_active ? (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck text-success-foreground">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono-deck text-success-foreground">
               <CheckCircle2 className="w-2.5 h-2.5" />
               active
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono-deck text-muted-foreground">
               <XCircle className="w-2.5 h-2.5" />
               inactive
             </span>
@@ -1775,7 +1784,7 @@ function UserRow({
               {/* Last activity detail */}
               {user.last_activity_at && user.last_activity_route && (
                 <div className="text-[11px] text-muted-foreground">
-                  <span className="font-mono-deck uppercase tracking-wide">Last activity:</span>{" "}
+                  <span className=" uppercase font-medium tracking-wide">Last activity:</span>{" "}
                   <span className="font-mono-deck text-foreground">{user.last_activity_route}</span>{" "}
                   · {formatRelativeTime(user.last_activity_at)}
                   <span className="text-border"> · </span>
@@ -1784,7 +1793,7 @@ function UserRow({
               )}
               {/* Permission chips */}
               <div>
-                <div className="text-[10px] font-mono-deck uppercase tracking-wide text-muted-foreground mb-1.5">
+                <div className="text-[11px] uppercase font-medium tracking-wide text-muted-foreground mb-1.5">
                   Permissions held ({user.permissions.length})
                 </div>
                 {user.permissions.length === 0 ? (
@@ -1796,7 +1805,7 @@ function UserRow({
                     {user.permissions.map((p) => (
                       <span
                         key={p}
-                        className="text-[10px] font-mono-deck bg-secondary text-foreground px-1.5 py-0.5 rounded"
+                        className="text-[11px] font-mono-deck bg-secondary text-foreground px-1.5 py-0.5 rounded-md"
                       >
                         {p}
                       </span>
@@ -1814,14 +1823,14 @@ function UserRow({
 
 function RoleBadge({ role }: { role: string }) {
   const tone =
-    role === "superadmin" ? "bg-rose-500/10 text-danger-foreground" :
-    role === "admin" ? "bg-amber-500/10 text-warning-foreground" :
-    role === "analyst" ? "bg-blue-500/10 text-info-foreground" :
-    role === "viewer" ? "bg-emerald-500/10 text-success-foreground" :
+    role === "superadmin" ? "bg-danger/10 text-danger-foreground" :
+    role === "admin" ? "bg-warning/10 text-warning-foreground" :
+    role === "analyst" ? "bg-info/10 text-info-foreground" :
+    role === "viewer" ? "bg-success/10 text-success-foreground" :
     "bg-secondary text-muted-foreground";
   return (
     <span className={cn(
-      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono-deck",
+      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-mono-deck",
       tone,
     )}>
       <User className="w-2.5 h-2.5" />
@@ -1834,14 +1843,14 @@ function RoleBadge({ role }: { role: string }) {
 
 function MethodPill({ method }: { method: string }) {
   const tone =
-    method === "GET" ? "bg-emerald-500/10 text-success-foreground" :
-    method === "POST" ? "bg-blue-500/10 text-info-foreground" :
-    method === "PATCH" || method === "PUT" ? "bg-amber-500/10 text-warning-foreground" :
-    method === "DELETE" ? "bg-rose-500/10 text-danger-foreground" :
+    method === "GET" ? "bg-success/10 text-success-foreground" :
+    method === "POST" ? "bg-info/10 text-info-foreground" :
+    method === "PATCH" || method === "PUT" ? "bg-warning/10 text-warning-foreground" :
+    method === "DELETE" ? "bg-danger/10 text-danger-foreground" :
     "bg-secondary text-muted-foreground";
   return (
     <span className={cn(
-      "inline-block px-1.5 py-0.5 rounded text-[10px] font-mono-deck",
+      "inline-block px-1.5 py-0.5 rounded-md text-[11px] font-mono-deck",
       tone,
     )}>
       {method}
@@ -1852,7 +1861,7 @@ function MethodPill({ method }: { method: string }) {
 function DefaultBadge() {
   return (
     <span
-      className="inline-block px-1.5 py-0.5 text-[10px] font-mono-deck bg-amber-500/10 text-warning-foreground rounded"
+      className="inline-block px-1.5 py-0.5 text-[11px] font-mono-deck bg-warning/10 text-warning-foreground rounded-md"
       title="Legacy default — this plugin hasn't declared a `permissions:` block in its manifest. Permission falls back to the method-derived global (plugins.read or plugins.configure). Plugin author should add `permissions:` to plugin.yaml; see docs/contributing-a-plugin.md."
     >
       legacy
@@ -1863,7 +1872,7 @@ function DefaultBadge() {
 function PluginBadge() {
   return (
     <span
-      className="inline-block px-1.5 py-0.5 text-[10px] font-mono-deck bg-secondary text-muted-foreground rounded"
+      className="inline-block px-1.5 py-0.5 text-[11px] font-mono-deck bg-secondary text-muted-foreground rounded-md"
       title="Plugin route, permission set by plugin author or platform"
     >
       plugin
@@ -1975,10 +1984,10 @@ function ResourceDefaultsView({ canEdit }: { canEdit: boolean }) {
               <td className="py-2">
                 <span
                   className={cn(
-                    "inline-block px-2 py-0.5 rounded text-[10px] font-mono-deck",
+                    "inline-block px-2 py-0.5 rounded-md text-[11px] font-mono-deck",
                     row.policy === "allow"
-                      ? "bg-green-500/10 text-success-foreground"
-                      : "bg-red-500/10 text-danger-foreground",
+                      ? "bg-success/10 text-success-foreground"
+                      : "bg-danger/10 text-danger-foreground",
                   )}
                 >
                   {row.policy}
@@ -1990,7 +1999,7 @@ function ResourceDefaultsView({ canEdit }: { canEdit: boolean }) {
                     type="button"
                     onClick={() => onToggle(row)}
                     disabled={row.loading}
-                    className="text-xs px-2 py-1 rounded border border-border hover:bg-secondary disabled:opacity-50"
+                    className="text-xs px-2 py-1 rounded-md border border-border hover:bg-secondary disabled:opacity-50"
                   >
                     {row.loading ? "Saving…" : row.policy === "allow" ? "Switch to deny" : "Switch to allow"}
                   </button>
@@ -2018,7 +2027,7 @@ function ResourceDefaultsView({ canEdit }: { canEdit: boolean }) {
             <div className="flex items-center gap-2 justify-end">
               <button
                 onClick={() => setConfirmFlip(null)}
-                className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 Cancel
               </button>
@@ -2027,7 +2036,7 @@ function ResourceDefaultsView({ canEdit }: { canEdit: boolean }) {
                   void applyFlip(confirmFlip.rt, confirmFlip.next);
                   setConfirmFlip(null);
                 }}
-                className="h-8 px-3 rounded-md bg-red-700 text-xs text-white hover:bg-red-800"
+                className={cn(buttonVariants({ variant: "primary", size: "sm" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}
               >
                 Switch to deny
               </button>

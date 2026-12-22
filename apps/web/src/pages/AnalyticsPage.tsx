@@ -13,6 +13,9 @@ import {
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 const API_BASE = "/api";
 
@@ -56,10 +59,10 @@ function StatCard({
   color?: "blue" | "green" | "purple" | "orange";
 }) {
   const colorMap = {
-    blue: "bg-blue-500/10 text-info-foreground",
-    green: "bg-green-500/10 text-success-foreground",
+    blue: "bg-info/10 text-info-foreground",
+    green: "bg-success/10 text-success-foreground",
     purple: "bg-purple-500/10 text-purple-700 dark:text-purple-400",
-    orange: "bg-orange-500/10 text-warning-foreground",
+    orange: "bg-warning/10 text-warning-foreground",
   };
   return (
     <div className="bg-card rounded-lg border border-border p-4 flex items-start gap-3">
@@ -101,6 +104,7 @@ function cleanPath(path: string): string {
 }
 
 export default function AnalyticsPage() {
+  useMarkBootReadyOnMount();
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [usage, setUsage] = useState<DashboardUsage | null>(null);
   const [days, setDays] = useState(30);
@@ -146,7 +150,7 @@ export default function AnalyticsPage() {
         <p className="text-sm text-muted-foreground mb-4">{error || "Could not load analytics data."}</p>
         <button
           onClick={loadData}
-          className="h-9 px-4 rounded-md bg-secondary text-sm text-foreground hover:bg-secondary/80 flex items-center gap-2 mx-auto"
+          className={cn(buttonVariants({ variant: "secondary", size: "md" }), "mx-auto")}
         >
           <RefreshCw className="w-3.5 h-3.5" /> Retry
         </button>
@@ -174,7 +178,7 @@ export default function AnalyticsPage() {
         <select
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
-          className="h-9 px-3 rounded-md bg-secondary border border-border text-sm text-foreground shrink-0"
+          className={cn(inputVariants({ size: "md" }), "shrink-0")}
         >
           <option value={7}>Last 7 days</option>
           <option value={30}>Last 30 days</option>
@@ -235,7 +239,7 @@ export default function AnalyticsPage() {
                   </span>
                   <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 rounded-full transition-all"
+                      className="h-full bg-info rounded-full transition-all"
                       style={{ width: `${Math.max(pct, 2)}%` }}
                     />
                   </div>

@@ -6,6 +6,162 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ## [Unreleased]
 
+### Changed
+
+- **Home is reordered around what you need today.** It used to open with
+  one large banner per late sync and a grid of system checks.
+  - Needs attention: one list of late syncs, alerts that fired in the
+    last 24 hours and shared links about to expire, each with a link to
+    deal with it; a single green line when there is nothing.
+  - Jump back in: the six pages you opened most recently, by their own
+    names (four on a phone). The first time, each plugin's first page.
+    Pages of an uninstalled plugin or a deleted dashboard drop out.
+  - Your data: each plugin's rows, tables and last sync, with a green or
+    amber dot (amber after 8 hours, the same rule as the late-sync warning).
+  - Dashboards (new on Home) and Alerts side by side.
+  - Instance, for admins only: the system checks in one line, with recent
+    activity behind a toggle. The full checks grid and the tiles counting
+    annotations and shared links are gone from Home; the top-bar status
+    button, System Health and the sidebar cover them.
+  - Viewers, who can't open Jobs, get "Open plugin" on a late sync instead
+    of "Sync jobs".
+- **Search (Ctrl/Cmd+K) does things and remembers where you were.**
+  - Recent: opening the search shows the last five pages you visited,
+    named the way you know them (a dashboard's own name, a plugin tab like
+    "Brands · Casino Complaints"). Kept in this browser, per user.
+  - Actions: type what to do and press Enter. Create a dashboard, Create an
+    alert and Add an annotation open their form straight away; Invite a
+    user puts the cursor in the invite field; Add a note to this page opens
+    the notes panel; Copy link to this page copies the address (and says
+    that people need a NousViz account to open it; Share is for outsiders).
+    Add a database connection and Install a plugin go to their pages.
+    Each action shows only to people allowed to do it.
+- **Top-bar buttons say what they do.** Hovering an icon in the top bar
+  shows a short label after a moment (keyboard focus shows it at once):
+  Notes on this page, Share this page, System status, Account. These
+  replace the browser's slow native tooltips, and the Share icon on pages
+  that can't be shared now says "Sharing works on plugin pages".
+  - The GitHub link moved from the top bar into the account menu ("NousViz
+    on GitHub"), which also makes it reachable on phones.
+  - The search shortcut shows Ctrl K on Windows and Linux (⌘K on a Mac).
+  - Icon-only buttons have screen-reader labels, including the phone menu
+    button.
+
+- **Empty pages say what goes there and how to fill them.** Lists that
+  have nothing in them now show the same panel everywhere: an icon, a
+  line on what the page is for, and a button for the next step.
+  - Home: the Alerts, Data Changes and Recent Activity cards were a grey
+    line of text; they now offer "Set up an alert" and "Installed plugins".
+  - Shared Links explains that links are made with the Share button on a
+    plugin page, and links to Installed plugins. Datasets with no plugins
+    installed links to the Marketplace.
+  - "Nothing yet" and "nothing matches" are now told apart. A search or
+    filter that matches nothing on Alerts, Annotations, Datasets, the Data
+    Explorer or the Marketplace says so and offers Clear filters / Clear
+    search. Before, a filtered Alerts list went blank, and a filtered
+    Annotations list said "No annotations yet".
+  - Dashboards, Alerts and Annotations keep their wording on the shared
+    `EmptyState` component.
+
+- **In-app confirmations and notifications instead of browser pop-ups.**
+  The 14 grey "localhost says…" boxes (deleting a connection, webhook,
+  deploy key, revoking a shared link or grant, deactivating a user,
+  changing a built-in role's permission, …) are now the app's own dialog,
+  and actions report back with a short notification in the corner.
+  - The dialog names what it acts on ("Demo data" will be deleted) and has
+    a red button for deletes and revokes. Those dialogs open on Cancel, so
+    a stray Enter can't delete anything; Escape or a click outside cancels.
+  - Notifications: "Connection deleted", "Link revoked", "Role changed", or
+    the server's own reason when an action fails ("Couldn't delete the
+    connection: Connection is used by 2 dashboards."). Success closes after
+    4s, errors after 7s; hovering keeps one open.
+  - Before, several of these actions reported nothing, and some carried on
+    as if a failed request had worked (deleting a connection, a deploy key,
+    a webhook or a dashboard). They check the answer now.
+  - Deleting a page note and revoking a user invite now ask first; they
+    used to act on one click. The Dashboards delete dialog is the shared
+    one (it gained Escape to cancel).
+  - New: `useConfirm()` (components/ui/ConfirmProvider), `useToast()`
+    (components/ui/Toast) and `apiErrorMessage()` (lib/apiError). A guard
+    test, `no-browser-popups.test.ts`, keeps confirm(), alert() and prompt()
+    out of the app.
+
+- **UI refresh, phase 2: a sharper, more consistent look across the app.**
+  - New shared components in `components/ui/`: Button (primary, secondary,
+    ghost, danger), Badge, Card, PageHeader and EmptyState. The Installed
+    plugins page is rebuilt on them: one list with clear rows, quieter badges
+    in sentence case ("Custom UI" instead of a green "FRONTEND TRUSTED" on
+    most rows), consistent buttons, and a matching loading skeleton and empty
+    state.
+  - One typeface, Inter, in every theme. Before, the default theme used
+    Manrope and Inter and the others Instrument Sans; those two fonts are no
+    longer loaded.
+  - Each plugin shows the icon its manifest names (a plug when it names
+    none), drawn like every other menu icon in the theme's text colour.
+    Before, every plugin showed the same box or puzzle icon: manifests write
+    icon names in kebab-case (`bar-chart-2`), which the app didn't
+    recognise. Both spellings work now, and a test checks that every bundled
+    plugin's icons are known.
+  - Sidebar: plugin names stay on one line with the full name on hover, the
+    sidebar is 16px wider (240px), and Settings and Minimize are easier to
+    see.
+  - Every page: the smallest text (8-10px, about 370 places) is now 11px;
+    status colours come from the theme (`bg-danger/10`, `border-warning/30`,
+    ...) instead of about 515 fixed shades, so every palette restyles them;
+    corners use two sizes (8px for controls, 10px for cards, down from
+    10-16px); monospace is kept for code, ids, versions and numbers, and
+    dropped from labels, badges and status words.
+  - API status codes such as `not_configured` read as words ("Not
+    configured").
+  - Charts: gridlines and axis labels use theme colours, so they show in
+    light mode (they were white at 5% opacity), and date axes read "Dec 7"
+    instead of "2026-12-07T00:00:00+00:00".
+  - Dashboards on phones: number tiles sit two per row and other widgets
+    stack full width, in both row-based and builder-made dashboards. Before,
+    four tiles squeezed into one row and values were cut off.
+  - New guard test `status-colour-guard.test.ts` keeps fixed status shades
+    out of the app, alongside the existing contrast guard.
+  - Plugin screens keep the styles the app used to ship. A plugin installed
+    after the last `setup.sh` / `update.sh` build only gets the CSS classes
+    the app itself uses, and the app no longer uses fixed shades such as
+    `bg-red-500/15`. `tailwind.plugin-compat.ts` lists the 94 classes the app
+    had before (fixed status shades, 8-10px text, retired corner sizes) and
+    the build always includes them (+0.8 kB compressed CSS). No plugin
+    changes needed.
+  - The rest of the app moved onto the shared pieces:
+    - About 165 action buttons and links in 53 files use the shared Button
+      styles (primary, secondary, ghost, danger; new `lg` size for page
+      actions), so the same action looks the same on every page.
+    - New shared text field, `components/ui/Input.tsx`: about 145 inputs,
+      selects and text areas in 41 files share one height scale, border and
+      focus ring.
+    - Alerts, Annotations, Connections, Data, Datasets, Home, Dashboards,
+      Install Plugin and Shared Links use the shared page header
+      (description on the left, actions on the right). Dashboards and
+      Install Plugin no longer show their title twice.
+    - About 30 static status pills use the shared Badge.
+    - Marketplace cards show each plugin's own icon, like the sidebar.
+    - Every page body uses the same 24px gap between sections.
+  - Keyboard focus: every link, button, tab and field shows the same
+    outline when reached with Tab.
+- **Faster first load: pages download only when opened.** The app's main
+  file drops from 531 kB to 123 kB compressed (1.97 MB to 400 kB). Before,
+  every visit downloaded every page, the charts library and the docs'
+  code highlighter. Now a visit downloads the app frame (sign-in, sidebar,
+  top bar) plus the page being opened: Home and most pages come to
+  121-175 kB; pages with charts, and Docs, 225-300 kB. Pages open later reuse
+  what is already downloaded, and nginx already caches these files for a
+  year (`/assets/`) while never caching `index.html`.
+  - The sidebar and top bar stay on screen while a page loads; if loading
+    takes over 200ms, the page area shows a skeleton.
+  - The setup wizard and the SSL setup dialog load only when opened.
+  - A tab left open across an update: the old page files are gone, so the
+    next page it opens would fail. It now reloads once onto the new
+    version instead. If a file is really missing, it shows the usual error
+    after one reload, never a reload loop.
+  - No plugin changes needed: plugin screens get React and the host
+    helpers from `window.NousViz`, which the app frame still publishes at
+    start.
 ### Added
 
 - **System → Resources shows every connected database.** Each ClickHouse,
@@ -22,6 +178,63 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **System status: the re-check button re-checks.** The refresh icon in
+  the System Status panel closed the panel instead of checking again. It
+  now runs the checks straight away (the icon spins while it does) and
+  keeps the panel open. Escape also closes the panel now.
+- **Deleting an annotation asks first.** The first click on a live
+  annotation's trash icon armed the delete with no visible change, so the
+  second click seemed to delete at once. It now opens the confirm dialog,
+  which says the annotation moves to the archive (archived ones say they
+  are deleted for good). Revoking an API key in Settings uses the same
+  dialog instead of "click again to confirm".
+
+- **Some pages kept the loading screen up for 3 seconds.** The Health,
+  Resources, Jobs and Logs tabs, Admin CLI, Analytics, API reference, Docs,
+  Build a plugin, Install Plugin and plugin details never told the loading
+  screen they were ready, so it waited for its 3-second fallback. They do
+  now.
+- **An annotation with a category the app doesn't list showed an empty
+  pill.** It shows the category's name now ("Release").
+
+- **Sidebar hover and selected highlight never showed.** Classes such as
+  `hover:bg-[hsl(var(--sidebar-accent))/0.5]` compile to invalid CSS, which
+  the browser drops. They use `bg-sidebar-accent/50` now, and a guard test
+  rejects the broken form.
+- **Plugin action buttons showed no icon.** The lookup treated lucide icons
+  as functions, but they are objects, so it never matched. It now uses the
+  shared plugin icon list. That also stops the app bundling every lucide
+  icon: the app's main file drops from 660 kB to 533 kB compressed
+  (2.73 MB to 2.00 MB).
+
+- **UI quick fixes: no more blank pages, dead search results or wrong titles.**
+  - An address that matches no page (an old bookmark, the removed Fusions
+    page, a typo) now shows "Page not found" with links to Home and search,
+    instead of a blank page. An unknown tab on a plugin page opens the
+    plugin's first tab.
+  - Search (Ctrl/Cmd+K) lists every current page, from one list in
+    `lib/navigation.ts`; it had offered the removed Fusions page and missed
+    Dashboards, Data Explorer, Shared Links and the System pages. Pages that
+    need a permission are listed only for users who hold it.
+  - Search opened a blank page for every plugin and plugin dashboard: it
+    linked to `/plugin/{id}/dashboards...`, which the plugin page does not
+    route. It now opens the plugin, or the dashboard, directly.
+  - The top bar names every page correctly: Data Explorer showed "NousViz",
+    and plugin pages showed the plugin's id instead of its name.
+  - In search, the arrow keys keep the highlighted result in view (the list
+    did not scroll, and with the mouse resting over the list, the row that
+    scrolled under the pointer took the highlight and pulled the list back
+    up), and Enter opens the highlighted result: the list is
+    drawn grouped by section, but the keys followed a different order, so
+    Enter could open another result than the one highlighted.
+  - The Marketplace title no longer appears twice.
+  - The browser tab names the page, e.g. "Alerts · NousViz", instead of the
+    same title on every page, so open tabs can be told apart. New share
+    links take this title, so they are named after the page they share.
+  - The Installed plugins page is readable on a phone: each plugin's actions
+    move to their own row.
+  - Tests in `lib/navigation.test.ts` check the page list against the router
+    and the sidebar, so they cannot drift apart again.
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
   saved when the web app and the API ran on different ports. A chart built

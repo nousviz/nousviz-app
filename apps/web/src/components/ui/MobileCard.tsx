@@ -82,7 +82,7 @@ interface RowProps {
 export function MobileCardRow({ label, children, valueClassName }: RowProps) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[10px] uppercase tracking-wider text-muted-foreground shrink-0">
+      <span className="text-[11px] uppercase tracking-wider text-muted-foreground shrink-0">
         {label}
       </span>
       <span className={cn("text-right min-w-0", valueClassName)}>
