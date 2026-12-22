@@ -262,7 +262,7 @@ function FavouriteMark() {
   return (
     <Star
       aria-label="Favourite"
-      className="w-3 h-3 shrink-0 fill-amber-400 text-amber-400 sidebar-label"
+      className="w-3 h-3 shrink-0 fill-warning text-warning sidebar-label"
     />
   );
 }

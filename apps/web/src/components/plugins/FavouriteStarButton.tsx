@@ -3,7 +3,7 @@ import { useFavouritePlugins } from "@/hooks/useFavouritePlugins";
 import { cn } from "@/lib/utils";
 
 /**
- * Star toggle for one installed plugin: filled amber when it is a favourite.
+ * Star toggle for one installed plugin: filled in the theme's warning colour when it is a favourite.
  * Shared by the Installed page and the Marketplace cards so both read the
  * same list (and update each other and the sidebar at once).
  */
@@ -33,13 +33,13 @@ export default function FavouriteStarButton({
         "flex items-center justify-center rounded-md transition-colors",
         size === "md" ? "h-8 w-8" : "h-6 w-6",
         on
-          ? "bg-amber-500/15 hover:bg-amber-500/25 text-amber-400"
+          ? "bg-warning/15 hover:bg-warning/25 text-warning"
           : size === "md"
             ? "bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground"
             : "text-muted-foreground hover:text-foreground hover:bg-secondary/80",
       )}
     >
-      <Star className={cn(size === "md" ? "w-3.5 h-3.5" : "w-3 h-3", on && "fill-amber-400")} />
+      <Star className={cn(size === "md" ? "w-3.5 h-3.5" : "w-3 h-3", on && "fill-warning")} />
     </button>
   );
 }
