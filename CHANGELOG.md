@@ -8,6 +8,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Changed
 
+- **Home is reordered around what you need today.** It used to open with
+  one large banner per late sync and a grid of system checks.
+  - Needs attention: one list of late syncs, alerts that fired in the
+    last 24 hours and shared links about to expire, each with a link to
+    deal with it; a single green line when there is nothing.
+  - Jump back in: the six pages you opened most recently, by their own
+    names (four on a phone). The first time, each plugin's first page.
+    Pages of an uninstalled plugin or a deleted dashboard drop out.
+  - Your data: each plugin's rows, tables and last sync, with a green or
+    amber dot (amber after 8 hours, the same rule as the late-sync warning).
+  - Dashboards (new on Home) and Alerts side by side.
+  - Instance, for admins only: the system checks in one line, with recent
+    activity behind a toggle. The full checks grid and the tiles counting
+    annotations and shared links are gone from Home; the top-bar status
+    button, System Health and the sidebar cover them.
+  - Viewers, who can't open Jobs, get "Open plugin" on a late sync instead
+    of "Sync jobs".
 - **Search (Ctrl/Cmd+K) does things and remembers where you were.**
   - Recent: opening the search shows the last five pages you visited,
     named the way you know them (a dashboard's own name, a plugin tab like
