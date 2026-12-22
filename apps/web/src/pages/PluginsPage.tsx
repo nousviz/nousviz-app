@@ -177,7 +177,7 @@ export default function PluginsPage() {
 
   return (
     <div className="max-w-[1400px] space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground font-body">
             Manage your active plugins and configure settings.
@@ -185,7 +185,7 @@ export default function PluginsPage() {
         </div>
         <Link
           to="/marketplace"
-          className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+          className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2 self-start sm:self-auto shrink-0 whitespace-nowrap"
         >
           <Store className="w-4 h-4" /> Browse Marketplace
         </Link>
@@ -238,8 +238,13 @@ export default function PluginsPage() {
       {!isLoading && !loadError && plugins.length > 0 && (
         <div className="space-y-3">
           {plugins.map((plugin) => (
-            <div key={plugin.id} className="bg-card rounded-lg border border-border p-5 flex items-center gap-4">
-              <div className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0 bg-blue-500/10 text-info-foreground">
+            <div
+              key={plugin.id}
+              className="bg-card rounded-lg border border-border p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4"
+            >
+              {/* On phones the icon is dropped and the actions get their own row,
+                  so the name and details keep the full width. */}
+              <div className="h-10 w-10 rounded-lg hidden sm:flex items-center justify-center shrink-0 bg-blue-500/10 text-info-foreground">
                 <Package className="w-5 h-5" />
               </div>
 
@@ -291,7 +296,7 @@ export default function PluginsPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:shrink-0">
                 {plugin.frontend && plugin.frontend.components.length > 0 && !plugin.frontend.trusted && (
                   <button
                     onClick={() => handleTrustFrontend(plugin.id)}

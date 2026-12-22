@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { refreshDocumentTitle } from "./lib/documentTitle";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { CompactNumbersProvider } from "@/hooks/useCompactNumbers";
@@ -40,6 +41,7 @@ import CanvasPage from "./pages/CanvasPage";
 import BuildAPluginPage from "./pages/BuildAPluginPage";
 import PluginDetailPage from "./pages/PluginDetailPage";
 import DocsPage from "./pages/DocsPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import SharedViewPage from "./pages/SharedViewPage";
 import AcceptInvitePage from "./pages/AcceptInvitePage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -52,11 +54,7 @@ import DashboardManagerPage from "./pages/DashboardManagerPage";
 import DashboardViewPage from "./pages/DashboardViewPage";
 import DashboardBuilderPage from "./pages/DashboardBuilderPage";
 
-// Apply saved instance name to document.title on load
-const savedName = localStorage.getItem("nousviz:instance_name");
-if (savedName) {
-  document.title = `${savedName} — Data Intelligence Platform`;
-}
+refreshDocumentTitle();
 
 export default function App() {
   const [showWizard, setShowWizard] = useState(false);
@@ -156,6 +154,7 @@ export default function App() {
           <Route path="dashboards/:slug" element={<DashboardViewPage />} />
           <Route path="docs" element={<DocsPage />} />
           <Route path="docs/:slug" element={<DocsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
 
         {/* Embed routes — no sidebar/topbar, just the content + badge */}

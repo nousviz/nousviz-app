@@ -8,6 +8,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **UI quick fixes: no more blank pages, dead search results or wrong titles.**
+  - An address that matches no page (an old bookmark, the removed Fusions
+    page, a typo) now shows "Page not found" with links to Home and search,
+    instead of a blank page. An unknown tab on a plugin page opens the
+    plugin's first tab.
+  - Search (Ctrl/Cmd+K) lists every current page, from one list in
+    `lib/navigation.ts`; it had offered the removed Fusions page and missed
+    Dashboards, Data Explorer, Shared Links and the System pages. Pages that
+    need a permission are listed only for users who hold it.
+  - Search opened a blank page for every plugin and plugin dashboard: it
+    linked to `/plugin/{id}/dashboards...`, which the plugin page does not
+    route. It now opens the plugin, or the dashboard, directly.
+  - The top bar names every page correctly: Data Explorer showed "NousViz",
+    and plugin pages showed the plugin's id instead of its name.
+  - In search, the arrow keys keep the highlighted result in view (the list
+    did not scroll, and with the mouse resting over the list, the row that
+    scrolled under the pointer took the highlight and pulled the list back
+    up), and Enter opens the highlighted result: the list is
+    drawn grouped by section, but the keys followed a different order, so
+    Enter could open another result than the one highlighted.
+  - The Marketplace title no longer appears twice.
+  - The browser tab names the page, e.g. "Alerts · NousViz", instead of the
+    same title on every page, so open tabs can be told apart. New share
+    links take this title, so they are named after the page they share.
+  - The Installed plugins page is readable on a phone: each plugin's actions
+    move to their own row.
+  - Tests in `lib/navigation.test.ts` check the page list against the router
+    and the sidebar, so they cannot drift apart again.
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
   saved when the web app and the API ran on different ports. A chart built

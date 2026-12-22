@@ -357,7 +357,6 @@ export default function MarketplacePage() {
       <div className="bg-card rounded-lg border border-border p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-display text-2xl text-foreground mb-1">Plugin Marketplace</h2>
             <p className="text-sm text-muted-foreground font-body">
               Connect your data sources, extend your analytics, and build custom workflows.
             </p>

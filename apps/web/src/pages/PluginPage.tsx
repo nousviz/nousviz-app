@@ -1012,6 +1012,9 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
         <Route path="settings" element={<PluginSettingsTab pluginId={pluginId} />} />
         <Route path="alerts" element={<PluginAlertsTab pluginId={pluginId} tables={manifest.databases?.postgres?.tables ?? []} />} />
         <Route index element={<Navigate to={firstTab} replace />} />
+        {/* An unknown tab (an old link, a dashboard the plugin no longer has)
+            opens the first tab instead of an empty page. */}
+        <Route path="*" element={<Navigate to={`/plugin/${pluginId}/${firstTab}`} replace />} />
       </Routes>
     </div>
   );

@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { setPageTitle } from "@/lib/documentTitle";
+import { pageTitle } from "@/lib/navigation";
+import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocation, Link, NavLink } from "react-router-dom";
 import SidebarLogo from "./SidebarLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -18,21 +21,6 @@ import CommandPalette from "@/widgets/CommandPalette";
 const API_BASE = "/api";
 const TOKEN_KEY = "nousviz_auth_token";
 
-const PAGE_TITLES: Record<string, string> = {
-  "/": "Home",
-  "/marketplace": "Plugin Marketplace",
-  "/connections": "Connections",
-  "/datasets": "Datasets",
-  "/alerts": "Alerts",
-  "/annotations": "Annotations",
-  "/reports": "Reports",
-  "/plugins": "Installed Plugins",
-  "/settings": "Settings",
-  "/analytics": "Usage Analytics",
-  "/shares": "Shared Links",
-  "/system": "System Status",
-  "/health-overview": "System Status",
-};
 
 // P215: the warnings the operator last closed the banner on.
 const BANNER_DISMISSED_KEY = "nousviz:banner_dismissed_sig";
@@ -80,11 +68,21 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     return () => document.removeEventListener("mousedown", handleClick);
   }, [healthOpen]);
   const path = location.pathname;
-  const title =
-    PAGE_TITLES[path] ||
-    (path.startsWith("/plugin/")
-      ? path.split("/")[2]?.charAt(0).toUpperCase() + path.split("/")[2]?.slice(1) || "Plugin"
-      : "NousViz");
+  // Same cache entry as the sidebar's plugin list, so this adds no request.
+  const { data: pluginsData } = useApiQuery<{ plugins?: { id: string; display_name?: string; name?: string }[] }>(
+    ["plugins", "list"],
+    "/api/plugins",
+    { staleTime: 60_000 },
+  );
+  const title = pageTitle(path, (id) => {
+    const p = pluginsData?.plugins?.find((x) => x.id === id);
+    return p?.display_name || p?.name;
+  });
+
+  // Browser tab title follows the page (Home keeps the product title).
+  useEffect(() => {
+    setPageTitle(path === "/" ? undefined : title);
+  }, [path, title]);
 
   // Cmd+K to open search
   useEffect(() => {

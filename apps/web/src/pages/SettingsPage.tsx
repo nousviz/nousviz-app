@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { refreshDocumentTitle } from "@/lib/documentTitle";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useState, useEffect, useRef } from "react";
 import { Database, Key, Globe, Server, Sun, Moon, BarChart3, Pipette, Eye, EyeOff, Rocket, Copy, Check, Trash2, Plus, Shield, Mail, ChevronRight, User, BookOpen, ExternalLink, Wrench } from "lucide-react";
@@ -383,8 +384,8 @@ const INSTANCE_NAME_KEY = "nousviz:instance_name";
 
 function applyInstanceName(name: string) {
   const trimmed = name.trim() || "NousViz";
-  document.title = `${trimmed} — Data Intelligence Platform`;
   localStorage.setItem(INSTANCE_NAME_KEY, trimmed);
+  refreshDocumentTitle();
 }
 
 // Settings tab bar — config only. v0.8.3 (P113): Connections removed from

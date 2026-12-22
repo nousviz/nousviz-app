@@ -15,6 +15,7 @@
  */
 
 import { useState, useEffect } from "react";
+import { refreshDocumentTitle } from "@/lib/documentTitle";
 import {
   CheckCircle2, AlertTriangle, XCircle, ChevronRight, ChevronLeft,
   Database, Key, Shield, Rocket, X, Eye, EyeOff, Globe, Lock,
@@ -28,8 +29,8 @@ export const INSTANCE_NAME_KEY = "nousviz:instance_name";
 
 export function applyInstanceName(name: string) {
   const trimmed = name.trim() || "NousViz";
-  document.title = `${trimmed} — Data Intelligence Platform`;
   localStorage.setItem(INSTANCE_NAME_KEY, trimmed);
+  refreshDocumentTitle();
 }
 
 // ── Types ─────────────────────────────────────────────────────────────
