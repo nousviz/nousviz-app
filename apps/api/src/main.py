@@ -36,6 +36,7 @@ from .routes import (
     resource_acls as resource_acls_routes,  # B248 (v0.9.10.7): per-resource ACL admin
     maintenance,     # B279 (v0.9.11.17): retention policies API
     oauth as oauth_routes,  # B312 (v0.10.3): core-owned OAuth callback for plugins
+    favourites,      # per-user starred plugins
 )
 
 logger = logging.getLogger("nousviz.api")
@@ -360,6 +361,7 @@ app.include_router(system_routes.router)  # /api/system prefix built-in (B230)
 app.include_router(resource_acls_routes.router)  # /api/resource-acls prefix built-in (B248)
 app.include_router(maintenance.router)  # /api/maintenance prefix built-in (B279)
 app.include_router(oauth_routes.router)  # /api/oauth prefix built-in (B312)
+app.include_router(favourites.router)    # /api/favourites prefix built-in
 
 # B330: serve avatar images on installs without nginx (dev, vite). nginx
 # serves /uploads/ itself in production and never reaches this. Read-only;

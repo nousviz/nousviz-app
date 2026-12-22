@@ -42,6 +42,7 @@ system_resources_history
 system_retention_overrides
 user_activity
 user_dashboards
+user_favorite_plugins
 user_invites
 user_sessions
 users

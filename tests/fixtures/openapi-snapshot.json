@@ -14076,6 +14076,169 @@
           }
         }
       }
+    },
+    "/api/favourites/plugins": {
+      "get": {
+        "tags": [
+          "favourites"
+        ],
+        "summary": "List the caller's favourite plugins",
+        "operationId": "favourites.plugins.list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouritePluginsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the users.read_self permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/favourites/plugins/{plugin_id}": {
+      "put": {
+        "tags": [
+          "favourites"
+        ],
+        "summary": "Mark a plugin as a favourite (idempotent)",
+        "operationId": "favourites.plugins.add",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plugin Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouritePluginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the users.read_self permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "favourites"
+        ],
+        "summary": "Remove a plugin from favourites (idempotent)",
+        "operationId": "favourites.plugins.remove",
+        "parameters": [
+          {
+            "name": "plugin_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Plugin Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavouritePluginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the users.read_self permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21248,6 +21411,44 @@
         ],
         "title": "ErrorDetail",
         "description": "Generic 4xx response. The `detail` field is a human-readable\nstring describing the error (FastAPI's default HTTPException shape)."
+      },
+      "FavouritePluginResponse": {
+        "properties": {
+          "plugin_id": {
+            "type": "string",
+            "title": "Plugin Id"
+          },
+          "favourite": {
+            "type": "boolean",
+            "title": "Favourite",
+            "description": "True after PUT, false after DELETE."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plugin_id",
+          "favourite"
+        ],
+        "title": "FavouritePluginResponse",
+        "description": "PUT/DELETE /api/favourites/plugins/{plugin_id}."
+      },
+      "FavouritePluginsResponse": {
+        "properties": {
+          "plugins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Plugins",
+            "description": "Plugin ids the caller has starred."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plugins"
+        ],
+        "title": "FavouritePluginsResponse",
+        "description": "GET /api/favourites/plugins \u2014 the caller's starred plugin ids, oldest first."
       },
       "Finding": {
         "properties": {
@@ -28877,6 +29078,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
