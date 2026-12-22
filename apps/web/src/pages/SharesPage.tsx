@@ -119,10 +119,10 @@ export default function SharesPage() {
         <EmptyState
           icon={<Share2 />}
           title={filter === "active" ? "No active shared links" : filter === "expired" ? "No expired or revoked links" : "No shared links yet"}
-          description="To share a dashboard with someone outside NousViz, open it and use the Share button in the top bar. Links show up here with their views, and you can revoke them at any time."
+          description="To share a plugin page with someone outside NousViz, open the page and use the Share button in the top bar. Links show up here with their views, and you can revoke them at any time."
           action={
-            <Link to="/dashboards" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              Open dashboards
+            <Link to="/plugins" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              Installed plugins
             </Link>
           }
         />

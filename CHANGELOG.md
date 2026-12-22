@@ -8,14 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Changed
 
+- **Top-bar buttons say what they do.** Hovering an icon in the top bar
+  shows a short label after a moment (keyboard focus shows it at once):
+  Notes on this page, Share this page, System status, Account. These
+  replace the browser's slow native tooltips, and the Share icon on pages
+  that can't be shared now says "Sharing works on plugin pages".
+  - The GitHub link moved from the top bar into the account menu ("NousViz
+    on GitHub"), which also makes it reachable on phones.
+  - The search shortcut shows Ctrl K on Windows and Linux (⌘K on a Mac).
+  - Icon-only buttons have screen-reader labels, including the phone menu
+    button.
+
 - **Empty pages say what goes there and how to fill them.** Lists that
   have nothing in them now show the same panel everywhere: an icon, a
   line on what the page is for, and a button for the next step.
   - Home: the Alerts, Data Changes and Recent Activity cards were a grey
     line of text; they now offer "Set up an alert" and "Installed plugins".
-  - Shared Links explains that links are made from a dashboard's Share
-    button, and links to Dashboards. Datasets with no plugins installed
-    links to the Marketplace.
+  - Shared Links explains that links are made with the Share button on a
+    plugin page, and links to Installed plugins. Datasets with no plugins
+    installed links to the Marketplace.
   - "Nothing yet" and "nothing matches" are now told apart. A search or
     filter that matches nothing on Alerts, Annotations, Datasets, the Data
     Explorer or the Marketplace says so and offers Clear filters / Clear

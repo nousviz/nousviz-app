@@ -5,7 +5,7 @@ import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocation, Link, NavLink } from "react-router-dom";
 import SidebarLogo from "./SidebarLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User } from "lucide-react";
+import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User, ExternalLink } from "lucide-react";
 // Both dialogs load only when opened, keeping them out of the first download.
 const SslSetupModal = lazy(() => import("@/components/SslSetupModal"));
 const SetupWizard = lazy(() => import("@/components/SetupWizard"));
@@ -19,6 +19,10 @@ import NotesPanel from "@/widgets/NotesPanel";
 import ShareButton from "@/widgets/ShareButton";
 import CommandPalette from "@/widgets/CommandPalette";
 import { buttonVariants } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
+
+// The palette opens with Cmd+K on a Mac and Ctrl+K elsewhere; show the right one.
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const API_BASE = "/api";
 const TOKEN_KEY = "nousviz_auth_token";
@@ -228,6 +232,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* Hamburger — mobile only */}
           <button
             onClick={onMenuClick}
+            aria-label="Open menu"
             className="md:hidden h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
           >
             <Menu className="h-4 w-4" />
@@ -245,39 +250,33 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* Search */}
           <button
             onClick={() => setSearchOpen(true)}
+            aria-label="Search"
+            aria-keyshortcuts={IS_MAC ? "Meta+K" : "Control+K"}
             className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             <Search className="h-4 w-4" />
             <span className="hidden sm:inline">Search</span>
             <kbd className="hidden sm:inline-flex h-5 items-center gap-0.5 rounded-md border border-border bg-background px-1.5 font-mono-deck text-[11px] text-muted-foreground">
-              <span className="text-xs">⌘</span>K
+              {IS_MAC ? <><span className="text-xs">⌘</span>K</> : "Ctrl K"}
             </kbd>
           </button>
 
           {/* Notes — hidden on mobile */}
-          <button
-            onClick={() => setNotesOpen(true)}
-            className={cn(buttonVariants({ variant: "secondary", size: "md" }), "hidden sm:flex")}
-            title="Page notes"
-          >
-            <MessageSquare className="h-4 w-4" />
-            {noteCount > 0 && (
-              <span className="text-xs font-mono-deck">{noteCount}</span>
-            )}
-          </button>
+          <Tooltip label={noteCount > 0 ? `Notes on this page (${noteCount})` : "Notes on this page"} className="hidden sm:inline-flex">
+            <button
+              onClick={() => setNotesOpen(true)}
+              aria-label={noteCount > 0 ? `Notes on this page, ${noteCount}` : "Notes on this page"}
+              className={buttonVariants({ variant: "secondary", size: "md" })}
+            >
+              <MessageSquare className="h-4 w-4" />
+              {noteCount > 0 && (
+                <span className="text-xs font-mono-deck">{noteCount}</span>
+              )}
+            </button>
+          </Tooltip>
 
           {/* Share — only renders on shareable dashboard pages */}
           <ShareButton />
-
-          {/* GitHub — hidden on mobile */}
-          <a
-            href="https://github.com/nousviz/nousviz-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:flex h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <Github className="h-4 w-4" />
-          </a>
 
           {/* Health indicator */}
           {(() => {
@@ -292,14 +291,17 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
 
             return (
               <div className="relative" ref={healthRef}>
+                <Tooltip label="System status" hidden={healthOpen}>
                 <button
                   onClick={() => setHealthOpen(!healthOpen)}
+                  aria-label={`System status: ${label}`}
+                  aria-expanded={healthOpen}
                   className={cn("h-9 px-2.5 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-xs transition-colors", textColor)}
-                  title="System status"
                 >
                   <span className={cn("w-2 h-2 rounded-full", dotColor)} />
                   <span className="hidden lg:inline font-medium">{healthData ? label : "Checking…"}</span>
                 </button>
+                </Tooltip>
 
                 {healthOpen && (
                   <div className="absolute right-0 top-11 z-50 w-[320px] bg-card border border-border rounded-lg shadow-xl p-4 space-y-3">
@@ -374,13 +376,16 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* User menu */}
           {currentUser && (
             <div className="relative" ref={userMenuRef}>
-              <button
-                onClick={() => setUserMenuOpen(o => !o)}
-                className="h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center transition-colors"
-                title={`${currentUser.name || currentUser.email} (${currentUser.role})`}
-              >
-                <UserAvatar url={currentUser.avatar_url} name={currentUser.name} email={currentUser.email} size={24} />
-              </button>
+              <Tooltip label="Account" align="end" hidden={userMenuOpen}>
+                <button
+                  onClick={() => setUserMenuOpen(o => !o)}
+                  aria-label={`Account menu for ${currentUser.name || currentUser.email}`}
+                  aria-expanded={userMenuOpen}
+                  className="h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center transition-colors"
+                >
+                  <UserAvatar url={currentUser.avatar_url} name={currentUser.name} email={currentUser.email} size={24} />
+                </button>
+              </Tooltip>
               {userMenuOpen && (
                 <div className="absolute right-0 top-11 z-50 w-56 bg-card border border-border rounded-lg shadow-xl overflow-hidden">
                   <div className="px-3 py-2.5 border-b border-border">
@@ -402,6 +407,17 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
                     <User className="w-3.5 h-3.5" />
                     Profile
                   </Link>
+                  <a
+                    href="https://github.com/nousviz/nousviz-app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+                  >
+                    <Github className="w-3.5 h-3.5" />
+                    NousViz on GitHub
+                    <ExternalLink className="w-3 h-3 ml-auto opacity-60" />
+                  </a>
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-danger-foreground hover:bg-secondary/50 transition-colors"

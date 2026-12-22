@@ -4,6 +4,7 @@ import { Share2, Link2, Lock, Check, X, Copy, Clock, Trash2, Plus, ChevronDown, 
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import { buttonVariants } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { inputVariants } from "@/components/ui/Input";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/Toast";
@@ -157,25 +158,34 @@ export default function ShareButton() {
   // Always render for consistent topbar layout — disabled when not shareable
   if (!isShareable) {
     return (
-      <button
-        disabled
-        className="h-9 w-9 rounded-md bg-secondary flex items-center justify-center text-muted-foreground/30 cursor-not-allowed"
-        title="Sharing available on dashboard pages"
-      >
-        <Share2 className="h-4 w-4" />
-      </button>
+      <Tooltip label="Sharing works on plugin pages">
+        <button
+          disabled
+          aria-label="Share (works on plugin pages)"
+          className="h-9 w-9 rounded-md bg-secondary flex items-center justify-center text-muted-foreground/30 cursor-not-allowed"
+        >
+          <Share2 className="h-4 w-4" />
+        </button>
+      </Tooltip>
     );
   }
 
+  const shareLabel = existing.length > 0
+    ? `Share this page (${existing.length} active link${existing.length !== 1 ? "s" : ""})`
+    : "Share this page";
+
   return (
     <div className="relative">
-      <button
-        onClick={() => setOpen(!open)}
-        className="h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-        title={existing.length > 0 ? `${existing.length} active share link${existing.length !== 1 ? "s" : ""}` : "Share this page"}
-      >
-        <Share2 className="h-4 w-4" />
-      </button>
+      <Tooltip label={shareLabel} hidden={open}>
+        <button
+          onClick={() => setOpen(!open)}
+          aria-label={shareLabel}
+          aria-expanded={open}
+          className="h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <Share2 className="h-4 w-4" />
+        </button>
+      </Tooltip>
       {/* Active shares indicator dot */}
       {existing.length > 0 && (
         <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-info border-2 border-background" />
