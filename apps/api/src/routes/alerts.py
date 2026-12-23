@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from ..db import get_pg_conn, rows_as_dicts
-from ..rbac import requires, register_route
+from ..rbac import data_access, requires, register_route
 from ..models import ErrorDetail, RBACErrorDetail
 from ..models.alerts import (
     AlertDeleteResponse,
@@ -152,6 +152,67 @@ def _apply_source(alert: dict, source_id: str | None, table: str | None, cur=Non
             alert["date_column"] = src.date_column
 
 
+# ── B355: which sources a user may read ──────────────────────────────
+
+def _source_denial(access, *, source_kind: str | None, plugin_id: str | None,
+                   table: str | None, connection_id: str | None) -> str | None:
+    """Why `access` may not read this alert source, or None when it may.
+
+    * a registered connection: plugins.configure, as in the connection
+      explorer (per-connection grants come later);
+    * a plugin's dataset or ready-made alert: the user's plugin access;
+    * a core Postgres table: the plugin that owns it, if any (plugin
+      access); a table no plugin owns is internal: admins only.
+    """
+    if connection_id or source_kind == "connection_table":
+        if access.has_permission("plugins.configure"):
+            return None
+        return "Alerts on a registered connection need the plugins.configure permission."
+    if source_kind in ("plugin_dataset", "plugin_query") or (plugin_id and plugin_id != "core"):
+        return None if access.can_access_plugin(plugin_id) else "Not found"
+    if table:
+        from .. import catalog as catalog_mod
+        owner = catalog_mod._build_plugin_ownership_map().get(table.split(".")[-1])
+        if owner:
+            return None if access.can_access_plugin(owner) else "Not found"
+        if access.is_admin:
+            return None
+        return f"'{table}' is an internal table; only admins can alert on it."
+    return None
+
+
+def _rule_denial(access, alert: dict) -> str | None:
+    return _source_denial(access, source_kind=alert.get("source_kind"), plugin_id=alert.get("plugin_id"),
+                          table=alert.get("dataset"), connection_id=alert.get("connection_id"))
+
+
+def _require_rule(access, alert: dict) -> None:
+    """404 for a plugin the user can't see (its presence isn't revealed), 403 otherwise."""
+    reason = _rule_denial(access, alert)
+    if reason == "Not found":
+        raise HTTPException(404, "Alert not found")
+    if reason:
+        raise HTTPException(403, reason)
+
+
+def _require_source(access, src) -> None:
+    reason = _source_denial(access, source_kind=src.source_kind, plugin_id=src.plugin_id,
+                            table=src.table, connection_id=src.connection_id)
+    if reason == "Not found":
+        raise HTTPException(404, "Unknown source.")
+    if reason:
+        raise HTTPException(403, reason)
+
+
+def _load_rule(cur, alert_id: str, access) -> dict:
+    cur.execute("SELECT * FROM alert_rules WHERE id = %s", (alert_id,))
+    rows = rows_as_dicts(cur)
+    if not rows:
+        raise HTTPException(404, "Alert not found")
+    _require_rule(access, rows[0])
+    return rows[0]
+
+
 def _check_alert(alert: dict, cur=None) -> None:
     """Refuse a mapping that can't run: unknown columns, wrong kinds, bad params."""
     from ..alert_engine import AlertConfigError, resolve_table, spec_from_alert, validate
@@ -230,6 +291,7 @@ def _serialize_alert(row: dict) -> dict:
 async def list_alerts(
     plugin_id: str | None = None,
     enabled_only: bool = False,
+    request: Request = None,
     _: None = Depends(requires("alerts.read")),
 ):
     """List all alerts, with human-readable frequency and period labels."""
@@ -248,6 +310,10 @@ async def list_alerts(
         cur.execute(sql, params)
         alerts = rows_as_dicts(cur)
 
+    # B355: only alerts on data this user may read.
+    access = data_access(request)
+    alerts = [a for a in alerts if _rule_denial(access, a) is None]
+
     for a in alerts:
         _serialize_alert(a)
 
@@ -265,7 +331,7 @@ async def list_alerts(
         403: {"model": RBACErrorDetail, "description": "Caller lacks the alerts.read permission."},
     },
 )
-async def alert_sources(_: None = Depends(requires("alerts.read"))):
+async def alert_sources(request: Request = None, _: None = Depends(requires("alerts.read"))):
     """
     Return available data sources for alert configuration, grouped by origin:
     - postgres: Platform tables in the public schema (with columns + row counts)
@@ -442,11 +508,18 @@ async def alert_sources(_: None = Depends(requires("alerts.read"))):
     except Exception as e:  # noqa: BLE001
         logger.warning(f"Could not read alerts.yaml files: {e}")
 
+    # B355: only what this user may read. Internal tables (no owning
+    # plugin) are for admins; connections need plugins.configure.
+    access = data_access(request)
+
+    def _pg_ok(t: dict) -> bool:
+        return access.can_access_plugin(t["plugin_id"]) if t.get("plugin_id") else access.is_admin
+
     return {
-        "postgres": postgres_tables,
-        "connections": connections_list,
-        "plugins": plugin_datasets_deduped,
-        "queries": queries,
+        "postgres": [t for t in postgres_tables if _pg_ok(t)],
+        "connections": connections_list if access.has_permission("plugins.configure") else [],
+        "plugins": [d for d in plugin_datasets_deduped if access.can_access_plugin(d["plugin_id"])],
+        "queries": [q for q in queries if access.can_access_plugin(q.get("plugin_id"))],
     }
 
 
@@ -476,6 +549,7 @@ async def create_alert(
     with get_pg_conn() as conn:
         cur = conn.cursor()
         _apply_source(alert, req.source_id, req.table, cur)
+        _require_rule(data_access(request), alert)
         if not alert.get("group_by_columns") and alert.get("group_by"):
             alert["group_by_columns"] = [alert["group_by"]]
         if alert.get("value_kind") == "count" and not alert.get("metric"):
@@ -538,15 +612,14 @@ async def update_alert(
     if not updates and not req.source_id:
         raise HTTPException(400, "Nothing to update")
 
+    access = data_access(request)
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT * FROM alert_rules WHERE id = %s", (alert_id,))
-        found = rows_as_dicts(cur)
-        if not found:
-            raise HTTPException(404, "Alert not found")
+        found = [_load_rule(cur, alert_id, access)]
         merged = {**found[0], **updates}
         if req.source_id:
             _apply_source(merged, req.source_id, req.table, cur)
+            _require_rule(access, merged)
             for k in ("source_kind", "db_engine", "connection_id", "plugin_id", "dataset", "query_id"):
                 updates[k] = merged.get(k)
         if "group_by" in updates and "group_by_columns" not in updates:
@@ -588,6 +661,7 @@ async def delete_alert(
     """Delete a custom alert."""
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        _load_rule(cur, alert_id, data_access(request))
         cur.execute("DELETE FROM alert_rules WHERE id = %s RETURNING id", (alert_id,))
         deleted = cur.fetchone()
 
@@ -623,11 +697,8 @@ async def test_alert(
 
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT * FROM alert_rules WHERE id = %s", (alert_id,))
-        rows = rows_as_dicts(cur)
-        if not rows:
-            raise HTTPException(404, "Alert not found")
-        ev = evaluate_alert(rows[0], pg_cursor=cur)
+        rule = _load_rule(cur, alert_id, data_access(request))
+        ev = evaluate_alert(rule, pg_cursor=cur)
 
     out = ev.as_dict(limit=50)
     if ev.status == "error":
@@ -649,11 +720,12 @@ async def test_alert(
 
 # ── P230: column mapping and preview ──────────────────────────────────
 
-def _resolved_table(source_id: str, table: str | None, cur):
+def _resolved_table(source_id: str, table: str | None, cur, access):
     from ..alert_sources import SourceError, resolve
     from ..query_drivers import ConnectionMissing, QueryError, get_driver
     try:
         src = resolve(source_id, table=table, pg_cursor=cur)
+        _require_source(access, src)
         if src.source_kind == "plugin_query":
             raise HTTPException(422, "Ready-made alerts have no columns to map.")
         if src.source_kind == "plugin_dataset" and not src.alertable:
@@ -683,13 +755,14 @@ def _resolved_table(source_id: str, table: str | None, cur):
 def alert_source_columns(
     source_id: str = Query(..., description="A source id from /api/alerts/sources."),
     table: str | None = Query(None, description="For conn: sources — a table on that connection."),
+    request: Request = None,
     _: None = Depends(requires("alerts.read")),
 ):
     """List a source table's columns (name, engine type, kind) so the user can map them."""
     from ..query_drivers import ConnectionMissing, QueryError
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        src, driver, ref = _resolved_table(source_id, table, cur)
+        src, driver, ref = _resolved_table(source_id, table, cur, data_access(request))
         try:
             cols = driver.columns(ref)
         except (ConnectionMissing, QueryError) as e:
@@ -718,6 +791,7 @@ def alert_source_columns(
 )
 def alert_source_tables(
     source_id: str = Query(..., description="A conn:<uuid> source id."),
+    request: Request = None,
     _: None = Depends(requires("alerts.read")),
 ):
     """List the tables an alert can read on a registered connection."""
@@ -729,6 +803,7 @@ def alert_source_tables(
         cur = conn.cursor()
         try:
             src = resolve(source_id, pg_cursor=cur)
+            _require_source(data_access(request), src)
             driver = get_driver(src.engine, connection_id=src.connection_id, pg_cursor=cur)
             tables = driver.list_tables()
         except SourceError as e:
@@ -753,13 +828,14 @@ def alert_source_values(
     source_id: str = Query(...),
     column: str = Query(...),
     table: str | None = Query(None),
+    request: Request = None,
     _: None = Depends(requires("alerts.read")),
 ):
     """Return up to 50 of the most common values of one column."""
     from ..query_drivers import ConnectionMissing, QueryError
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        src, driver, ref = _resolved_table(source_id, table, cur)
+        src, driver, ref = _resolved_table(source_id, table, cur, data_access(request))
         try:
             names = {c.name for c in driver.columns(ref)}
             if column not in names:
@@ -784,6 +860,7 @@ def alert_source_values(
 )
 def preview_alert(
     req: AlertPreview,
+    request: Request = None,
     _: None = Depends(requires("alerts.write")),
 ):
     """Run an alert as it is in the builder and show which groups would fire, and the SQL."""
@@ -792,6 +869,7 @@ def preview_alert(
     with get_pg_conn() as conn:
         cur = conn.cursor()
         _apply_source(alert, req.source_id, req.table, cur)
+        _require_rule(data_access(request), alert)
         if not alert.get("group_by_columns") and alert.get("group_by"):
             alert["group_by_columns"] = [alert["group_by"]]
         ev = evaluate_alert(alert, pg_cursor=cur)
@@ -815,17 +893,13 @@ def preview_alert(
 async def alert_sparkline(
     alert_id: str,
     days: int = 30,
+    request: Request = None,
     _: None = Depends(requires("alerts.read")),
 ):
     """Return per-day trigger counts + dominant semantic score for the last N days."""
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT * FROM alert_rules WHERE id = %s", (alert_id,))
-        rows = rows_as_dicts(cur)
-
-    if not rows:
-        raise HTTPException(404, "Alert not found")
-    alert = rows[0]
+        alert = _load_rule(cur, alert_id, data_access(request))
 
     frequency = alert.get("check_frequency", "daily")
     check_period = alert.get("check_period", "yesterday")

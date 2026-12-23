@@ -242,6 +242,46 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     also removes the role's old `app_logs` grant.
   - Admins can no longer read core tables through `/api/query`.
   - Tests: `tests/test_user_sql_b354.py`.
+- **Per-user plugin access applies to every surface that shows plugin data
+  (B355).** A viewer or analyst limited to some plugins (B305) was limited
+  only in the plugin list, the catalog and Postgres `/api/query`.
+  - Every `/api/plugins/<slug>/…` route, core or shipped by the plugin,
+    answers 404 for a plugin outside the user's list. Utility plugins and
+    admins pass.
+  - Alerts:
+    - list, sources, column and value lookups, preview, create, update,
+      delete, test and sparkline check the source's plugin;
+    - tables no plugin owns (`auth_audit`, `activity_events`, …) are offered
+      only to admins;
+    - registered connections need `plugins.configure`, as in the connection
+      explorer.
+  - Insights and annotations show only plugins the user may see.
+  - If the plugin list can't be read, a restricted user now sees no plugin
+    data. Before, the lookup failed open and showed every plugin.
+  - Tests: `tests/test_access_hardening_b355_b357.py`.
+- **User management can't bypass the admin rules, and deactivated users
+  lose their API keys (B356).**
+  - `PATCH /api/auth/users/{id}` now needs `users.manage_admins` to change
+    an admin's role or status, as promote and demote do. Before, any admin
+    could demote or deactivate another admin there.
+  - Nobody changes their own role or deactivates themselves through PATCH.
+    A new role must exist (custom roles are accepted now) and can't
+    outrank the person granting it.
+  - Role and status changes are written to the activity log.
+  - Deactivating a user ends their sessions and revokes their API key.
+    Separately, a per-user key now stops working as soon as its user is
+    inactive.
+  - Listing API keys needs `settings.write`. Before, `settings.read` was
+    enough, and every viewer has it. The GitHub token preview shows only
+    the last 4 characters (it showed 12).
+- **Dashboards record who created them, and the list respects dashboard
+  access (B357).**
+  - `request.state.user_id` was never set, so every dashboard was saved
+    without an owner, and the owner rule of dashboard access never applied.
+    The auth middleware now sets it (the effective user while
+    impersonating), and creating a dashboard falls back to the signed-in
+    user.
+  - `GET /api/dashboards` lists only dashboards the user may open.
 - **`/api/query` needs a sign-in for every database (B351).** Anyone
   could send SQL to `/api/query` without signing in and read every table
   that an installed plugin declares (B338 closed this for ClickHouse and

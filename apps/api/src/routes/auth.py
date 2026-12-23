@@ -1554,20 +1554,14 @@ def update_user(
     updates = req.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(400, "Nothing to update.")
-    if "role" in updates:
-        valid_roles = ("admin", "analyst", "viewer") if admin["role"] == "admin" else ("superadmin", "admin", "analyst", "viewer")
-        if updates["role"] not in valid_roles:
-            raise HTTPException(400, f"Invalid role. Options: {', '.join(valid_roles)}")
 
-    # Block admin from editing superadmin rows
     with get_pg_conn() as conn:
         cur = dict_cursor(conn)
-        cur.execute("SELECT role FROM users WHERE id = %s", (user_id,))
+        cur.execute("SELECT id, email, role, is_active FROM users WHERE id = %s", (user_id,))
         target = cur.fetchone()
-        if not target:
-            raise HTTPException(404, "User not found.")
-        if target["role"] == "superadmin" and admin["role"] != "superadmin":
-            raise HTTPException(403, "Only a superadmin can edit another superadmin.")
+    if not target:
+        raise HTTPException(404, "User not found.")
+    _check_user_change(admin, target, updates)
 
     set_parts = [f"{k} = %s" for k in updates] + ["updated_at = now()"]
     with get_pg_conn() as conn:
@@ -1577,9 +1571,77 @@ def update_user(
             list(updates.values()) + [user_id],
         )
         updated = cur.fetchone()
+        if updated and updates.get("is_active") is False:
+            _end_user_access(cur, user_id)
     if not updated:
         raise HTTPException(404, "User not found.")
+
+    from .activity import record_activity
+    changes = {k: v for k, v in updates.items() if k in ("role", "is_active")}
+    if changes:
+        record_activity(
+            action="user_update",
+            detail={"email": target["email"], "before": {k: target[k] for k in changes}, "after": changes},
+            user_id=str(admin["id"]),
+        )
     return _serialize(updated)
+
+
+_ADMIN_ROLES = ("admin", "superadmin")
+
+
+def _check_user_change(actor: dict, target: dict, updates: dict) -> None:
+    """B356: what PATCH /users/{id} may change.
+
+    * Nobody changes their own role or deactivates themselves here.
+    * Changing an admin or superadmin needs users.manage_admins
+      (superadmin by default), as /promote and /demote do. Before, any
+      admin could demote or deactivate another admin through PATCH.
+    * The new role must exist (built-in or custom) and may not outrank
+      the actor; superadmin needs users.manage_admins.
+    """
+    from ..rbac import role_has_permission, role_rank
+
+    touches_access = "role" in updates or "is_active" in updates
+    if not touches_access:
+        return
+    if str(actor["id"]) == str(target["id"]):
+        raise HTTPException(400, "You can't change your own role or deactivate your own account.")
+    can_manage_admins = role_has_permission(actor["role"], "users.manage_admins")
+    if target["role"] in _ADMIN_ROLES and not can_manage_admins:
+        raise HTTPException(403, "Changing an admin's role or status needs the users.manage_admins permission.")
+    if "role" in updates:
+        new_role = updates["role"]
+        if new_role == "superadmin" and not can_manage_admins:
+            raise HTTPException(403, "Only a superadmin can grant the superadmin role.")
+        if not _role_exists(new_role):
+            raise HTTPException(400, f"Unknown role {new_role!r}.")
+        if role_rank(new_role) > role_rank(actor["role"]):
+            raise HTTPException(403, "You can't grant a role above your own.")
+
+
+def _role_exists(role: str) -> bool:
+    from ..rbac import ROLE_PERMISSIONS
+    if role in ROLE_PERMISSIONS:
+        return True
+    with get_pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM rbac_custom_roles WHERE role = %s", (role,))
+        return cur.fetchone() is not None
+
+
+def _end_user_access(cur, user_id: str) -> None:
+    """B356: a deactivated user keeps no way in: end their sessions and
+    revoke their API key(s). Reactivating doesn't bring the key back."""
+    cur.execute(
+        "UPDATE user_sessions SET expires_at = now() WHERE user_id = %s AND expires_at > now()",
+        (user_id,),
+    )
+    cur.execute(
+        "UPDATE api_keys SET revoked_at = now() WHERE name = %s AND revoked_at IS NULL",
+        (f"user:{user_id}",),
+    )
+    cur.execute("UPDATE users SET api_key = NULL WHERE id = %s", (user_id,))
 
 
 @router.delete(
@@ -1604,16 +1666,17 @@ def delete_user(
         raise HTTPException(400, "You cannot deactivate your own account.")
     with get_pg_conn() as conn:
         cur = dict_cursor(conn)
-        cur.execute("SELECT role FROM users WHERE id = %s", (user_id,))
+        cur.execute("SELECT id, email, role, is_active FROM users WHERE id = %s", (user_id,))
         target = cur.fetchone()
         if not target:
             raise HTTPException(404, "User not found.")
-        if target["role"] == "superadmin" and admin["role"] != "superadmin":
-            raise HTTPException(403, "Only a superadmin can delete another superadmin.")
+        _check_user_change(admin, target, {"is_active": False})
         cur.execute("UPDATE users SET is_active = false, updated_at = now() WHERE id = %s", (user_id,))
+        _end_user_access(cur, user_id)
 
     from .activity import record_activity
-    record_activity(action="user_deactivate", detail={"email": target.get("email", user_id), "role": target["role"]})
+    record_activity(action="user_deactivate", detail={"email": target["email"], "role": target["role"]},
+                    user_id=str(admin["id"]))
 
     return {"deactivated": True}
 
