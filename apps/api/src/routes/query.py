@@ -96,7 +96,8 @@ async def _query_external(engine: str, sql: str, max_rows: int) -> "QueryRespons
     if not row:
         raise HTTPException(503, f"No default {engine} connection configured. Add one on the Connections page.")
 
-    cfg = row[0] if isinstance(row[0], dict) else _json.loads(row[0])
+    from ..connection_secrets import reveal_config
+    cfg = reveal_config(row[0] if isinstance(row[0], dict) else _json.loads(row[0]))
 
     if engine == "clickhouse":
         import urllib.error
@@ -174,8 +175,17 @@ BLOCKED_PATTERNS = re.compile(
 )
 
 # Postgres-only: block access to internal application tables regardless of operation
+# Tables that hold secrets (connection passwords, encrypted credentials, deploy
+# keys, invite / reset / OAuth tokens, admin sessions) are blocked too: /api/query
+# is open to the lowest role, so any of these would be readable by a viewer.
+SENSITIVE_PG_TABLES = (
+    "users", "user_sessions", "user_activity", "api_keys", "alert_rules",
+    "connections", "credentials", "credential_audit_log", "credential_usage_daily",
+    "deploy_keys", "oauth_flows", "user_invites", "password_reset_tokens",
+    "plugin_admin_sessions",
+)
 PG_BLOCKED_TABLES = re.compile(
-    r"\b(users|user_sessions|user_activity|api_keys|alert_rules)\b",
+    r"\b(" + "|".join(SENSITIVE_PG_TABLES) + r")\b",
     re.IGNORECASE,
 )
 
@@ -281,119 +291,68 @@ async def execute_query(
             logger.error(f"{engine} query failed: {e}")
             raise HTTPException(400, f"Query failed on {engine}. Check server logs.")
 
-    # B305.1 (v0.10.0.6.1): authenticated viewers / analysts with a
-    # per-user plugin allowlist must not be able to query tables owned
-    # by plugins they cannot see. Admins/superadmins bypass; users with
-    # no ACL rows pass through.
-    if is_authenticated:
-        from .auth import get_me
-        from .. import catalog as _catalog
-        from ..rbac import user_can_access_plugin
-
-        try:
-            current_user = get_me(request)
-        except HTTPException:
-            current_user = None
-        if current_user and current_user.get("role") not in ("admin", "superadmin"):
-            sql_lower = sql.lower()
-            from_tables = re.findall(
-                r'\bfrom\s+(?:public\.)?([\w]+)|\bjoin\s+(?:public\.)?([\w]+)',
-                sql_lower,
-            )
-            referenced = {t for pair in from_tables for t in pair if t}
-            if referenced:
-                try:
-                    ownership = _catalog._build_plugin_ownership_map()
-                except Exception:
-                    ownership = {}
-                disallowed_plugins: set[str] = set()
-                for tbl in referenced:
-                    owner = ownership.get(tbl)
-                    if not owner:
-                        continue  # core / information_schema / pg_catalog
-                    if not user_can_access_plugin(
-                        current_user.get("id"), current_user.get("role"), owner
-                    ):
-                        disallowed_plugins.add(owner)
-                if disallowed_plugins:
-                    raise HTTPException(
-                        status_code=403,
-                        detail=(
-                            "Query references plugin tables you do not have "
-                            f"access to: {', '.join(sorted(disallowed_plugins))}"
-                        ),
-                    )
-
-    # Determine row limit
+    # Postgres: user_sql checks the statement, runs it read-only as
+    # nousviz_query on its own connection, and checks the tables the plan
+    # reads (core tables refused for everyone; plugin tables per the
+    # caller's B305 plugin access). Replaces the FROM/JOIN regex, which
+    # quoted names and comma joins got past, and the role-less path for
+    # signed-in callers, which ran as the app role.
     requested_max = min(max(req.max_rows or MAX_ROWS, 1), MAX_ROWS)
-
-    # Enforce LIMIT on the query
     safe_sql = _enforce_limit(sql, requested_max)
-
     guardrails_applied = {}
     if safe_sql != sql:
         guardrails_applied["limit_enforced"] = requested_max
 
-    # ── Postgres query ─────────────────────────────────────────────────
     if PG_BLOCKED_TABLES.search(sql):
         raise HTTPException(
             status_code=403,
             detail="Access to internal application tables is not permitted through the query API",
         )
+
+    from .. import user_sql
+    caller = sql_caller(request)
+    start_time = time.time()
     try:
-        start_time = time.time()
-        with get_pg_conn() as conn:
-            cur = conn.cursor()
-            cur.execute(f"SET statement_timeout = '{QUERY_TIMEOUT_SEC}s'")
-            cur.execute("SET search_path = public")
-
-            # Unauthenticated queries run under the nousviz_query role which
-            # has SELECT-only grants on plugin tables. Startup check in main.py
-            # (S104) guarantees the role exists — if this SET fails, fail the
-            # request rather than silently falling back to regex-only guards
-            # (bypassable via CTEs / information_schema / UNION).
-            use_readonly = not is_authenticated
-            role_set = False
-            if use_readonly:
-                cur.execute("SET LOCAL ROLE nousviz_query")
-                role_set = True
-
-            cur.execute(safe_sql)
-
-            elapsed = (time.time() - start_time) * 1000
-
-            columns = [d[0] for d in cur.description]
-            types = [str(d[1]) for d in cur.description]
-
-            rows = []
-            for row_data in cur.fetchall():
-                row = {}
-                for i, col in enumerate(columns):
-                    val = row_data[i]
-                    if hasattr(val, "isoformat"):
-                        val = val.isoformat()
-                    elif isinstance(val, (bytes, memoryview)):
-                        val = str(val)
-                    from decimal import Decimal
-                    if isinstance(val, Decimal):
-                        val = float(val)
-                    row[col] = val
-                rows.append(row)
-
-            truncated = len(rows) >= requested_max
-            if elapsed > 5000:
-                guardrails_applied["slow_query_ms"] = round(elapsed, 1)
-
-            return QueryResponse(
-                columns=columns,
-                types=types,
-                rows=rows,
-                row_count=len(rows),
-                truncated=truncated,
-                elapsed_ms=round(elapsed, 2),
-                guardrails=guardrails_applied if guardrails_applied else None,
-            )
+        result = user_sql.run_postgres(safe_sql, caller, max_rows=requested_max,
+                                       timeout_s=QUERY_TIMEOUT_SEC)
+    except user_sql.SqlRejected as e:
+        if e.from_db:
+            logger.info(f"Postgres query refused by the database: {e}")
+            detail = str(e) if _DEBUG_QUERY_ERRORS else "Query failed. See server logs for details."
+            raise HTTPException(status_code=e.status, detail=detail)
+        raise HTTPException(status_code=e.status, detail=str(e))
     except Exception as e:
         logger.error(f"Postgres query failed: {e}", exc_info=True)
         detail = str(e) if _DEBUG_QUERY_ERRORS else "Query failed. See server logs for details."
         raise HTTPException(status_code=400, detail=detail)
+
+    elapsed = (time.time() - start_time) * 1000
+    if elapsed > 5000:
+        guardrails_applied["slow_query_ms"] = round(elapsed, 1)
+    return QueryResponse(
+        columns=result.columns,
+        types=result.types,
+        rows=result.rows,
+        row_count=len(result.rows),
+        truncated=result.truncated or len(result.rows) >= requested_max,
+        elapsed_ms=round(elapsed, 2),
+        guardrails=guardrails_applied or None,
+    )
+
+
+def sql_caller(request: Request):
+    """The user a query runs for, with their B305 plugin allowlist.
+
+    No signed-in user (AUTH_REQUIRED=false in local development) means no
+    plugin restriction; core tables stay refused either way."""
+    from .. import user_sql
+    from .auth import get_me
+    from ..rbac import allowed_plugin_slugs_for_user, is_per_user_filter_enabled
+    try:
+        user = get_me(request)
+    except HTTPException:
+        return user_sql.Caller()
+    allowed = None
+    if is_per_user_filter_enabled():
+        allowed = allowed_plugin_slugs_for_user(str(user.get("id") or ""), user.get("role") or "")
+    return user_sql.Caller(user_id=user.get("id"), role=user.get("role"), allowed_plugins=allowed)

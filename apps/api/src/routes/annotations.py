@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from ..db import get_pg_conn, rows_as_dicts
-from ..rbac import requires, register_route
+from ..rbac import data_access, requires, register_route
 from ..models import ErrorDetail, RBACErrorDetail
 from ..models.annotations import (
     AnnotationDeleteResponse,
@@ -101,6 +101,25 @@ def _snapshot(cur, annotation_id: str) -> Optional[dict]:
     return data
 
 
+def _require_annotation_access(cur, annotation_id: str, request) -> None:
+    """B355: 404 when the annotation is about a plugin the user can't see.
+
+    The plugin comes from the live row or, for a deleted annotation, its
+    latest history snapshot. Unknown ids pass through to the handler's
+    own 404."""
+    cur.execute("SELECT plugin_id FROM annotations WHERE id = %s", (annotation_id,))
+    row = cur.fetchone()
+    if row is None:
+        cur.execute(
+            "SELECT snapshot->>'plugin_id' FROM annotation_history "
+            "WHERE annotation_id = %s AND snapshot IS NOT NULL ORDER BY changed_at DESC LIMIT 1",
+            (annotation_id,),
+        )
+        row = cur.fetchone()
+    if row is not None and not data_access(request).can_access_plugin(row[0]):
+        raise HTTPException(404, "Annotation not found")
+
+
 def _write_history(cur, annotation_id: str, action: str, snapshot: Optional[dict]) -> None:
     cur.execute("""
         INSERT INTO annotation_history (annotation_id, action, snapshot)
@@ -131,6 +150,7 @@ def list_annotations(
     pinned: Optional[bool] = None,
     include_archived: bool = False,
     limit: int = Query(200, le=1000),
+    request: Request = None,
     _: None = Depends(requires("annotations.read")),
 ):
     with get_pg_conn() as conn:
@@ -168,6 +188,10 @@ def list_annotations(
         cur.execute(sql, params)
         rows = rows_as_dicts(cur)
 
+    # B355: only annotations about plugins this user may see.
+    access = data_access(request)
+    rows = [r for r in rows if access.can_access_plugin(r.get("plugin_id"))]
+
     # Serialize dates
     for r in rows:
         for k in ("date_start", "date_end", "created_at", "updated_at"):
@@ -193,6 +217,8 @@ def create_annotation(
     request: Request,
     _: None = Depends(requires("annotations.write")),
 ):
+    if not data_access(request).can_access_plugin(req.plugin_id):
+        raise HTTPException(404, "Plugin not found")
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute("""
@@ -228,9 +254,11 @@ def create_annotation(
         404: {"model": ErrorDetail, "description": "Annotation not found."},
     },
 )
-def get_annotation(annotation_id: str, _: None = Depends(requires("annotations.read"))):
+def get_annotation(annotation_id: str, request: Request = None,
+                   _: None = Depends(requires("annotations.read"))):
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        _require_annotation_access(cur, annotation_id, request)
         cur.execute("SELECT * FROM annotations WHERE id = %s", (annotation_id,))
         row = cur.fetchone()
         if not row:
@@ -260,6 +288,7 @@ def update_annotation(
         cur = conn.cursor()
 
         # Snapshot before change
+        _require_annotation_access(cur, annotation_id, request)
         before = _snapshot(cur, annotation_id)
         if not before:
             raise HTTPException(404, "Annotation not found")
@@ -300,6 +329,7 @@ def delete_annotation(
 ):
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        _require_annotation_access(cur, annotation_id, request)
         before = _snapshot(cur, annotation_id)
         if not before:
             raise HTTPException(404, "Annotation not found")
@@ -332,11 +362,13 @@ def delete_annotation(
 )
 def get_annotation_history(
     annotation_id: str,
+    request: Request = None,
     _: None = Depends(requires("annotations.read")),
 ):
     """Show the full change history for an annotation."""
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        _require_annotation_access(cur, annotation_id, request)
         cur.execute("""
             SELECT id, action, changed_by, changed_at, snapshot
             FROM annotation_history
@@ -375,6 +407,7 @@ def undo_annotation(
     """
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        _require_annotation_access(cur, annotation_id, request)
 
         # Get the most recent history entry that has a snapshot to restore
         cur.execute("""
@@ -453,6 +486,7 @@ def score_annotation(
         raise HTTPException(400, "score must be useful | neutral | useless")
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        _require_annotation_access(cur, annotation_id, request)
         cur.execute("""
             UPDATE annotations SET semantic_score = %s, semantic_note = %s, updated_at = now()
             WHERE id = %s

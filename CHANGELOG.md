@@ -213,6 +213,107 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **SQL written in NousViz runs read-only and can't leave its sandbox (B354).**
+  Signed-in `/api/query` calls ran as the app's own database role, guarded
+  by a regex. Even the `nousviz_query` sandbox used for other SQL could be
+  undone from inside the query: `SELECT 1; RESET ROLE; …` or
+  `SELECT set_config('role', session_user, true), query_to_xml('…', …)`
+  switched back to the app role and read any table, including stored
+  connection passwords and session tokens. A table name built at run time
+  (`'conn' || 'ections'`) also got past the regex.
+  - Every Postgres query (`apps/api/src/user_sql.py`) must be exactly one
+    statement, starting with SELECT, WITH, VALUES or TABLE. A lexer that
+    understands quotes, dollar quoting and comments finds the semicolons.
+  - Functions that change the role or session, or run SQL given as a
+    string, are refused: `set_config`, the `*_to_xml` family, `ts_stat`,
+    `dblink`, file and large-object functions, advisory locks.
+  - The query runs in a READ ONLY transaction as `nousviz_query`, on its
+    own connection, so nothing it sets reaches the connection pool. (The
+    old code set `statement_timeout` for the whole session on pooled
+    connections.)
+  - The tables Postgres will read are taken from the query plan, so views,
+    quoting and comma joins are all seen. Core tables in `public` are
+    refused for every role, admins included. Plugin tables follow the
+    user's plugin access; this replaces the FROM/JOIN regex.
+  - Migration 085 lets `nousviz_query` read data schemas the app role owns
+    outside `public` (a demo or ETL schema), so saved dashboards that read
+    them keep working. The API repeats this at startup for schemas created
+    later (`NOUSVIZ_QUERY_DATA_SCHEMAS=off` turns that off). The migration
+    also removes the role's old `app_logs` grant.
+  - Admins can no longer read core tables through `/api/query`.
+  - Tests: `tests/test_user_sql_b354.py`.
+- **Per-user plugin access applies to every surface that shows plugin data
+  (B355).** A viewer or analyst limited to some plugins (B305) was limited
+  only in the plugin list, the catalog and Postgres `/api/query`.
+  - Every `/api/plugins/<slug>/…` route, core or shipped by the plugin,
+    answers 404 for a plugin outside the user's list. Utility plugins and
+    admins pass. A core action the role can't do at all (install, update,
+    settings, …) still answers 403 with the missing permission, so the
+    marketplace says "Permission denied" rather than "Not found".
+  - Plugin screens offer install, update, uninstall and trust only to
+    users with `plugins.install`, the permission the API checks. Others
+    see "Admin only" on install buttons and no uninstall, update or trust
+    buttons; the Install Plugin page and its sidebar link say an admin
+    installs plugins. The uninstall dialog shows a refusal or failure
+    instead of crashing on a 403 from `/uninstall-check` or closing
+    without a word on a refused uninstall.
+    (`apps/web/src/hooks/useCanManagePlugins.ts`,
+    `UninstallPluginModal.test.tsx`)
+  - Alerts:
+    - list, sources, column and value lookups, preview, create, update,
+      delete, test and sparkline check the source's plugin;
+    - tables no plugin owns (`auth_audit`, `activity_events`, …) are offered
+      only to admins;
+    - registered connections need `plugins.configure`, as in the connection
+      explorer.
+  - Insights and annotations show only plugins the user may see.
+  - If the plugin list can't be read, a restricted user now sees no plugin
+    data. Before, the lookup failed open and showed every plugin.
+  - Tests: `tests/test_access_hardening_b355_b357.py`.
+- **User management can't bypass the admin rules, and deactivated users
+  lose their API keys (B356).**
+  - `PATCH /api/auth/users/{id}` now needs `users.manage_admins` to change
+    anything on another admin or superadmin (role, status or name), as
+    promote and demote do. Before, any admin could demote, deactivate or
+    rename another admin there.
+  - Nobody changes their own role or deactivates themselves through PATCH.
+    A new role must exist (custom roles are accepted now) and can't
+    outrank the person granting it.
+  - Role and status changes are written to the activity log.
+  - Deactivating a user ends their sessions and revokes their API key.
+    Separately, a per-user key now stops working as soon as its user is
+    inactive.
+  - Listing API keys needs `settings.write`. Before, `settings.read` was
+    enough, and every viewer has it. The GitHub token preview shows only
+    the last 4 characters (it showed 12).
+- **Dashboards record who created them, and the list respects dashboard
+  access (B357).**
+  - `request.state.user_id` was never set, so every dashboard was saved
+    without an owner, and the owner rule of dashboard access never applied.
+    The auth middleware now sets it (the effective user while
+    impersonating), and creating a dashboard falls back to the signed-in
+    user.
+  - `GET /api/dashboards` lists only dashboards the user may open.
+- **Stored connection passwords are encrypted and can't be read through
+  `/api/query`; e-mailed links no longer come from request headers.**
+  `SELECT config FROM connections` returned every stored database password
+  to any signed-in user (viewers hold `query.run`).
+  - `/api/query` and `pg:` alert sources also refuse these tables:
+    `connections`, `credentials`, `credential_audit_log`,
+    `credential_usage_daily`, `deploy_keys`, `oauth_flows`,
+    `user_invites`, `password_reset_tokens` and `plugin_admin_sessions`.
+  - `connections.config.password` is stored AES-256-GCM encrypted
+    (`enc:v1:…`, the same `NOUSVIZ_ENCRYPTION_KEY` as `credentials`). It is
+    decrypted only right before connecting, including for System →
+    Resources (P237).
+  - Existing plaintext rows keep working until they are saved again;
+    `scripts/encrypt_connection_secrets.py` encrypts them all in one pass.
+  - Invite and password-reset links were built from the Host / Origin /
+    Referer headers when `NOUSVIZ_BASE_URL` was unset, so a forged Host
+    poisoned the link. They now use `NOUSVIZ_BASE_URL`, else the first
+    non-localhost `CORS_ORIGINS` entry, else `http://localhost:$WEB_PORT`.
+  - Tests: `tests/test_connection_secrets_and_base_url.py`,
+    `tests/test_database_resources_p237.py`.
 - **`/api/query` needs a sign-in for every database (B351).** Anyone
   could send SQL to `/api/query` without signing in and read every table
   that an installed plugin declares (B338 closed this for ClickHouse and

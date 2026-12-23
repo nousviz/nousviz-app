@@ -117,3 +117,66 @@ def check_table_grants(tables: list[str], *, conn=None) -> dict[str, bool]:
         return _do_check(conn)
     with get_pg_conn() as own_conn:
         return _do_check(own_conn)
+
+
+# B354: schemas outside `public` that the app role owns hold data loaded
+# next to NousViz (a demo or ETL schema), never core tables. Signed-in
+# /api/query runs as nousviz_query, so these must be readable by it for
+# saved dashboards to keep working. Migration 085 granted the schemas that
+# existed then; this repeats it at startup for schemas created since.
+_DATA_SCHEMAS_SQL = """
+    SELECT n.nspname
+    FROM pg_namespace n
+    WHERE n.nspowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+      AND n.nspname <> 'public'
+      AND n.nspname <> 'information_schema'
+      AND n.nspname NOT LIKE 'pg\\_%'
+      AND NOT has_schema_privilege('nousviz_query', n.oid, 'USAGE')
+      -- A superuser's own schemas are extension/admin schemas, not data.
+      AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)
+"""
+
+
+def ensure_data_schema_grants(*, conn=None) -> list[str]:
+    """Grant nousviz_query read access to data schemas it can't use yet.
+
+    Returns the schemas granted. Off with NOUSVIZ_QUERY_DATA_SCHEMAS=off.
+    Never raises: a failure is logged and the API starts anyway (the
+    schema then stays unreadable to /api/query, which is the safe side).
+    """
+    import os
+    if os.environ.get("NOUSVIZ_QUERY_DATA_SCHEMAS", "auto").strip().lower() in ("off", "false", "0", "no"):
+        return []
+
+    def _do(c) -> list[str]:
+        cur = c.cursor()
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'nousviz_query'")
+        if not cur.fetchone():
+            return []
+        cur.execute(_DATA_SCHEMAS_SQL)
+        granted: list[str] = []
+        for (schema,) in cur.fetchall():
+            ident = pg_sql.Identifier(schema)
+            try:
+                cur.execute(pg_sql.SQL("GRANT USAGE ON SCHEMA {} TO nousviz_query").format(ident))
+                cur.execute(pg_sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO nousviz_query").format(ident))
+                cur.execute(pg_sql.SQL(
+                    "ALTER DEFAULT PRIVILEGES IN SCHEMA {} GRANT SELECT ON TABLES TO nousviz_query"
+                ).format(ident))
+                granted.append(schema)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"plugin_grants: could not grant read on schema {schema} — {exc}")
+                c.rollback()
+        c.commit()
+        if granted:
+            logger.info(f"plugin_grants: nousviz_query can now read data schemas {granted}")
+        return granted
+
+    try:
+        if conn is not None:
+            return _do(conn)
+        with get_pg_conn() as own_conn:
+            return _do(own_conn)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"plugin_grants: data schema grants skipped — {exc}")
+        return []
