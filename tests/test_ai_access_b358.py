@@ -359,6 +359,12 @@ def test_reachability(base, kind, cloud, signin):
 
 # ── MCP messages ─────────────────────────────────────────────────────────
 
+@pytest.fixture(autouse=True)
+def _no_activity_log(monkeypatch):
+    """Tool calls write an Activity entry (B359); not from unit tests."""
+    monkeypatch.setattr(server, "_audit", lambda *a, **k: None)
+
+
 def _req():
     return SimpleNamespace(state=SimpleNamespace(ai_principal=_principal()), headers={})
 

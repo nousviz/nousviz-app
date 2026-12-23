@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from typing import Any, Optional
 
 from fastapi import APIRouter, Request
@@ -19,6 +20,8 @@ from fastapi.responses import JSONResponse, Response
 from ..ai import oauth
 from ..ai.policy import mcp_enabled
 from ..ai.tokens import verify_bearer
+from ..rate_limit import RateLimiter
+from .data import ToolError
 from .tools import TOOLS
 
 logger = logging.getLogger("nousviz.mcp")
@@ -29,10 +32,24 @@ SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 LATEST_VERSION = SUPPORTED_VERSIONS[0]
 
 INSTRUCTIONS = (
-    "NousViz is an analytics platform. Call nousviz_whoami first to see which plugins and "
-    "database connections this connection may read. Everything is read-only and limited to "
-    "what the signed-in NousViz user may see."
+    "NousViz is an analytics platform. Everything is read-only and limited to what the signed-in "
+    "NousViz user may see. Start with nousviz_list_tables, then nousviz_describe_table for each "
+    "table you use: follow the plugin's notes (grain, rows to leave out, freshness). Use "
+    "nousviz_compare for period-over-period changes and nousviz_query for anything else; "
+    "aggregate in SQL rather than reading raw rows."
 )
+
+
+def _calls_per_minute() -> int:
+    try:
+        return max(1, int(os.environ.get("NOUSVIZ_MCP_CALLS_PER_MINUTE", "60")))
+    except ValueError:
+        return 60
+
+
+# Tool calls per connected app (OAuth grant or API key) per minute. Counted
+# per API worker process, like the login limiter.
+_LIMITER = RateLimiter(max_attempts=_calls_per_minute(), window_sec=60, max_keys=10_000)
 
 
 def _server_version() -> str:
@@ -72,6 +89,31 @@ def _negotiate(requested: Any) -> str:
     return requested if requested in SUPPORTED_VERSIONS else LATEST_VERSION
 
 
+def _tool_error(text: str) -> dict:
+    return {"content": [{"type": "text", "text": text}], "isError": True}
+
+
+def _audit(request: Request, name: str, args: dict, result: Optional[dict], error: Optional[str],
+           ms: int) -> None:
+    """One Activity entry per tool call (category "ai"): who, which app,
+    which tool, the SQL or table, how many rows, how long, any error."""
+    from ..routes.activity import record_activity
+    principal = getattr(request.state, "ai_principal", None)
+    detail: dict[str, Any] = {"tool": name, "client": getattr(principal, "client_name", None), "ms": ms}
+    for key in ("source", "table"):
+        if isinstance(args.get(key), str):
+            detail[key] = args[key][:200]
+    if isinstance(args.get("sql"), str):
+        detail["sql"] = args["sql"][:2000]
+    if result and isinstance(result.get("row_count"), int):
+        detail["rows"] = result["row_count"]
+    if error:
+        detail["error"] = error[:300]
+    user = getattr(principal, "user", None) or {}
+    record_activity("ai_tool_call", detail=detail, category="ai",
+                    user_id=str(user["id"]) if user.get("id") else None)
+
+
 def _call_tool(request: Request, params: dict) -> dict:
     name = params.get("name")
     tool = TOOLS.get(name or "")
@@ -79,12 +121,27 @@ def _call_tool(request: Request, params: dict) -> dict:
         raise KeyError(name)
     args = params.get("arguments") or {}
     if not isinstance(args, dict):
-        return {"content": [{"type": "text", "text": "arguments must be an object"}], "isError": True}
+        return _tool_error("arguments must be an object")
+    principal = getattr(request.state, "ai_principal", None)
+    if _LIMITER.is_limited(f"mcp:{getattr(principal, 'grant_id', None)}"):
+        return _tool_error(f"Too many tool calls: at most {_LIMITER._max_attempts} a minute for each "
+                           "connected app. Wait a minute, then try again.")
+    started = time.monotonic()
+    result: Optional[dict] = None
+    error: Optional[str] = None
     try:
         result = tool.handler(request, args)
+    except ToolError as e:  # a problem the AI can fix: say what it is
+        error = str(e)
     except Exception as e:  # noqa: BLE001 — a tool failure is a result, not a protocol error
         logger.exception("mcp: tool %s failed", name)
-        return {"content": [{"type": "text", "text": f"{name} failed: {e.__class__.__name__}"}], "isError": True}
+        error = f"{name} failed: {e.__class__.__name__}"
+    try:
+        _audit(request, name, args, result, error, int((time.monotonic() - started) * 1000))
+    except Exception:  # noqa: BLE001 — never fail a call over its log entry
+        logger.warning("mcp: could not record tool call", exc_info=True)
+    if error is not None:
+        return _tool_error(error)
     # Compact JSON: the text goes into the AI's context, and indentation
     # costs about 30% more tokens for the same content.
     return {

@@ -159,6 +159,14 @@ async def lifespan(app: FastAPI):
         await asyncio.to_thread(ensure_data_schema_grants)
     except Exception as e:  # noqa: BLE001 — never block startup
         logger.warning(f"Data schema grants skipped: {e}")
+    # B359: AI apps' SQL runs as nousviz_ai; match its grants to each
+    # plugin's `ai:` block (hidden tables and columns get no grant).
+    try:
+        import asyncio
+        from .services.plugin_grants import ensure_all_ai_grants
+        await asyncio.to_thread(ensure_all_ai_grants)
+    except Exception as e:  # noqa: BLE001 — never block startup
+        logger.warning(f"AI grants skipped: {e}")
     yield
 
 

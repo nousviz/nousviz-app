@@ -354,6 +354,18 @@ if run_as_super -c "SELECT 1" >/dev/null 2>&1; then
         GRANT nousviz_query TO $PG_USER WITH ADMIN OPTION;
     " >/dev/null 2>&1 || true
 
+    # B359: the role SQL from AI apps runs as (see migration 088). The API
+    # grants it plugin tables, minus what plugins hide from AI.
+    run_as_super -c "
+        DO \$\$ BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'nousviz_ai') THEN
+                CREATE ROLE nousviz_ai NOLOGIN;
+            END IF;
+        END \$\$;
+        GRANT nousviz_ai TO $PG_USER;
+        GRANT USAGE ON SCHEMA public TO nousviz_ai;
+    " >/dev/null 2>&1 || true
+
     # P203 (v0.9.0): plugin-scoped login role. Plugin subprocesses
     # connect as this role (never as $PG_USER) for privilege separation.
     # The role is LOGIN (has a password); specific grants happen via

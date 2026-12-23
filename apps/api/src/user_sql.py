@@ -241,10 +241,19 @@ def plan_relations(plan: Any) -> set[tuple[str, str]]:
 
 @dataclass
 class Caller:
-    """Who the SQL runs for. ``allowed_plugins`` None = every plugin."""
+    """Who the SQL runs for. ``allowed_plugins`` None = every plugin.
+
+    ``ai``: an AI app acting for the user (B359). The SQL runs as
+    nousviz_ai, whose grants leave out what plugins hide from AI, and may
+    read only plugin tables: no system catalogs, no data schemas."""
     user_id: Optional[str] = None
     role: Optional[str] = None
     allowed_plugins: Optional[set[str]] = field(default=None)
+    ai: bool = False
+
+    @property
+    def db_role(self) -> str:
+        return "nousviz_ai" if self.ai else "nousviz_query"
 
 
 def check_relations(relations: Iterable[tuple[str, str]], caller: Caller,
@@ -255,6 +264,9 @@ def check_relations(relations: Iterable[tuple[str, str]], caller: Caller,
     for schema, table in relations:
         if schema == "pg_catalog" and table in STATISTICS_TABLES:
             raise SqlRejected("Database statistics (pg_stats) can't be queried here.", status=403)
+        if caller.ai and schema != "public":
+            raise SqlRejected("AI apps can query plugin tables only, not system or other schemas.",
+                              status=403)
         if schema in SYSTEM_SCHEMAS:
             continue
         if schema != "public":
@@ -284,7 +296,7 @@ def check_relations(relations: Iterable[tuple[str, str]], caller: Caller,
 class Result:
     columns: list[str]
     types: list[str]
-    rows: list[dict]
+    rows: list  # dicts, or lists with rows_as_lists
     truncated: bool
 
 
@@ -300,12 +312,17 @@ def _jsonable(val: Any) -> Any:
 
 def run_postgres(sql: str, caller: Caller, *, max_rows: int,
                  timeout_s: int = DEFAULT_TIMEOUT_S, ownership: Optional[dict[str, str]] = None,
-                 connect=None) -> Result:
+                 connect=None, params: Optional[dict] = None, rows_as_lists: bool = False) -> Result:
     """Check and run one read query on core Postgres for `caller`.
 
     `connect` returns a new psycopg2 connection (tests pass a fake); the
     default opens one with core's .env settings. The connection is closed
     afterwards and its transaction always rolled back.
+
+    `params` binds %(name)s placeholders (SQL that NousViz built; SQL a
+    person wrote is run without, so its % signs stay as written).
+    `rows_as_lists` returns each row as a list in column order, keeping
+    columns that share a name.
     """
     stmt = check_statement(sql)
     if ownership is None:
@@ -320,24 +337,27 @@ def run_postgres(sql: str, caller: Caller, *, max_rows: int,
         conn.autocommit = False
         cur = conn.cursor()
         cur.execute("SET TRANSACTION READ ONLY")
-        cur.execute("SET LOCAL ROLE nousviz_query")
+        cur.execute(f"SET LOCAL ROLE {caller.db_role}")
         cur.execute(f"SET LOCAL statement_timeout = '{int(timeout_s) * 1000}ms'")
         cur.execute("SET LOCAL search_path = public")
         try:
-            cur.execute("EXPLAIN (VERBOSE, FORMAT JSON) " + stmt)
+            cur.execute("EXPLAIN (VERBOSE, FORMAT JSON) " + stmt, params)
             plan = cur.fetchone()[0]
         except Exception as e:  # noqa: BLE001 — syntax / permission errors
             raise _db_error(e) from None
         check_relations(plan_relations(plan), caller, ownership)
         try:
-            cur.execute(stmt)
+            cur.execute(stmt, params)
         except Exception as e:  # noqa: BLE001
             raise _db_error(e) from None
         columns = [d[0] for d in cur.description] if cur.description else []
         types = [str(d[1]) for d in cur.description] if cur.description else []
         fetched = cur.fetchmany(max_rows + 1)
         truncated = len(fetched) > max_rows
-        rows = [{c: _jsonable(v) for c, v in zip(columns, r)} for r in fetched[:max_rows]]
+        if rows_as_lists:
+            rows = [[_jsonable(v) for v in r] for r in fetched[:max_rows]]
+        else:
+            rows = [{c: _jsonable(v) for c, v in zip(columns, r)} for r in fetched[:max_rows]]
         return Result(columns=columns, types=types, rows=rows, truncated=truncated)
     finally:
         try:

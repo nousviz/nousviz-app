@@ -16,6 +16,7 @@ which surfaces missing grants as actionable 422s instead of silent
 from __future__ import annotations
 
 import logging
+from typing import Optional
 
 import yaml
 from psycopg2 import sql as pg_sql
@@ -180,3 +181,127 @@ def ensure_data_schema_grants(*, conn=None) -> list[str]:
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"plugin_grants: data schema grants skipped — {exc}")
         return []
+
+
+# ── B359: the AI query role ─────────────────────────────────────────────
+#
+# SQL from AI apps runs as nousviz_ai (migration 088). Its grants are the
+# AI view of plugin data: every table a plugin declares, minus what the
+# plugin's `ai:` block hides. A table with hidden columns gets column
+# grants for the other columns only, so Postgres refuses any query that
+# touches a hidden column, however it is written (SELECT *, a filter, a
+# UNION, a whole-row reference). Who may use which plugin is checked per
+# request on top of this (user_sql.check_relations).
+
+AI_ROLE = "nousviz_ai"
+ALL_COLUMNS = "all"
+
+
+def plan_ai_grants(manifest: dict, table_columns: dict[str, list[str]]) -> dict[str, object]:
+    """{table: ALL_COLUMNS | [columns] | None} for nousviz_ai.
+
+    `table_columns` holds the plugin's existing tables and their columns;
+    declared tables that don't exist are left out. None means no grant:
+    the plugin is a utility or rules itself out (`ai.allowed: false`, or a
+    malformed `ai:` block), or the table is in `exclude_tables`. Columns
+    added later get no grant until the next sync: hidden, the safe side."""
+    from ..ai.policy import parse_ai_block
+    tables = (manifest.get("databases") or {}).get("postgres", {}).get("tables") or []
+    policy = parse_ai_block(manifest.get("ai"))
+    offered = manifest.get("type") != "utility" and policy.allowed
+    plan: dict[str, object] = {}
+    for table in tables:
+        if not isinstance(table, str) or table not in table_columns:
+            continue
+        if not offered or table in policy.exclude_tables:
+            plan[table] = None
+            continue
+        hidden = policy.exclude_columns.get(table)
+        if hidden:
+            visible = [c for c in table_columns[table] if c not in hidden]
+            plan[table] = visible or None
+        else:
+            plan[table] = ALL_COLUMNS
+    return plan
+
+
+def _read_manifest(plugin_id: str) -> Optional[dict]:
+    from ..routes.plugins import INSTALLED_DIR  # late import — avoids circular
+    path = INSTALLED_DIR / plugin_id / "plugin.yaml"
+    if not path.exists():
+        return None
+    try:
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"plugin_grants: could not read manifest for {plugin_id} — {exc}")
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def ensure_plugin_ai_grants(plugin_id: str, *, conn=None) -> dict[str, object]:
+    """Make nousviz_ai's grants on `plugin_id`'s tables match its `ai:` block.
+
+    Each table's grants are revoked and granted again in one transaction,
+    so a column or table that became hidden loses its grant. Returns the
+    plan applied ({} when there is nothing to do, the role is missing or
+    the sync failed: then the previous grants stay)."""
+    manifest = _read_manifest(plugin_id)
+    if not manifest:
+        return {}
+    declared = [t for t in (manifest.get("databases") or {}).get("postgres", {}).get("tables") or []
+                if isinstance(t, str)]
+    if not declared:
+        return {}
+
+    def _do(c) -> dict[str, object]:
+        cur = c.cursor()
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (AI_ROLE,))
+        if not cur.fetchone():
+            logger.warning(f"plugin_grants: {AI_ROLE} role missing (migration 088); AI can't read plugin data")
+            return {}
+        cur.execute(
+            "SELECT table_name::text, array_agg(column_name::text ORDER BY ordinal_position) "
+            "FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY(%s) "
+            "GROUP BY 1", (declared,))
+        plan = plan_ai_grants(manifest, {r[0]: list(r[1]) for r in cur.fetchall()})
+        role = pg_sql.Identifier(AI_ROLE)
+        try:
+            for table, grant in plan.items():
+                ident = pg_sql.SQL("{}.{}").format(pg_sql.Identifier("public"), pg_sql.Identifier(table))
+                # Revoking a table privilege also revokes its column privileges.
+                cur.execute(pg_sql.SQL("REVOKE ALL ON {} FROM {}").format(ident, role))
+                if grant == ALL_COLUMNS:
+                    cur.execute(pg_sql.SQL("GRANT SELECT ON {} TO {}").format(ident, role))
+                elif grant:
+                    cols = pg_sql.SQL(", ").join(pg_sql.Identifier(col) for col in grant)
+                    cur.execute(pg_sql.SQL("GRANT SELECT ({}) ON {} TO {}").format(cols, ident, role))
+            c.commit()
+        except Exception as exc:  # noqa: BLE001
+            c.rollback()
+            logger.warning(f"plugin_grants: AI grants for {plugin_id} not updated — {exc}")
+            return {}
+        return plan
+
+    try:
+        if conn is not None:
+            return _do(conn)
+        with get_pg_conn() as own_conn:
+            return _do(own_conn)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"plugin_grants: AI grants for {plugin_id} skipped — {exc}")
+        return {}
+
+
+def ensure_all_ai_grants() -> dict[str, dict[str, object]]:
+    """ensure_plugin_ai_grants for every installed plugin (server start)."""
+    from ..routes.plugins import INSTALLED_DIR  # late import — avoids circular
+    out: dict[str, dict[str, object]] = {}
+    if not INSTALLED_DIR.is_dir():
+        return out
+    for path in sorted(INSTALLED_DIR.iterdir()):
+        if (path / "plugin.yaml").exists():
+            plan = ensure_plugin_ai_grants(path.name)
+            if plan:
+                out[path.name] = plan
+    return out

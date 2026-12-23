@@ -35,8 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     server URL in a browser shows this page.
   - An AI app only reads, never more than you can see yourself, and it is
     never an admin.
-  - This release has one tool, `nousviz_whoami`. Query, compare and
-    dashboard tools follow.
+  - Tools: `nousviz_whoami`, and the data tools below (B359). Dashboard
+    tools follow.
 - **AI access per person** (superadmin). In System → Users, the AI button on
   each person's row turns AI on for them and picks which of their plugins and
   MySQL / ClickHouse connections their AI may use: specific ones, or all,
@@ -58,6 +58,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   written for that database. It shows only when you have such a connection.
   People who view the dashboard need access to that connection too.
   `GET /api/query/connections` lists the connections the caller may query.
+- **AI apps can read and compare NousViz data.** Four new MCP tools, all
+  read-only (B359):
+  - `nousviz_list_tables`: the plugin tables the person's AI may read, with
+    each dataset's label, grain and row count, or a connection's tables.
+  - `nousviz_describe_table`: columns and types, the plugin's notes on how
+    to read the table (which rows to leave out, freshness) and sample rows.
+  - `nousviz_query`: one SELECT on plugin data or on a picked MySQL /
+    ClickHouse connection; 100 rows by default, at most 1000.
+  - `nousviz_compare`: metrics between two date ranges, in total or per
+    group, with the change and % change, in one query on any engine.
+  - Results are compact for the AI's context: one column list, rows as
+    lists, text over 500 characters cut, about 15k tokens at most, with a
+    note saying what was left out.
+  - Plugin data is read as a new Postgres role, `nousviz_ai`. NousViz
+    grants it each plugin's tables when the server starts and on every
+    plugin install or update, leaving out what the plugin's `ai:` block
+    hides: a hidden column gets no grant, so Postgres refuses any query
+    that touches it, however it is written. AI SQL can't read system
+    catalogs or data schemas either.
+  - Each connected app may make 60 tool calls a minute
+    (`NOUSVIZ_MCP_CALLS_PER_MINUTE`). Every call is in Activity (category
+    `ai`): the app, the tool, its SQL, the rows returned and any error.
+  - Deploy: run migration `088_ai_query_role.sql` as the postgres
+    superuser (`scripts/update.sh` does), then restart the API.
 
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its

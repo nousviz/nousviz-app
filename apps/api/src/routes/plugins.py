@@ -2506,6 +2506,12 @@ def _run_plugin_migrations(plugin_id: str, installed_dest: Path) -> list[str]:
         logger.warning(
             f"Plugin {plugin_id}: could not grant SELECT to query role — {e}"
         )
+    # B359: and the AI query role, minus what the plugin's `ai:` block hides.
+    try:
+        from ..services.plugin_grants import ensure_plugin_ai_grants
+        ensure_plugin_ai_grants(plugin_id)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Plugin {plugin_id}: could not sync AI grants — {e}")
 
     return applied
 
