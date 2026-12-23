@@ -282,6 +282,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     impersonating), and creating a dashboard falls back to the signed-in
     user.
   - `GET /api/dashboards` lists only dashboards the user may open.
+- **Stored connection passwords are encrypted and can't be read through
+  `/api/query`; e-mailed links no longer come from request headers.**
+  `SELECT config FROM connections` returned every stored database password
+  to any signed-in user (viewers hold `query.run`).
+  - `/api/query` and `pg:` alert sources also refuse these tables:
+    `connections`, `credentials`, `credential_audit_log`,
+    `credential_usage_daily`, `deploy_keys`, `oauth_flows`,
+    `user_invites`, `password_reset_tokens` and `plugin_admin_sessions`.
+  - `connections.config.password` is stored AES-256-GCM encrypted
+    (`enc:v1:…`, the same `NOUSVIZ_ENCRYPTION_KEY` as `credentials`). It is
+    decrypted only right before connecting, including for System →
+    Resources (P237).
+  - Existing plaintext rows keep working until they are saved again;
+    `scripts/encrypt_connection_secrets.py` encrypts them all in one pass.
+  - Invite and password-reset links were built from the Host / Origin /
+    Referer headers when `NOUSVIZ_BASE_URL` was unset, so a forged Host
+    poisoned the link. They now use `NOUSVIZ_BASE_URL`, else the first
+    non-localhost `CORS_ORIGINS` entry, else `http://localhost:$WEB_PORT`.
+  - Tests: `tests/test_connection_secrets_and_base_url.py`,
+    `tests/test_database_resources_p237.py`.
 - **`/api/query` needs a sign-in for every database (B351).** Anyone
   could send SQL to `/api/query` without signing in and read every table
   that an installed plugin declares (B338 closed this for ClickHouse and

@@ -96,7 +96,10 @@ def get_all(load: Optional[Callable[[], list[tuple]]] = None, deadline_s: float 
             elif cls is None:
                 entry["state"] = UNSUPPORTED
             else:
-                waiting.append((entry, pool.submit(cls(cfg, label=name).resources)))
+                # Stored passwords are encrypted (enc:v1:...); decrypt right
+                # before connecting, as query_drivers.get_driver does.
+                from ..connection_secrets import reveal_config
+                waiting.append((entry, pool.submit(cls(reveal_config(cfg), label=name).resources)))
         except Exception as e:  # noqa: BLE001
             entry["state"] = _state_of(e)
     for entry, future in waiting:
