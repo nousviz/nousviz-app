@@ -213,6 +213,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **SQL written in NousViz runs read-only and can't leave its sandbox (B354).**
+  Signed-in `/api/query` calls ran as the app's own database role, guarded
+  by a regex. Even the `nousviz_query` sandbox used for other SQL could be
+  undone from inside the query: `SELECT 1; RESET ROLE; …` or
+  `SELECT set_config('role', session_user, true), query_to_xml('…', …)`
+  switched back to the app role and read any table, including stored
+  connection passwords and session tokens. A table name built at run time
+  (`'conn' || 'ections'`) also got past the regex.
+  - Every Postgres query (`apps/api/src/user_sql.py`) must be exactly one
+    statement, starting with SELECT, WITH, VALUES or TABLE. A lexer that
+    understands quotes, dollar quoting and comments finds the semicolons.
+  - Functions that change the role or session, or run SQL given as a
+    string, are refused: `set_config`, the `*_to_xml` family, `ts_stat`,
+    `dblink`, file and large-object functions, advisory locks.
+  - The query runs in a READ ONLY transaction as `nousviz_query`, on its
+    own connection, so nothing it sets reaches the connection pool. (The
+    old code set `statement_timeout` for the whole session on pooled
+    connections.)
+  - The tables Postgres will read are taken from the query plan, so views,
+    quoting and comma joins are all seen. Core tables in `public` are
+    refused for every role, admins included. Plugin tables follow the
+    user's plugin access; this replaces the FROM/JOIN regex.
+  - Migration 085 lets `nousviz_query` read data schemas the app role owns
+    outside `public` (a demo or ETL schema), so saved dashboards that read
+    them keep working. The API repeats this at startup for schemas created
+    later (`NOUSVIZ_QUERY_DATA_SCHEMAS=off` turns that off). The migration
+    also removes the role's old `app_logs` grant.
+  - Admins can no longer read core tables through `/api/query`.
+  - Tests: `tests/test_user_sql_b354.py`.
 - **`/api/query` needs a sign-in for every database (B351).** Anyone
   could send SQL to `/api/query` without signing in and read every table
   that an installed plugin declares (B338 closed this for ClickHouse and
