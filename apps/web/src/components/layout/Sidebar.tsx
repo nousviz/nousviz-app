@@ -459,7 +459,9 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
         {/* Plugins — discovery & management */}
         <NavSection label="Plugins">
           <NavItem to="/marketplace" icon={<Store className="w-4 h-4" />} label="Marketplace" />
-          <NavItem to="/install-plugin" icon={<Download className="w-4 h-4" />} label="Install Plugin" />
+          {hasPermission("plugins.install") && (
+            <NavItem to="/install-plugin" icon={<Download className="w-4 h-4" />} label="Install Plugin" />
+          )}
           <NavItem to="/plugins" icon={<Puzzle className="w-4 h-4" />} label="Installed" onPrefetch={prefetchPluginsList} />
         </NavSection>
 

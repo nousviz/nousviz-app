@@ -624,7 +624,41 @@ def _plugin_access_denied(request: Request, path: str):
         return None
     if user_can_access_plugin(user.get("id"), user.get("role"), slug) or _is_utility_plugin(slug):
         return None
+    # A core action the role may not do at all (install, update, settings,
+    # ...) answers as it does for every other plugin: 403 with the missing
+    # permission. Only a route the role could otherwise use answers 404.
+    # The marketplace lists every plugin anyway, so nothing is revealed.
+    needed = _core_plugin_route_permission(request.method, path)
+    if needed:
+        from ..rbac.permissions import role_has_permission
+        if not role_has_permission(user.get("role"), needed):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": f"Permission denied: this action requires {needed}."},
+            )
     return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+
+_core_plugin_templates: tuple[int, list] = (-1, [])
+
+
+def _core_plugin_route_permission(method: str, path: str):
+    """The permission a core /api/plugins/{plugin_id}/... route was
+    registered with (register_route), or None. Plugin-shipped routes are
+    registered by concrete path and are not matched here."""
+    global _core_plugin_templates
+    from ..rbac import ROUTE_PERMISSIONS
+    if _core_plugin_templates[0] != len(ROUTE_PERMISSIONS):
+        compiled = []
+        for (m, tmpl), perm in list(ROUTE_PERMISSIONS.items()):
+            if tmpl.startswith("/api/plugins/{") and not perm.startswith("plugin."):
+                pattern = "^" + re.sub(r"\\{[^/]+?\\}", "[^/]+", re.escape(tmpl)) + "$"
+                compiled.append((m, re.compile(pattern), perm))
+        _core_plugin_templates = (len(ROUTE_PERMISSIONS), compiled)
+    for m, rx, perm in _core_plugin_templates[1]:
+        if m == method and rx.match(path):
+            return perm
+    return None
 
 
 def _check_plugin_route_permission(request: Request, method: str, path: str):

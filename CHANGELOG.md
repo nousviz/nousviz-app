@@ -247,7 +247,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   only in the plugin list, the catalog and Postgres `/api/query`.
   - Every `/api/plugins/<slug>/…` route, core or shipped by the plugin,
     answers 404 for a plugin outside the user's list. Utility plugins and
-    admins pass.
+    admins pass. A core action the role can't do at all (install, update,
+    settings, …) still answers 403 with the missing permission, so the
+    marketplace says "Permission denied" rather than "Not found".
+  - Plugin screens offer install, update, uninstall and trust only to
+    users with `plugins.install`, the permission the API checks. Others
+    see "Admin only" on install buttons and no uninstall, update or trust
+    buttons; the Install Plugin page and its sidebar link say an admin
+    installs plugins. The uninstall dialog shows a refusal or failure
+    instead of crashing on a 403 from `/uninstall-check` or closing
+    without a word on a refused uninstall.
+    (`apps/web/src/hooks/useCanManagePlugins.ts`,
+    `UninstallPluginModal.test.tsx`)
   - Alerts:
     - list, sources, column and value lookups, preview, create, update,
       delete, test and sparkline check the source's plugin;
@@ -262,8 +273,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 - **User management can't bypass the admin rules, and deactivated users
   lose their API keys (B356).**
   - `PATCH /api/auth/users/{id}` now needs `users.manage_admins` to change
-    an admin's role or status, as promote and demote do. Before, any admin
-    could demote or deactivate another admin there.
+    anything on another admin or superadmin (role, status or name), as
+    promote and demote do. Before, any admin could demote, deactivate or
+    rename another admin there.
   - Nobody changes their own role or deactivates themselves through PATCH.
     A new role must exist (custom roles are accepted now) and can't
     outrank the person granting it.

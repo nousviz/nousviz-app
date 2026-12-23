@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { AlertTriangle, X, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
+import { pluginActionError } from "@/hooks/useCanManagePlugins";
 
 interface Dependent {
   plugin: string;
@@ -75,7 +76,9 @@ type ModalStep =
   | { name: "checking" }
   | { name: "confirm"; check: UninstallCheck }
   | { name: "uninstalling" }
-  | { name: "done"; result: UninstallResult };
+  | { name: "done"; result: UninstallResult }
+  // The server refused or failed: say why instead of crashing or closing.
+  | { name: "error"; message: string };
 
 interface Props {
   pluginId: string;
@@ -97,11 +100,28 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
   const [removeReferences, setRemoveReferences] = useState(false);
 
   useEffect(() => {
-    apiFetch(`/api/plugins/${pluginId}/uninstall-check`)
-      .then(r => r.json())
-      .then((check: UninstallCheck) => setStep({ name: "confirm", check }))
-      .catch(() => setStep({ name: "confirm", check: { plugin_id: pluginId, display_name: pluginName, dependents: [], references: [], tables: [], data_dirs: [], has_dependents: false, has_references: false, has_data: false } }));
-  }, [pluginId]);
+    let cancelled = false;
+    (async () => {
+      let res: Response;
+      try {
+        res = await apiFetch(`/api/plugins/${pluginId}/uninstall-check`);
+      } catch {
+        // Server unreachable: keep the old behaviour and let the operator
+        // confirm without the impact summary.
+        if (!cancelled) setStep({ name: "confirm", check: { plugin_id: pluginId, display_name: pluginName, dependents: [], references: [], tables: [], data_dirs: [], has_dependents: false, has_references: false, has_data: false } });
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (cancelled) return;
+      if (!res.ok || !data || !Array.isArray(data.dependents)) {
+        // A refusal (403) or an error body is not an UninstallCheck.
+        setStep({ name: "error", message: pluginActionError(res.status, data, "Couldn't check what uninstalling would affect.") });
+        return;
+      }
+      setStep({ name: "confirm", check: data as UninstallCheck });
+    })();
+    return () => { cancelled = true; };
+  }, [pluginId, pluginName]);
 
   const handleUninstall = async () => {
     if (step.name !== "confirm") return;
@@ -114,9 +134,14 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
 
     try {
       const r = await apiFetch(`/api/plugins/${pluginId}/install?${params}`, { method: "DELETE" });
-      const result: UninstallResult = await r.json();
+      const data = await r.json().catch(() => null);
+      if (!r.ok) {
+        setStep({ name: "error", message: pluginActionError(r.status, data, "Uninstall failed.") });
+        return;
+      }
+      const result = data as UninstallResult;
 
-      if (result.status === "uninstalled") {
+      if (result?.status === "uninstalled") {
         if (result.restart_required) {
           localStorage.setItem("nousviz_restart_required", "true");
           localStorage.setItem("nousviz_restart_set_at", new Date().toISOString());
@@ -127,11 +152,10 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
         setStep({ name: "done", result });
         onComplete(result.uninstalled || [pluginId]);
       } else {
-        // Unexpected status — close and let caller handle
-        onClose();
+        setStep({ name: "error", message: `Uninstall didn't finish (status: ${result?.status ?? "unknown"}).` });
       }
     } catch {
-      onClose();
+      setStep({ name: "error", message: "Couldn't reach the server. Check your connection and try again." });
     }
   };
 
@@ -142,7 +166,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
   return (
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm" onClick={step.name === "done" ? onClose : undefined} />
+      <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm" onClick={step.name === "done" || step.name === "error" ? onClose : undefined} />
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-card border border-border rounded-lg shadow-xl">
@@ -154,8 +178,9 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
               {step.name === "confirm" && `Uninstall ${step.check.display_name}?`}
               {step.name === "uninstalling" && "Uninstalling…"}
               {step.name === "done" && "Uninstalled"}
+              {step.name === "error" && `Can't uninstall ${pluginName}`}
             </h2>
-            {(step.name === "confirm" || step.name === "done") && (
+            {(step.name === "confirm" || step.name === "done" || step.name === "error") && (
               <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
                 <X className="w-4 h-4" />
               </button>
@@ -383,6 +408,14 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
               </>
             )}
 
+            {/* Refused or failed */}
+            {step.name === "error" && (
+              <div role="alert" className="flex items-start gap-3 text-sm text-foreground py-2">
+                <AlertTriangle className="w-4 h-4 text-danger-foreground shrink-0 mt-0.5" />
+                <p>{step.message}</p>
+              </div>
+            )}
+
             {/* Uninstalling */}
             {step.name === "uninstalling" && (
               <div className="flex items-center gap-3 text-sm text-muted-foreground py-4">
@@ -536,7 +569,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
           </div>
 
           {/* Footer */}
-          {(step.name === "confirm" || step.name === "done") && (
+          {(step.name === "confirm" || step.name === "done" || step.name === "error") && (
             <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-border">
               {step.name === "confirm" && (
                 <>
@@ -570,7 +603,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                   </button>
                 </>
               )}
-              {step.name === "done" && (
+              {(step.name === "done" || step.name === "error") && (
                 <button
                   onClick={onClose}
                   className="px-4 py-2 rounded-md text-sm font-body bg-secondary text-foreground hover:bg-secondary/80 transition-colors"

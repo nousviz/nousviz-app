@@ -68,8 +68,8 @@ def test_data_access_without_a_user(monkeypatch):
 
 # ── B355: /api/plugins/<slug>/* in the middleware ────────────────────
 
-def _req(path="/api/plugins/hubspot-analytics/deals"):
-    return SimpleNamespace(url=SimpleNamespace(path=path), headers={}, state=SimpleNamespace())
+def _req(path="/api/plugins/hubspot-analytics/deals", method="GET"):
+    return SimpleNamespace(url=SimpleNamespace(path=path), method=method, headers={}, state=SimpleNamespace())
 
 
 @pytest.fixture
@@ -96,6 +96,25 @@ def test_restricted_user_gets_404_on_other_plugins_routes(mw):
     assert res is not None and res.status_code == 404
     # Core routes under the same prefix are covered too.
     assert mw.mod._plugin_access_denied(_req(), "/api/plugins/hubspot-analytics/sync").status_code == 404
+
+
+def test_core_actions_the_role_lacks_say_permission_denied(mw, monkeypatch):
+    # Marketplace actions on a plugin outside the allowlist: the viewer
+    # can't install anything, so they get the same 403 as for any plugin,
+    # not a 404 the marketplace shows as broken.
+    import apps.api.src.rbac as rbac_pkg
+    import apps.api.src.rbac.permissions as perms
+    monkeypatch.setitem(rbac_pkg.ROUTE_PERMISSIONS, ("POST", "/api/plugins/{plugin_id}/install"), "plugins.install")
+    monkeypatch.setitem(rbac_pkg.ROUTE_PERMISSIONS, ("GET", "/api/plugins/{plugin_id}/logs"), "plugins.read")
+    monkeypatch.setattr(perms, "role_has_permission", lambda role, perm: perm == "plugins.read")
+    path = "/api/plugins/hubspot-analytics/install"
+    res = mw.mod._plugin_access_denied(_req(path, "POST"), path)
+    assert res.status_code == 403 and b"plugins.install" in res.body
+    # A route the role could use stays hidden.
+    path = "/api/plugins/hubspot-analytics/logs"
+    assert mw.mod._plugin_access_denied(_req(path), path).status_code == 404
+    # Plugin-shipped routes are never matched as core templates.
+    assert mw.mod._core_plugin_route_permission("GET", "/api/plugins/hubspot-analytics/deals") is None
 
 
 @pytest.mark.parametrize("path", [
@@ -243,6 +262,8 @@ SUPER_U = {"id": "s", "role": "superadmin"}
     (ADMIN_U, {"id": "a", "role": "admin"}, {"is_active": False}, 400),        # self
     (ADMIN_U, {"id": "b", "role": "admin"}, {"role": "viewer"}, 403),          # peer admin
     (ADMIN_U, {"id": "b", "role": "admin"}, {"is_active": False}, 403),
+    (ADMIN_U, {"id": "b", "role": "admin"}, {"name": "Renamed"}, 403),        # peer admin's name
+    (ADMIN_U, {"id": "s", "role": "superadmin"}, {"name": "Renamed"}, 403),
     (ADMIN_U, {"id": "c", "role": "viewer"}, {"role": "superadmin"}, 403),
     (ADMIN_U, {"id": "c", "role": "viewer"}, {"role": "wizard"}, 400),         # unknown role
 ])
@@ -260,6 +281,8 @@ def test_user_changes_refused(users, actor, target, updates, status):
     (ADMIN_U, {"id": "a", "role": "admin"}, {"name": "New name"}),            # own name is fine
     (SUPER_U, {"id": "b", "role": "admin"}, {"role": "viewer"}),
     (SUPER_U, {"id": "c", "role": "admin"}, {"role": "superadmin"}),
+    (SUPER_U, {"id": "b", "role": "admin"}, {"name": "New name"}),
+    (ADMIN_U, {"id": "c", "role": "viewer"}, {"name": "New name"}),
 ])
 def test_user_changes_allowed(users, actor, target, updates):
     users._check_user_change(actor, target, updates)

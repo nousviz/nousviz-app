@@ -1593,23 +1593,26 @@ _ADMIN_ROLES = ("admin", "superadmin")
 def _check_user_change(actor: dict, target: dict, updates: dict) -> None:
     """B356: what PATCH /users/{id} may change.
 
-    * Nobody changes their own role or deactivates themselves here.
-    * Changing an admin or superadmin needs users.manage_admins
-      (superadmin by default), as /promote and /demote do. Before, any
-      admin could demote or deactivate another admin through PATCH.
+    * Nobody changes their own role or deactivates themselves here; their
+      own name is fine.
+    * Changing anything on another admin or superadmin, their name
+      included, needs users.manage_admins (superadmin by default), as
+      /promote and /demote do. Before, any admin could demote, deactivate
+      or rename another admin through PATCH.
     * The new role must exist (built-in or custom) and may not outrank
       the actor; superadmin needs users.manage_admins.
     """
     from ..rbac import role_has_permission, role_rank
 
+    is_self = str(actor["id"]) == str(target["id"])
     touches_access = "role" in updates or "is_active" in updates
-    if not touches_access:
+    if is_self:
+        if touches_access:
+            raise HTTPException(400, "You can't change your own role or deactivate your own account.")
         return
-    if str(actor["id"]) == str(target["id"]):
-        raise HTTPException(400, "You can't change your own role or deactivate your own account.")
     can_manage_admins = role_has_permission(actor["role"], "users.manage_admins")
     if target["role"] in _ADMIN_ROLES and not can_manage_admins:
-        raise HTTPException(403, "Changing an admin's role or status needs the users.manage_admins permission.")
+        raise HTTPException(403, "Changing another admin needs the users.manage_admins permission.")
     if "role" in updates:
         new_role = updates["role"]
         if new_role == "superadmin" and not can_manage_admins:

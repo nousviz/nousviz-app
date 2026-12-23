@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
+import { MANAGE_PLUGINS_HINT, pluginActionError, useCanManagePlugins } from "@/hooks/useCanManagePlugins";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/DataGuide";
 
@@ -101,24 +102,30 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
   onInstalled: () => void;
   onCommunityInstallRequest?: () => void;
 }) {
+  const canManage = useCanManagePlugins();
   const [state, setState] = useState<"idle" | "installing" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [refused, setRefused] = useState(false);
 
   async function doInstall(e?: React.MouseEvent) {
     e?.stopPropagation();
     setState("installing");
     setErrorMsg("");
+    setRefused(false);
     try {
       const res = await apiFetch(`/api/plugins/${pluginId}/install`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Install failed");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setRefused(res.status === 403);
+        throw new Error(pluginActionError(res.status, data, "Install failed"));
+      }
       setState("done");
       onInstalled();
       window.dispatchEvent(new CustomEvent("nousviz:plugins-changed"));
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "Install failed");
       setState("error");
-      setTimeout(() => { setState("idle"); setErrorMsg(""); }, 4000);
+      setTimeout(() => { setState("idle"); setErrorMsg(""); setRefused(false); }, 4000);
     }
   }
 
@@ -129,6 +136,15 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
       return;
     }
     doInstall();
+  }
+
+  if (!canManage) {
+    return (
+      <button disabled onClick={e => e.stopPropagation()} title={MANAGE_PLUGINS_HINT}
+        className="text-xs font-body px-3 py-1.5 rounded-md bg-secondary text-muted-foreground flex items-center gap-1.5 cursor-not-allowed">
+        <Lock className="w-3 h-3" /> Admin only
+      </button>
+    );
   }
 
   if (state === "done") {
@@ -165,7 +181,7 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
       title={state === "error" ? errorMsg : undefined}
     >
       <Download className="w-3 h-3" />
-      {state === "error" ? "Failed — retry" : "Install"}
+      {state === "error" ? (refused ? "Not allowed" : "Failed — retry") : "Install"}
     </button>
   );
 }
@@ -189,6 +205,7 @@ function PluginCard({
 }) {
   const isPremium = plugin.visibility === "public_premium" || plugin.visibility === "fully_private";
   const isCommunity = plugin.source === "community";
+  const canManage = useCanManagePlugins();
   // P233 G: the score of the version installed here, computed on this
   // install. One shared request for all cards; absent for plugins that
   // aren't installed or that this user can't access.
@@ -268,13 +285,13 @@ function PluginCard({
             <span className="text-xs font-mono-deck text-success-foreground flex items-center gap-1">
               <CheckCircle2 className="w-3 h-3" /> Installed
             </span>
-            <button
+            {canManage && <button
               onClick={(e) => { e.stopPropagation(); onUninstallClick(plugin); }}
               className="text-xs font-body px-2 py-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors flex items-center gap-1"
               title="Uninstall plugin"
             >
               <Trash2 className="w-3 h-3" />
-            </button>
+            </button>}
           </div>
         ) : isPremium ? (
           <button
@@ -302,6 +319,7 @@ function PluginCard({
 export default function MarketplacePage() {
   useMarkBootReadyOnMount();
   const navigate = useNavigate();
+  const canManage = useCanManagePlugins();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<PluginCategory>("all");
   const [plugins, setPlugins] = useState<CatalogPlugin[]>([]);
@@ -363,12 +381,12 @@ export default function MarketplacePage() {
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
+            {canManage && <button
               onClick={() => navigate("/install-plugin")}
               className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors flex items-center gap-2"
             >
               <Download className="w-3.5 h-3.5" /> Install Plugin
-            </button>
+            </button>}
             <button
               onClick={() => navigate("/build-a-plugin")}
               className="h-9 px-4 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
