@@ -37,7 +37,7 @@ class _Cursor:
         pass
 
     def fetchone(self):
-        return (self._cfg, "conn-1")   # config, connection id (B358)
+        return (self._cfg, "conn-1", True)   # config, connection id, active (B358)
 
 
 class _Conn:

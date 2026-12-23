@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useReducer, useRef, useSyncExternalStore, Suspense } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { apiFetch, query } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch, query, listQueryConnections, type QueryConnection } from "@/lib/api";
 import {
   getRegisteredComponents,
   getPluginComponentsSnapshot,
@@ -876,6 +877,7 @@ function CustomWidgetPreview({
 function LiveWidgetPreview({ widget }: { widget: WidgetSpec }) {
   const c = widget.config;
   const sql = (c.custom_sql || "") as string;
+  const { engine, connectionId } = widgetSource(c);
   const [data, setData] = useState<Record<string, unknown>[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -891,14 +893,14 @@ function LiveWidgetPreview({ widget }: { widget: WidgetSpec }) {
     try {
       setLoading(true);
       setError(null);
-      const result = await query(sql);
+      const result = await query(sql, undefined, engine, connectionId);
       setData(result.rows);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Query failed");
     } finally {
       setLoading(false);
     }
-  }, [sql, sqlReady]);
+  }, [sql, sqlReady, engine, connectionId]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -939,6 +941,63 @@ function LiveWidgetPreview({ widget }: { widget: WidgetSpec }) {
   }
 }
 
+// ── Run on: NousViz data or a ClickHouse / MySQL connection ─────────
+
+const ENGINE_LABEL: Record<string, string> = { mysql: "MySQL", clickhouse: "ClickHouse" };
+
+/** Where a widget's SQL runs. No connection = NousViz's own Postgres. */
+function widgetSource(c: Record<string, unknown>): { engine?: string; connectionId?: string } {
+  const connectionId = (c.connection_id as string | undefined) || undefined;
+  return connectionId ? { engine: c.db_engine as string | undefined, connectionId } : {};
+}
+
+function RunOnPicker({
+  connectionId,
+  onPick,
+}: {
+  connectionId?: string;
+  onPick: (next: QueryConnection | null) => void;
+}) {
+  const { data: connections = [], isLoading } = useQuery({
+    queryKey: ["query-connections"],
+    queryFn: listQueryConnections,
+    staleTime: 60_000,
+  });
+  // Nothing to choose from: keep the panel as it was (NousViz data only).
+  if (isLoading || (connections.length === 0 && !connectionId)) return null;
+  const current = connections.find((c) => c.id === connectionId);
+  const engines = [...new Set(connections.map((c) => c.engine))];
+  return (
+    <div className="space-y-1">
+      <label className="text-[10px] font-mono-deck text-muted-foreground uppercase">Run on</label>
+      <select
+        value={connectionId || ""}
+        onChange={(e) => onPick(connections.find((c) => c.id === e.target.value) ?? null)}
+        className="w-full h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+      >
+        <option value="">NousViz data</option>
+        {engines.map((engine) => (
+          <optgroup key={engine} label={ENGINE_LABEL[engine] ?? engine}>
+            {connections.filter((c) => c.engine === engine).map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </optgroup>
+        ))}
+        {connectionId && !current && (
+          <option value={connectionId}>A connection you can't use</option>
+        )}
+      </select>
+      {connectionId && (
+        <p className="text-[10px] text-muted-foreground">
+          {current
+            ? `Write SQL for ${ENGINE_LABEL[current.engine] ?? current.engine}. People who view this dashboard need access to this connection.`
+            : "This widget runs on a connection you don't have access to, or one that was turned off or deleted."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ── Widget Config Panel ──────────────────────────────────────────────
 
 function WidgetConfigPanel({
@@ -973,7 +1032,9 @@ function WidgetConfigPanel({
     setPreviewError(null);
     const g = (widget.config.query_graph as FusionGraph | undefined) ?? emptyGraph();
     setGraph(g);
-    setEditorMode("builder");
+    // The visual builder only knows NousViz's own tables, so a widget that
+    // runs on a ClickHouse / MySQL connection opens in SQL.
+    setEditorMode(widget.config.connection_id ? "sql" : "builder");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [widget.id]);
 
@@ -997,12 +1058,21 @@ function WidgetConfigPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, editorMode]);
 
+  const { engine: sourceEngine, connectionId } = widgetSource(widget.config);
+
+  function pickSource(next: QueryConnection | null) {
+    update({ config: { connection_id: next?.id, db_engine: next?.engine } });
+    if (next) setEditorMode("sql");
+    setPreviewData(null);
+    setPreviewError(null);
+  }
+
   async function runPreview() {
     const sql = widget.config.custom_sql as string;
     if (!sql) return;
     setPreviewError(null);
     try {
-      const result = await query(sql);
+      const result = await query(sql, undefined, sourceEngine, connectionId);
       setPreviewData(result.rows);
     } catch (e) {
       setPreviewError(e instanceof Error ? e.message : "Query failed");
@@ -1025,7 +1095,7 @@ function WidgetConfigPanel({
     }, 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSql, widget.type]);
+  }, [currentSql, widget.type, connectionId]);
 
   const customComponents = getRegisteredComponents();
   const isLayoutWidget = LAYOUT_WIDGET_TYPES.has(widget.type);
@@ -1133,8 +1203,10 @@ function WidgetConfigPanel({
               <button
                 type="button"
                 onClick={() => setEditorMode("builder")}
+                disabled={!!connectionId}
+                title={connectionId ? "The builder works on NousViz data only. Write SQL for this connection." : undefined}
                 className={cn(
-                  "h-6 px-2 rounded text-[10px] font-semibold uppercase tracking-wider transition-colors",
+                  "h-6 px-2 rounded text-[10px] font-semibold uppercase tracking-wider transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
                   editorMode === "builder"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -1156,6 +1228,8 @@ function WidgetConfigPanel({
               </button>
             </div>
           </div>
+
+          <RunOnPicker connectionId={connectionId} onPick={pickSource} />
 
           {editorMode === "builder" ? (
             <FusionBuilder graph={graph} onChange={setGraph} showPreview={true} />

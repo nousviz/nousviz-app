@@ -84,18 +84,41 @@ def _clickhouse_request(cfg: dict, sql: str):
     return urllib.request.Request(url, headers=headers, method="GET")
 
 
-async def _query_external(engine: str, sql: str, max_rows: int, user: dict | None = None) -> "QueryResponse":
+def _pick_connection(cur, engine: str, connection_id: str | None):
+    """(config, id) of the connection to run on: the one asked for, or the
+    engine's default, or, with no default, its oldest active connection
+    (as alerts and the query drivers choose)."""
+    if connection_id:
+        cur.execute("SELECT config, id::text, is_active FROM connections WHERE id::text = %s AND type = %s",
+                    (str(connection_id), engine))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(404, f"No such {engine} connection.")
+        if row[2] is False:
+            raise HTTPException(409, "That connection is turned off. Turn it on on the Connections page.")
+        return row[0], row[1]
+    cur.execute(
+        "SELECT config, id::text FROM connections WHERE type = %s AND is_active IS NOT FALSE "
+        "ORDER BY is_default DESC, created_at LIMIT 1",
+        (engine,),
+    )
+    row = cur.fetchone()
+    if not row:
+        raise HTTPException(503, f"No {engine} connection configured. Add one on the Connections page.")
+    return row[0], row[1]
+
+
+async def _query_external(engine: str, sql: str, max_rows: int, user: dict | None = None,
+                          connection_id: str | None = None) -> "QueryResponse":
     """Route query to an external database (ClickHouse, MySQL) via named connections.
 
     Callers must have applied the auth gate and guardrails first (B338).
-    B358: non-admins need a grant for the connection (connection_grants)."""
+    B358: non-admins need a grant for the connection (connection_grants).
+    `connection_id` picks one of several connections of the engine; without
+    it the engine's default (or oldest) connection is used."""
     import json as _json
     with get_pg_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT config, id::text FROM connections WHERE type = %s AND is_default = true", (engine,))
-        row = cur.fetchone()
-    if not row:
-        raise HTTPException(503, f"No default {engine} connection configured. Add one on the Connections page.")
+        row = _pick_connection(conn.cursor(), engine, connection_id)
     from ..ai.policy import can_query_connection
     if not can_query_connection(user, row[1]):
         raise HTTPException(403, f"You don't have access to the {engine} connection. Ask an admin to grant it "
@@ -164,6 +187,7 @@ router = APIRouter(tags=["query"])
 
 # B228: register the query endpoint (silent-leak fix).
 register_route("POST", "/api/query", "query.run")
+register_route("GET", "/api/query/connections", "query.run")
 
 # ── Guardrails ────────────────────────────────────────────────────────
 
@@ -211,6 +235,9 @@ class QueryRequest(BaseModel):
     database: str | None = None
     db_engine: str | None = None  # "postgres" (default), "clickhouse", "mysql"
     max_rows: int | None = None  # Client can request a specific limit (up to MAX_ROWS)
+    # B358: which ClickHouse / MySQL connection to run on, when an engine has
+    # several. Omitted: the engine's default, else its oldest connection.
+    connection_id: str | None = None
 
 
 class QueryResponse(BaseModel):
@@ -223,6 +250,16 @@ class QueryResponse(BaseModel):
     elapsed_ms: float
     db_engine: str = "postgres"
     guardrails: dict | None = None
+
+
+class QueryConnection(BaseModel):
+    id: str
+    name: str
+    engine: str  # "mysql" or "clickhouse"
+
+
+class QueryConnectionsResponse(BaseModel):
+    connections: list[QueryConnection]
 
 
 def _enforce_limit(sql: str, max_rows: int) -> str:
@@ -290,7 +327,7 @@ async def execute_query(
         # Route to the appropriate connection
         try:
             return await _query_external(engine, _enforce_limit(sql, requested_max), requested_max,
-                                         user=_query_user(request))
+                                         user=_query_user(request), connection_id=req.connection_id)
         except HTTPException:
             raise
         except Exception as e:
@@ -344,6 +381,25 @@ async def execute_query(
         elapsed_ms=round(elapsed, 2),
         guardrails=guardrails_applied or None,
     )
+
+
+@router.get("/query/connections", response_model=QueryConnectionsResponse,
+            operation_id="query.connections")
+async def list_query_connections(
+    request: Request,
+    _: None = Depends(requires("query.run")),
+):
+    """The ClickHouse and MySQL connections the caller may run SQL on.
+
+    Admins see every active connection; everyone else sees the ones granted
+    to them or their role. Connections of an engine whose utility plugin
+    isn't installed are left out, because /api/query would refuse them."""
+    user = _query_user(request)
+    if not user:
+        return {"connections": []}
+    from ..ai.policy import queryable_connections
+    installed = _registered_capabilities_cache()
+    return {"connections": [c for c in queryable_connections(user) if c["engine"] in installed]}
 
 
 def _query_user(request: Request) -> dict | None:

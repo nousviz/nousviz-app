@@ -14683,6 +14683,28 @@
           }
         }
       }
+    },
+    "/api/query/connections": {
+      "get": {
+        "tags": [
+          "query"
+        ],
+        "summary": "List Query Connections",
+        "description": "The ClickHouse and MySQL connections the caller may run SQL on.\n\nAdmins see every active connection; everyone else sees the ones granted\nto them or their role. Connections of an engine whose utility plugin\nisn't installed are left out, because /api/query would refuse them.",
+        "operationId": "query.connections",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryConnectionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -26643,6 +26665,17 @@
               }
             ],
             "title": "Max Rows"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
           }
         },
         "type": "object",
@@ -30103,6 +30136,45 @@
           "file"
         ],
         "title": "Body_datasets.upload"
+      },
+      "QueryConnection": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "engine"
+        ],
+        "title": "QueryConnection"
+      },
+      "QueryConnectionsResponse": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/QueryConnection"
+            },
+            "type": "array",
+            "title": "Connections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connections"
+        ],
+        "title": "QueryConnectionsResponse"
       }
     },
     "securitySchemes": {

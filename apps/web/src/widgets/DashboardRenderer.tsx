@@ -438,7 +438,12 @@ function DataWidgetRenderer({
 }) {
   const publicView = useContext(PublicViewContext);
   // Pre-compute SQL + polling config so they can drive the query key + opts.
-  const sql = buildQuery(widget, dbEngine);
+  // A widget whose SQL runs on a ClickHouse / MySQL connection (picked
+  // in the dashboard builder) carries its own engine and connection;
+  // every other widget uses the dashboard's engine.
+  const connectionId = widget.config?.connection_id as string | undefined;
+  const engine = (connectionId && (widget.config?.db_engine as string | undefined)) || dbEngine;
+  const sql = buildQuery(widget, engine);
   const live = widget.config?.live as boolean | undefined;
   const refreshSec = clampRefreshSeconds(
     widget.config?.refresh_seconds as number | undefined,
@@ -451,8 +456,8 @@ function DataWidgetRenderer({
     error: queryError,
   } = useQuery({
     // Cache key is the SQL itself — widgets with identical SQL share data.
-    queryKey: ["widget-query", dbEngine || "postgres", sql || "__empty__"],
-    queryFn: () => query(sql!, undefined, dbEngine),
+    queryKey: ["widget-query", engine || "postgres", connectionId || "", sql || "__empty__"],
+    queryFn: () => query(sql!, undefined, engine, connectionId),
     enabled: !!sql,                             // skip when buildQuery returned null
     refetchInterval: live ? refreshSec * 1000 : false,
     // TanStack v5 default: refetchIntervalInBackground = false → no

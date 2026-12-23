@@ -52,6 +52,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   A personal key works only for AI apps (`/mcp`), with its owner's AI
   access; the `X-API-Key` header refuses it. Shared keys for scripts
   (`X-API-Key`) are still admin-only, listed for admins only.
+- **Dashboard widgets can run on a ClickHouse or MySQL connection.** In the
+  dashboard builder, a widget's new "Run on" choice picks NousViz data or any
+  ClickHouse / MySQL connection you may query; the widget then takes SQL
+  written for that database. It shows only when you have such a connection.
+  People who view the dashboard need access to that connection too.
+  `GET /api/query/connections` lists the connections the caller may query.
 
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
@@ -66,6 +72,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     are unchanged.
 
 ### Fixed
+
+- **ClickHouse and MySQL queries no longer fail when no connection is
+  marked default.** `/api/query` runs on the connection it is asked for
+  (new optional `connection_id`), else the engine's default, else its oldest
+  active connection, as alerts already did. A connection that is turned off
+  is refused. (B358)
 
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
