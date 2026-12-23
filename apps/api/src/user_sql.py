@@ -43,6 +43,12 @@ DEFAULT_TIMEOUT_S = 30
 # Schemas readable by anyone who may run SQL: Postgres' own catalogs.
 SYSTEM_SCHEMAS = frozenset({"pg_catalog", "information_schema"})
 
+# B360: the planner's statistics (behind the pg_stats views) hold sample
+# values of every column of every table the role can read: most common
+# values, histogram bounds. Reading them gets around per-user plugin
+# access, so no caller may read them.
+STATISTICS_TABLES = frozenset({"pg_statistic", "pg_statistic_ext", "pg_statistic_ext_data"})
+
 FIRST_KEYWORDS = frozenset({"select", "with", "values", "table"})
 
 # Functions refused anywhere in the statement (matched as bare or quoted
@@ -247,6 +253,8 @@ def check_relations(relations: Iterable[tuple[str, str]], caller: Caller,
     core: set[str] = set()
     denied_plugins: set[str] = set()
     for schema, table in relations:
+        if schema == "pg_catalog" and table in STATISTICS_TABLES:
+            raise SqlRejected("Database statistics (pg_stats) can't be queried here.", status=403)
         if schema in SYSTEM_SCHEMAS:
             continue
         if schema != "public":

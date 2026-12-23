@@ -270,6 +270,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **SQL typed in NousViz can no longer read the database's statistics.**
+  The `pg_stats` views keep sample values of every column (most common
+  values, histograms), so a person limited to some plugins could read
+  values from the others' tables through them. `/api/query` and saved
+  dashboards now refuse them. (B360)
 - **MySQL and ClickHouse connections are admin-only until granted.** Each
   connection page has a "Who can query" card where an admin grants a role
   or a person. `/api/query` answers 403 for anyone else. Existing

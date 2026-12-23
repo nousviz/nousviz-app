@@ -311,3 +311,13 @@ def test_query_route_maps_refusals_and_hides_database_text(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         asyncio.run(execute_query(QueryRequest(sql="SELECT set_config('a','b',true)"), request=None))
     assert exc.value.status_code == 403 and "set_config" in exc.value.detail
+
+
+def test_b360_database_statistics_are_refused():
+    """pg_stats (a view over pg_statistic) holds sample values of every
+    column the role can read, other plugins' included."""
+    for rel in [("pg_catalog", "pg_statistic"), ("pg_catalog", "pg_statistic_ext_data")]:
+        with pytest.raises(user_sql.SqlRejected) as e:
+            user_sql.check_relations([rel], user_sql.Caller(allowed_plugins={"plug"}), {})
+        assert e.value.status == 403
+    user_sql.check_relations([("pg_catalog", "pg_class")], user_sql.Caller(), {})
