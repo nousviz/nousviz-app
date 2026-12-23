@@ -85,8 +85,11 @@ def _call_tool(request: Request, params: dict) -> dict:
     except Exception as e:  # noqa: BLE001 — a tool failure is a result, not a protocol error
         logger.exception("mcp: tool %s failed", name)
         return {"content": [{"type": "text", "text": f"{name} failed: {e.__class__.__name__}"}], "isError": True}
+    # Compact JSON: the text goes into the AI's context, and indentation
+    # costs about 30% more tokens for the same content.
     return {
-        "content": [{"type": "text", "text": json.dumps(result, default=str, ensure_ascii=False, indent=2)}],
+        "content": [{"type": "text", "text": json.dumps(result, default=str, ensure_ascii=False,
+                                                        separators=(",", ":"))}],
         "structuredContent": result,
         "isError": False,
     }

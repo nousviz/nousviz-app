@@ -396,6 +396,19 @@ def test_a_failing_tool_is_a_tool_error_not_a_protocol_error(monkeypatch):
     assert out["result"]["isError"] is True
 
 
+def test_tool_results_are_compact_json_matching_the_structured_result(monkeypatch):
+    import json
+    from apps.api.src.mcp import tools as tools_mod
+    data = {"plugins": [{"id": "a", "name": "Ä"}], "n": 1}
+    echo = tools_mod.Tool(name="echo", title="e", description="d", input_schema={"type": "object"},
+                          handler=lambda r, a: data)
+    monkeypatch.setitem(server.TOOLS, "echo", echo)
+    out = server.handle_message(_req(), {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "echo"}})
+    text = out["result"]["content"][0]["text"]
+    assert text == '{"plugins":[{"id":"a","name":"Ä"}],"n":1}'  # no spaces, no newlines
+    assert json.loads(text) == out["result"]["structuredContent"] == data
+
+
 def test_unauthorized_points_clients_at_the_sign_in_metadata(monkeypatch):
     monkeypatch.setenv("NOUSVIZ_BASE_URL", "https://nv.example.com")
     res = server._unauthorized()
