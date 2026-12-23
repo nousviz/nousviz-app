@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
 from fastapi import HTTPException, Request
 
@@ -164,19 +164,31 @@ class DataAccess:
     # AUTH_REQUIRED off and nobody signed in: local development, where
     # every route is open. Treated like an admin.
     open_mode: bool = False
+    # B358: an AI app acting for the user (ai.tokens.AiPrincipal). Never
+    # admin; permissions are role ∩ token scopes; plugins are exactly
+    # `allowed_plugins` (AI-enabled ∩ user's ∩ token's), no utility pass.
+    ai: Optional[Any] = None
 
     @property
     def is_admin(self) -> bool:
+        if self.ai is not None:
+            return False
         return self.open_mode or (self.role or "").lower() in UNRESTRICTED_ROLES
 
     def has_permission(self, permission: str) -> bool:
+        if self.ai is not None:
+            return self.ai.allows(permission)
         if self.open_mode:
             return True
         from .permissions import role_has_permission
         return bool(self.role) and role_has_permission(self.role, permission)
 
     def can_access_plugin(self, slug: Optional[str]) -> bool:
-        if not slug or slug == "core" or self.allowed_plugins is None:
+        if not slug or slug == "core":
+            return True
+        if self.ai is not None:
+            return slug in (self.allowed_plugins or frozenset())
+        if self.allowed_plugins is None:
             return True
         if slug in self.allowed_plugins:
             return True
@@ -190,6 +202,13 @@ def data_access(request: Optional[Request]) -> DataAccess:
     development, where every route is open anyway), otherwise no plugin
     data at all."""
     from ..routes.auth import get_me
+
+    principal = getattr(getattr(request, "state", None), "ai_principal", None) if request is not None else None
+    if principal is not None:
+        from ..ai.policy import ai_plugins_for_user
+        user = principal.user
+        allowed_ai = frozenset(ai_plugins_for_user(user))
+        return DataAccess(str(user.get("id")), user.get("role"), allowed_ai, ai=principal)
 
     user = None
     if request is not None:

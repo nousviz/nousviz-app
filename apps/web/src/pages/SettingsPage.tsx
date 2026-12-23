@@ -1,7 +1,9 @@
 import { apiFetch } from "@/lib/api";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useState, useEffect, useRef } from "react";
-import { Database, Key, Globe, Server, Sun, Moon, BarChart3, Pipette, Eye, EyeOff, Rocket, Copy, Check, Trash2, Plus, Shield, Mail, ChevronRight, User, BookOpen, ExternalLink, Wrench } from "lucide-react";
+import { Database, Key, Globe, Server, Sun, Moon, BarChart3, Pipette, Eye, EyeOff, Rocket, Copy, Check, Trash2, Plus, Shield, Mail, ChevronRight, User, BookOpen, ExternalLink, Wrench, Sparkles } from "lucide-react";
+import AiIntegrationsPanel from "@/components/ai/AiIntegrationsPanel";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import LogsPanel from "@/components/settings/LogsPanel";
 import MaintenancePanel from "@/components/settings/MaintenancePanel";
 import SslSetupModal from "@/components/SslSetupModal";
@@ -129,9 +131,19 @@ interface ApiKey {
   key_prefix: string;
   created_at: string | null;
   last_used_at: string | null;
+  /** B358: shared keys (X-API-Key, admins) vs your own keys (AI apps). */
+  shared?: boolean;
 }
 
 function ApiKeysSection() {
+  const { hasPermission } = useCurrentUser();
+  const canShared = hasPermission("settings.write");
+  const [shared, setShared] = useState(false);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  // Settings → AI integrations links here (#api-keys).
+  useEffect(() => {
+    if (window.location.hash === "#api-keys") sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -157,7 +169,7 @@ function ApiKeysSection() {
       const res = await apiFetch("/api/settings/api-keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName.trim() }),
+        body: JSON.stringify({ name: newName.trim(), shared: canShared && shared }),
       });
       const data = await res.json();
       if (data.key) {
@@ -195,9 +207,13 @@ function ApiKeysSection() {
   }
 
   return (
-    <Section icon={Key} label="API Keys" desc="Keys for MCP server and external API access">
+    <div ref={sectionRef} id="api-keys" className="scroll-mt-4">
+    <Section icon={Key} label="API Keys" desc="Your keys for AI apps; shared keys for scripts">
       <p className="text-xs text-muted-foreground font-body -mt-1">
-        Keys grant full API access. Treat them like passwords — they're stored hashed and shown once.
+        Your API keys connect AI apps that can't sign in (n8n, Zapier, or any app when NousViz has no https).
+        A key acts as you, read-only, with your AI access. The same key works in every AI app; set them up in{" "}
+        <Link to="/settings/ai" className="text-primary hover:underline">Settings → AI integrations</Link>.
+        Keys don't expire. Treat them like passwords: they're stored hashed and shown once.
       </p>
 
       {/* Revealed key banner */}
@@ -230,7 +246,13 @@ function ApiKeysSection() {
           {keys.map(k => (
             <div key={k.id} className="flex items-center justify-between px-4 py-3 gap-4">
               <div className="min-w-0">
-                <p className="text-sm text-foreground font-body">{k.name}</p>
+                <p className="text-sm text-foreground font-body">
+                  {k.name}
+                  <span className={cn("ml-2 text-[10px] px-1.5 py-0.5 rounded border align-middle",
+                    k.shared ? "border-amber-500/30 text-warning-foreground" : "border-border text-muted-foreground")}>
+                    {k.shared ? "Shared · X-API-Key" : "Yours · AI apps"}
+                  </span>
+                </p>
                 <p className="text-xs font-mono-deck text-muted-foreground mt-0.5">
                   {k.key_prefix}••••••••••••••••
                   <span className="font-body ml-2 text-muted-foreground">
@@ -266,7 +288,7 @@ function ApiKeysSection() {
           value={newName}
           onChange={e => setNewName(e.target.value)}
           onKeyDown={e => e.key === "Enter" && create()}
-          placeholder="Key name (e.g. MCP Server)"
+          placeholder={shared ? "Key name (e.g. Billing export script)" : "Key name (e.g. Cursor on my laptop)"}
           className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary flex-1 font-body"
         />
         <button
@@ -277,7 +299,14 @@ function ApiKeysSection() {
           <Plus className="w-3.5 h-3.5" />{creating ? "Creating…" : "Create"}
         </button>
       </div>
+      {canShared && (
+        <label className="flex items-start gap-2 text-xs text-muted-foreground font-body">
+          <input type="checkbox" checked={shared} onChange={e => setShared(e.target.checked)} className="mt-0.5" />
+          <span>Shared key for scripts (X-API-Key header), not tied to you. Admins only. It doesn't work for AI apps.</span>
+        </label>
+      )}
     </Section>
+    </div>
   );
 }
 
@@ -397,6 +426,7 @@ const BASE_TABS = [
   { id: "general", label: "General", icon: Server },
   { id: "profile", label: "Profile", icon: User },
   { id: "security", label: "Security", icon: Shield },
+  { id: "ai", label: "AI integrations", icon: Sparkles },
   { id: "email", label: "Email", icon: Mail },
   { id: "data", label: "Data", icon: Database },
   { id: "maintenance", label: "Maintenance", icon: Wrench },
@@ -1526,6 +1556,9 @@ export default function SettingsPage() {
           <DeployKeysSection />
         </div>
       )}
+
+      {/* ── AI integrations (B358) ────────────────────────────────────── */}
+      {tab === "ai" && <AiIntegrationsPanel />}
 
       {/* ── Email / SMTP ──────────────────────────────────────────────── */}
       {tab === "email" && <EmailSettingsPanel />}

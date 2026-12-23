@@ -55,6 +55,14 @@ PUBLIC_PREFIXES = [
     # NousViz session token, so the entry point is public. Single-use `state`
     # token bound to the originating user gates dispatch; see routes/oauth.py.
     "/api/oauth/callback/",
+    # B358: the MCP server authenticates its own bearer tokens (and answers
+    # 401 with the discovery header MCP clients need); the OAuth protocol
+    # endpoints are public by definition: the request is the credential.
+    "/mcp",  # the MCP server; nothing else lives under /mcp
+    "/api/ai/oauth/token",
+    "/api/ai/oauth/register",
+    "/api/ai/oauth/revoke",
+    "/.well-known/oauth-",
     "/openapi.json",
     "/openapi.yaml",
 ]
@@ -155,10 +163,11 @@ def _verify_api_key(raw_key: str) -> str | None:
             cur = conn.cursor()
             # B356: a per-user key (name "user:<id>") works only while its
             # user is active, even if deactivation didn't revoke it.
+            # B358: a personal key (user_id set) is for AI apps at /mcp only.
             cur.execute(
                 """
                 UPDATE api_keys k SET last_used_at = now()
-                WHERE k.key_hash = %s AND k.revoked_at IS NULL
+                WHERE k.key_hash = %s AND k.revoked_at IS NULL AND k.user_id IS NULL
                   AND (k.name NOT LIKE 'user:%%'
                        OR EXISTS (SELECT 1 FROM users u
                                   WHERE 'user:' || u.id::text = k.name AND u.is_active))

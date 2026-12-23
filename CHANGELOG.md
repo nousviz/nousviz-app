@@ -8,6 +8,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Added
 
+- **AI integrations: use NousViz data from AI apps.** Claude, ChatGPT,
+  Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf, n8n, Zapier and
+  any other MCP client can connect to the NousViz MCP server at `/mcp`.
+  Settings → AI integrations shows each app's logo and its own way in:
+  Add to Cursor / Add to VS Code buttons that open the app and add NousViz,
+  buttons that open Claude's and ChatGPT's connector settings, and commands
+  for Claude Code and Codex. A Custom tab covers your own agents: a config
+  for any MCP client, and ready-to-run Python and TypeScript (official MCP
+  SDKs) and curl examples. It lists the apps you have signed in to, with
+  Disconnect. (B358)
+  - Apps sign in with your NousViz account and you approve them on a consent
+    screen. NousViz is its own OAuth 2.1 server: PKCE, client metadata
+    documents and dynamic registration. Access tokens last an hour and
+    refresh on their own; an app stays connected until it is disconnected.
+    Only hashes of tokens are stored.
+  - The consent screen shows the app's logo joined to NousViz's. Only an
+    app whose metadata is served from its maker's own site gets the maker's
+    logo; one that only gives a name gets the generic MCP logo.
+  - Apps that can't sign in, and servers without https, use one of your API
+    keys from Settings → Security. The same key works in every AI app, and
+    keys don't expire.
+  - The page tells you what can reach your server: Claude and ChatGPT
+    connect from the internet and need public https. On a LAN server over
+    http, coding tools on your network connect with an API key. Opening the
+    server URL in a browser shows this page.
+  - An AI app only reads, never more than you can see yourself, and it is
+    never an admin.
+  - This release has one tool, `nousviz_whoami`. Query, compare and
+    dashboard tools follow.
+- **AI access per person** (superadmin). In System → Users, the AI button on
+  each person's row turns AI on for them and picks which of their plugins and
+  MySQL / ClickHouse connections their AI may use: specific ones, or all,
+  including ones added later. It also lists their connected apps. Nobody's
+  AI can use a plugin nobody picked, so a plugin installed later stays away
+  from AI. A plugin's author can rule it out, or hide tables and columns,
+  with an `ai:` block in `plugin.yaml`. Utility plugins are never offered.
+  New permissions: `mcp.use` (the superadmin role; anyone else is turned on
+  per person) and `mcp.manage`. Turning AI off disconnects their apps and
+  their API keys stop working for AI at once; deactivating them also
+  revokes their keys.
+- **Everyone has their own API keys** in Settings → Security, for AI apps.
+  A personal key works only for AI apps (`/mcp`), with its owner's AI
+  access; the `X-API-Key` header refuses it. Shared keys for scripts
+  (`X-API-Key`) are still admin-only, listed for admins only.
+
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
   memory against its limit, data size, disk, running queries, how often it
@@ -212,6 +257,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   `runtime.sdk.requires_core`.
 
 ### Security
+
+- **MySQL and ClickHouse connections are admin-only until granted.** Each
+  connection page has a "Who can query" card where an admin grants a role
+  or a person. `/api/query` answers 403 for anyone else. Existing
+  connections get no grants on upgrade, so non-admins who queried them
+  before need one now. (B358)
+  - Deploy: run migrations `086_ai_access.sql` and
+    `087_connection_grants.sql`, and add the `location = /mcp` and
+    `location /.well-known/oauth-` blocks from `infra/nginx.conf` to your
+    nginx config. AI apps connect to `/mcp` and find the sign-in server under
+    `/.well-known`.
+  - `NOUSVIZ_BASE_URL` must be the URL people open NousViz on. AI apps are
+    sent there to sign in.
 
 - **SQL written in NousViz runs read-only and can't leave its sandbox (B354).**
   Signed-in `/api/query` calls ran as the app's own database role, guarded

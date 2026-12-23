@@ -37,7 +37,7 @@ class _Cursor:
         pass
 
     def fetchone(self):
-        return (self._cfg,)
+        return (self._cfg, "conn-1")   # config, connection id (B358)
 
 
 class _Conn:
@@ -66,6 +66,12 @@ def env(monkeypatch: pytest.MonkeyPatch):
     )
     monkeypatch.setattr(query_mod, "_registered_capabilities_cache", lambda: {"clickhouse", "mysql"})
     monkeypatch.setattr(query_mod, "get_pg_conn", lambda: _Conn(CH_CFG))
+    # B358: the caller, and whether they may query the connection.
+    state["user"] = {"id": "u1", "role": "admin"}
+    monkeypatch.setattr(query_mod, "_query_user", lambda request: state["user"])
+    import apps.api.src.ai.policy as ai_policy
+    monkeypatch.setattr(ai_policy, "can_query_connection",
+                        lambda user, cid: cid == "conn-1" and user.get("role") == "admin")
 
     def fake_urlopen(req, timeout=None):
         sent.append(req)
@@ -104,6 +110,17 @@ def test_authenticated_clickhouse_query_runs(env):
     assert res.rows == [{"x": 1}]
     assert res.db_engine == "clickhouse"
     assert len(env["sent"]) == 1
+
+
+@pytest.mark.parametrize("engine", ["clickhouse", "mysql"])
+def test_signed_in_without_a_connection_grant_is_refused(env, engine):
+    # B358: external connections are admin-only until granted.
+    env["authenticated"] = True
+    env["user"] = {"id": "u2", "role": "analyst"}
+    with pytest.raises(HTTPException) as exc:
+        _run("SELECT 1", engine=engine)
+    assert exc.value.status_code == 403 and "access to the" in exc.value.detail
+    assert env["sent"] == []
 
 
 @pytest.mark.parametrize("sql", [

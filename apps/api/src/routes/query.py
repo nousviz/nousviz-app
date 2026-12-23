@@ -84,17 +84,22 @@ def _clickhouse_request(cfg: dict, sql: str):
     return urllib.request.Request(url, headers=headers, method="GET")
 
 
-async def _query_external(engine: str, sql: str, max_rows: int) -> "QueryResponse":
+async def _query_external(engine: str, sql: str, max_rows: int, user: dict | None = None) -> "QueryResponse":
     """Route query to an external database (ClickHouse, MySQL) via named connections.
 
-    Callers must have applied the auth gate and guardrails first (B338)."""
+    Callers must have applied the auth gate and guardrails first (B338).
+    B358: non-admins need a grant for the connection (connection_grants)."""
     import json as _json
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT config FROM connections WHERE type = %s AND is_default = true", (engine,))
+        cur.execute("SELECT config, id::text FROM connections WHERE type = %s AND is_default = true", (engine,))
         row = cur.fetchone()
     if not row:
         raise HTTPException(503, f"No default {engine} connection configured. Add one on the Connections page.")
+    from ..ai.policy import can_query_connection
+    if not can_query_connection(user, row[1]):
+        raise HTTPException(403, f"You don't have access to the {engine} connection. Ask an admin to grant it "
+                                 "on the Connections page.")
 
     from ..connection_secrets import reveal_config
     cfg = reveal_config(row[0] if isinstance(row[0], dict) else _json.loads(row[0]))
@@ -284,7 +289,8 @@ async def execute_query(
         requested_max = min(max(req.max_rows or MAX_ROWS, 1), MAX_ROWS)
         # Route to the appropriate connection
         try:
-            return await _query_external(engine, _enforce_limit(sql, requested_max), requested_max)
+            return await _query_external(engine, _enforce_limit(sql, requested_max), requested_max,
+                                         user=_query_user(request))
         except HTTPException:
             raise
         except Exception as e:
@@ -338,6 +344,19 @@ async def execute_query(
         elapsed_ms=round(elapsed, 2),
         guardrails=guardrails_applied or None,
     )
+
+
+def _query_user(request: Request) -> dict | None:
+    """The signed-in user, or a stand-in admin when AUTH_REQUIRED is off
+    (local development, where every route is open)."""
+    from .auth import get_me
+    try:
+        return get_me(request)
+    except HTTPException:
+        import os
+        if os.environ.get("AUTH_REQUIRED", "false").lower() in ("true", "1", "yes"):
+            return None
+        return {"id": None, "role": "superadmin"}
 
 
 def sql_caller(request: Request):

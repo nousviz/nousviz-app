@@ -20,6 +20,10 @@ export default defineConfig({
       "/uploads": `http://localhost:${process.env.API_PORT || "8000"}`,
       "/openapi.json": `http://localhost:${process.env.API_PORT || "8000"}`,
       "/openapi.yaml": `http://localhost:${process.env.API_PORT || "8000"}`,
+      // B358: OAuth discovery for AI apps signing in to the MCP server.
+      "/.well-known/oauth-": `http://localhost:${process.env.API_PORT || "8000"}`,
+      // B358: the MCP server. Exactly /mcp: the SPA has no page there.
+      "^/mcp$": `http://localhost:${process.env.API_PORT || "8000"}`,
     },
   },
 });

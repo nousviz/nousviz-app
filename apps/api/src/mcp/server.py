@@ -1,0 +1,163 @@
+"""MCP over Streamable HTTP, stateless (B358).
+
+POST /mcp takes one JSON-RPC message and answers with JSON. There is no
+server-initiated stream, so GET answers 405, which the spec allows. Every
+request carries ``Authorization: Bearer <token>``; without a valid one the
+answer is 401 with a WWW-Authenticate header pointing at the protected
+resource metadata, which is how MCP clients discover where to sign in.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from typing import Any, Optional
+
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, Response
+
+from ..ai import oauth
+from ..ai.policy import mcp_enabled
+from ..ai.tokens import verify_bearer
+from .tools import TOOLS
+
+logger = logging.getLogger("nousviz.mcp")
+
+router = APIRouter()
+
+SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
+LATEST_VERSION = SUPPORTED_VERSIONS[0]
+
+INSTRUCTIONS = (
+    "NousViz is an analytics platform. Call nousviz_whoami first to see which plugins and "
+    "database connections this connection may read. Everything is read-only and limited to "
+    "what the signed-in NousViz user may see."
+)
+
+
+def _server_version() -> str:
+    try:
+        from ..routes.health import APP_VERSION
+        return str(APP_VERSION)
+    except Exception:  # noqa: BLE001
+        return "0.0.0"
+
+
+def _unauthorized(description: str = "Sign in to NousViz to use this server.") -> JSONResponse:
+    challenge = (f'Bearer resource_metadata="{oauth.resource_metadata_url()}", scope="read", '
+                 f'error="invalid_token", error_description="{description}"')
+    return JSONResponse(status_code=401, content={"error": "invalid_token", "error_description": description},
+                        headers={"WWW-Authenticate": challenge})
+
+
+def _origin_allowed(origin: Optional[str]) -> bool:
+    """Reject browser pages from other sites (DNS-rebinding protection).
+    Native clients and cloud connectors send no Origin header."""
+    if not origin:
+        return True
+    allowed = {oauth.base_url()}
+    allowed |= {o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()}
+    return origin.rstrip("/") in allowed
+
+
+def _rpc_result(msg_id: Any, result: dict) -> dict:
+    return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+
+
+def _rpc_error(msg_id: Any, code: int, message: str) -> dict:
+    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+
+
+def _negotiate(requested: Any) -> str:
+    return requested if requested in SUPPORTED_VERSIONS else LATEST_VERSION
+
+
+def _call_tool(request: Request, params: dict) -> dict:
+    name = params.get("name")
+    tool = TOOLS.get(name or "")
+    if tool is None:
+        raise KeyError(name)
+    args = params.get("arguments") or {}
+    if not isinstance(args, dict):
+        return {"content": [{"type": "text", "text": "arguments must be an object"}], "isError": True}
+    try:
+        result = tool.handler(request, args)
+    except Exception as e:  # noqa: BLE001 — a tool failure is a result, not a protocol error
+        logger.exception("mcp: tool %s failed", name)
+        return {"content": [{"type": "text", "text": f"{name} failed: {e.__class__.__name__}"}], "isError": True}
+    return {
+        "content": [{"type": "text", "text": json.dumps(result, default=str, ensure_ascii=False, indent=2)}],
+        "structuredContent": result,
+        "isError": False,
+    }
+
+
+def handle_message(request: Request, msg: dict) -> Optional[dict]:
+    """Answer one JSON-RPC message; None for notifications."""
+    method = msg.get("method")
+    msg_id = msg.get("id")
+    params = msg.get("params") or {}
+    if "id" not in msg:  # notification (e.g. notifications/initialized)
+        return None
+    if method == "initialize":
+        return _rpc_result(msg_id, {
+            "protocolVersion": _negotiate(params.get("protocolVersion")),
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "nousviz", "title": "NousViz", "version": _server_version()},
+            "instructions": INSTRUCTIONS,
+        })
+    if method == "ping":
+        return _rpc_result(msg_id, {})
+    if method == "tools/list":
+        return _rpc_result(msg_id, {"tools": [t.describe() for t in TOOLS.values()]})
+    if method == "tools/call":
+        try:
+            return _rpc_result(msg_id, _call_tool(request, params))
+        except KeyError:
+            return _rpc_error(msg_id, -32602, f"Unknown tool: {params.get('name')!r}")
+    return _rpc_error(msg_id, -32601, f"Method not found: {method!r}")
+
+
+@router.post("/mcp", include_in_schema=False)
+async def mcp_post(request: Request):
+    if not mcp_enabled():
+        return JSONResponse(status_code=404, content={"detail": "MCP is turned off on this server."})
+    if not _origin_allowed(request.headers.get("origin")):
+        return JSONResponse(status_code=403, content={"detail": "Origin not allowed."})
+    auth = request.headers.get("authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return _unauthorized()
+    import asyncio
+    principal = await asyncio.to_thread(verify_bearer, auth[7:].strip())
+    if principal is None:
+        return _unauthorized("The token is invalid, expired or revoked, or AI access was removed.")
+    request.state.ai_principal = principal
+
+    try:
+        msg = json.loads(await request.body())
+    except ValueError:
+        return JSONResponse(status_code=400, content=_rpc_error(None, -32700, "Parse error"))
+    if isinstance(msg, list):
+        return JSONResponse(status_code=400, content=_rpc_error(None, -32600, "Batches are not supported."))
+    if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+        return JSONResponse(status_code=400, content=_rpc_error(None, -32600, "Invalid request"))
+    reply = await asyncio.to_thread(handle_message, request, msg)
+    if reply is None:
+        return Response(status_code=202)
+    return JSONResponse(content=reply)
+
+
+@router.get("/mcp", include_in_schema=False)
+async def mcp_get(request: Request):
+    # Someone opened the server URL in a browser: show them the setup page.
+    # MCP clients ask for text/event-stream and get 405, as the spec allows.
+    accept = request.headers.get("accept") or ""
+    if "text/html" in accept and "text/event-stream" not in accept:
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(f"{oauth.base_url()}/settings/ai", status_code=302)
+    return Response(status_code=405, headers={"Allow": "POST"})
+
+
+@router.delete("/mcp", include_in_schema=False)
+async def mcp_delete():
+    return Response(status_code=405, headers={"Allow": "POST"})

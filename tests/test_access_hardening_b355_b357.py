@@ -290,12 +290,16 @@ def test_user_changes_allowed(users, actor, target, updates):
 
 def test_deactivation_ends_sessions_and_revokes_keys(users):
     seen = []
-    cur = SimpleNamespace(execute=lambda sql, params=None: seen.append((sql, params)))
+    cur = SimpleNamespace(execute=lambda sql, params=None: seen.append((sql, params)),
+                          fetchall=lambda: [("g1",)], fetchone=lambda: ("g1",))
     users._end_user_access(cur, "u9")
     sql = " ".join(s for s, _ in seen)
     assert "UPDATE user_sessions SET expires_at = now()" in sql
     assert ("UPDATE api_keys SET revoked_at = now() WHERE name = %s AND revoked_at IS NULL", ("user:u9",)) in seen
     assert "UPDATE users SET api_key = NULL" in sql
+    # B358: their AI apps and access keys are disconnected too.
+    assert "UPDATE ai_oauth_grants SET revoked_at = now()" in sql and "UPDATE ai_oauth_tokens SET revoked_at = now()" in sql
+    assert "UPDATE api_keys SET revoked_at = now() WHERE user_id::text = %s" in sql   # their own API keys
 
 
 def test_per_user_key_needs_an_active_user(monkeypatch):
@@ -322,13 +326,53 @@ def test_per_user_key_needs_an_active_user(monkeypatch):
     assert "u.is_active" in seen[0] and "'user:' || u.id::text = k.name" in seen[0]
 
 
-def test_api_key_list_is_admin_only():
-    from apps.api.src.routes import settings  # noqa: F401 — registers the routes
-    from apps.api.src.rbac.routes import get_route_permission
-    assert get_route_permission("GET", "/api/settings/api-keys") == "settings.write"
-    deps = [p.default.dependency for p in __import__("inspect").signature(settings.list_api_keys).parameters.values()
-            if hasattr(p.default, "dependency")]
-    assert any(getattr(d, "__rbac_permission__", None) == "settings.write" for d in deps)
+def test_api_keys_list_only_your_own_and_shared_keys_only_for_admins(monkeypatch):
+    # B356 made the list admin-only. B358: everyone manages their own keys
+    # (AI apps); shared keys (X-API-Key) are still listed only for admins.
+    import asyncio
+    from types import SimpleNamespace as NS
+    from apps.api.src.routes import settings
+    seen = []
+
+    class Cur:
+        def execute(self, sql, params=None):
+            seen.append((sql, params))
+
+        def fetchall(self):
+            return []
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def cursor(self):
+            return Cur()
+
+    monkeypatch.setattr(settings, "get_pg_conn", lambda: Conn())
+    monkeypatch.setattr(settings, "_require_auth", lambda request: None)
+    monkeypatch.setattr(settings, "get_me", lambda request: {"id": "u7", "role": "analyst"})
+    asyncio.run(settings.list_api_keys(NS(headers={}), None))
+    sql, params = seen[-1]
+    assert "user_id::text = %s" in sql and "user_id IS NULL AND %s" in sql
+    assert params == ("u7", False)                        # analyst: own keys, no shared ones
+    monkeypatch.setattr(settings, "get_me", lambda request: {"id": "u1", "role": "admin"})
+    asyncio.run(settings.list_api_keys(NS(headers={}), None))
+    assert seen[-1][1] == ("u1", True)
+
+
+def test_only_admins_create_shared_api_keys(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace as NS
+    from fastapi import HTTPException
+    from apps.api.src.routes import settings
+    monkeypatch.setattr(settings, "_ensure_api_keys_table", lambda: None)
+    monkeypatch.setattr(settings, "get_me", lambda request: {"id": "u7", "role": "analyst"})
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(settings.create_api_key(settings.CreateKeyRequest(name="script", shared=True), NS(headers={}), None))
+    assert e.value.status_code == 403
 
 
 def test_github_token_preview_shows_only_the_end(monkeypatch):

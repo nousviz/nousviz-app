@@ -204,6 +204,9 @@ class ApiKeyEntry(BaseModel):
     key_prefix: str
     created_at: Optional[str] = None
     last_used_at: Optional[str] = None
+    shared: bool = Field(default=False, description=(
+        "B358: a shared key (no owner) for scripts using the X-API-Key header. Personal keys "
+        "(shared=false) belong to the caller and work only for AI apps (MCP)."))
 
 
 class ApiKeySettingsCreateResponse(BaseModel):
@@ -213,6 +216,7 @@ class ApiKeySettingsCreateResponse(BaseModel):
     key_prefix: str
     key: str = Field(..., description="Raw API key — shown exactly once at creation.")
     created_at: Optional[str] = None
+    shared: bool = False
     message: str
 
 

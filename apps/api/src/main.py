@@ -190,6 +190,7 @@ OPENAPI_TAGS = [
     {"name": "admin", "description": "Admin CLI, /system/logs, recovery commands."},
     {"name": "settings", "description": "Platform settings, deploy keys, theme."},
     {"name": "docs", "description": "Internal documentation routes."},
+    {"name": "ai", "description": "AI integrations: connect AI apps over MCP, sign-in, each person's AI access."},
 ]
 
 OPENAPI_DESCRIPTION = """\
@@ -370,6 +371,15 @@ app.include_router(resource_acls_routes.router)  # /api/resource-acls prefix bui
 app.include_router(maintenance.router)  # /api/maintenance prefix built-in (B279)
 app.include_router(oauth_routes.router)  # /api/oauth prefix built-in (B312)
 
+# B358: AI integrations. /api/ai (Settings → AI integrations, consent, each
+# person's AI access), the MCP server at /mcp, and the OAuth discovery
+# documents under /.well-known.
+from .routes import ai as ai_routes  # noqa: E402
+from .mcp import server as mcp_server  # noqa: E402
+app.include_router(ai_routes.router, prefix="/api")
+app.include_router(ai_routes.wellknown_router)
+app.include_router(mcp_server.router)  # /mcp: the address AI apps are given
+
 # B330: serve avatar images on installs without nginx (dev, vite). nginx
 # serves /uploads/ itself in production and never reaches this. Read-only;
 # public only for <user uuid>.<ext> (PUBLIC_GET_PATTERNS in middleware/auth.py).
@@ -420,6 +430,10 @@ def _check_auth_contract() -> None:
         "/api/webhooks/in/",
         "/api/oauth/callback/",  # B312 (v0.10.3): plugin OAuth callback
         "/openapi.json", "/openapi.yaml",
+        # B358: AI apps. MCP and the OAuth endpoints check their own bearer
+        # tokens; the discovery documents are public by design.
+        "/mcp", "/api/ai/oauth/token", "/api/ai/oauth/register", "/api/ai/oauth/revoke",
+        "/.well-known/oauth-",
     ]
 
     unexpected = [p for p in PUBLIC_PREFIXES if p not in CANONICAL_PUBLIC_PREFIXES]

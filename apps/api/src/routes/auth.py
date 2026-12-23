@@ -1125,10 +1125,22 @@ def get_me(request: Request, _: None = Depends(requires("users.read_self"))):
     impersonated sessions return the target. Behaviour unchanged for
     non-impersonated sessions.
     """
+    state = getattr(request, "state", None)
+    # B358: an AI request (/mcp) acts for the token's user. Only the MCP
+    # handler sets this, after checking the token; no other route accepts
+    # AI tokens. Permission and plugin checks then go through data_access(),
+    # which narrows them to the token's scopes and AI-enabled plugins.
+    principal = getattr(state, "ai_principal", None) if state is not None else None
+    if principal is not None:
+        return dict(principal.user)
     token = request.headers.get("X-Session-Token")
     if not token:
         raise HTTPException(401, "Not authenticated")
     token_hash = hashlib.sha256(token.encode()).hexdigest()
+    # One lookup per request: middleware, requires() and handlers all ask.
+    cached = getattr(state, "_nv_me", None) if state is not None else None
+    if cached and cached[0] == token_hash:
+        return dict(cached[1])
     with get_pg_conn() as conn:
         cur = dict_cursor(conn)
         cur.execute("""
@@ -1139,7 +1151,13 @@ def get_me(request: Request, _: None = Depends(requires("users.read_self"))):
         user = cur.fetchone()
     if not user:
         raise HTTPException(401, "Not authenticated")
-    return _serialize(user)
+    me = _serialize(user)
+    if state is not None:
+        try:
+            state._nv_me = (token_hash, me)
+        except Exception:  # noqa: BLE001 — read-only state in some tests
+            pass
+    return dict(me)
 
 
 @router.get(
@@ -1250,9 +1268,16 @@ def get_my_permissions(
     """
     user = get_me(request)
     from ..rbac import all_permissions_for_role
+    perms = set(all_permissions_for_role(user.get("role") or ""))
+    # B358: AI access a superadmin gave this one user counts as mcp.use.
+    from ..ai.policy import has_ai_access
+    if has_ai_access(user):
+        perms.add("mcp.use")
+    else:
+        perms.discard("mcp.use")
     return {
         "role": user.get("role"),
-        "permissions": sorted(all_permissions_for_role(user.get("role") or "")),
+        "permissions": sorted(perms),
     }
 
 
@@ -1522,6 +1547,19 @@ def list_users(
             "list_users: B305 plugin_access_summary attach failed — returning rows without it",
         )
 
+    # B358: AI access per person, for the AI button on each row. Plugin and
+    # connection picks are counted; None means "all, including later ones".
+    from ..ai.policy import ai_access_by_role, mcp_enabled
+    on = mcp_enabled()
+    for u in users:
+        plugins, conns = u.pop("ai_plugins", []), u.pop("ai_connections", [])
+        u["ai_summary"] = {
+            "enabled": on and (ai_access_by_role(u) or bool(u.get("ai_access"))),
+            "by_role": ai_access_by_role(u),
+            "plugins": None if plugins is None else len(plugins or []),
+            "connections": None if conns is None else len(conns or []),
+        }
+
     return {"users": users}
 
 
@@ -1645,6 +1683,9 @@ def _end_user_access(cur, user_id: str) -> None:
         (f"user:{user_id}",),
     )
     cur.execute("UPDATE users SET api_key = NULL WHERE id = %s", (user_id,))
+    # B358: disconnect their AI apps and revoke their API keys too.
+    from ..ai.tokens import revoke_user_grants
+    revoke_user_grants(cur, str(user_id))
 
 
 @router.delete(

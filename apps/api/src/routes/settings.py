@@ -7,6 +7,7 @@ import hashlib
 import secrets
 import logging
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -49,10 +50,11 @@ register_route("POST", "/api/settings/email", "settings.write")
 register_route("GET", "/api/settings/git", "settings.read")
 register_route("POST", "/api/settings/git", "settings.write")
 register_route("POST", "/api/settings/email/test", "settings.write")
-# B356: listing keys (names, prefixes, last use) is for admins, like creating them.
-register_route("GET", "/api/settings/api-keys", "settings.write")
-register_route("POST", "/api/settings/api-keys", "settings.write")
-register_route("DELETE", "/api/settings/api-keys/{key_id}", "settings.write")
+# B358: everyone manages their own API keys, which work only for AI apps.
+# Shared keys (no owner, X-API-Key) stay admin-only (B356), checked inside.
+register_route("GET", "/api/settings/api-keys", "users.read_self")
+register_route("POST", "/api/settings/api-keys", "users.read_self")
+register_route("DELETE", "/api/settings/api-keys/{key_id}", "users.read_self")
 register_route("GET", "/api/settings/deploy-keys", "settings.read")
 register_route("POST", "/api/settings/deploy-keys", "settings.write")
 register_route("GET", "/api/settings/deploy-keys/check", "settings.read")
@@ -404,6 +406,13 @@ async def test_email(
 
 
 # ── API keys ──────────────────────────────────────────────────────────
+#
+# B358: two kinds of key share the api_keys table.
+# * Personal (user_id set): created by anyone, for themselves. They work only
+#   for AI apps at /mcp, with the owner's AI access; X-API-Key refuses them
+#   (middleware/auth.py), so a key never reaches more than its owner's AI.
+# * Shared (user_id NULL): admin-only (settings.write), for scripts using the
+#   X-API-Key header, as before.
 
 
 def _hash_key(raw: str) -> str:
@@ -425,6 +434,20 @@ def _ensure_api_keys_table():
                 revoked_at  TIMESTAMPTZ
             )
         """)
+        cur.execute("ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE")
+
+
+def _key_caller(request: Request) -> tuple[Optional[str], bool]:
+    """(caller's user id, may manage shared keys). Without a signed-in user
+    (AUTH_REQUIRED off in local development) only shared keys exist."""
+    from ..rbac.permissions import role_has_permission
+    try:
+        me = get_me(request)
+    except HTTPException:
+        if os.environ.get("AUTH_REQUIRED", "false").lower() in ("true", "1", "yes"):
+            raise
+        return None, True
+    return str(me["id"]), role_has_permission(me.get("role") or "", "settings.write")
 
 
 @router.get(
@@ -432,27 +455,33 @@ def _ensure_api_keys_table():
     operation_id="settings.api_keys.list",
     response_model=list[ApiKeyEntry],
     response_model_exclude_none=True,
-    summary="List active API keys (no raw keys, ever)",
+    summary="List your API keys, and shared keys for admins (no raw keys, ever)",
     responses={
         401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
-        403: {"model": RBACErrorDetail, "description": "Caller lacks the settings.write permission."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the users.read_self permission."},
     },
 )
 async def list_api_keys(
     request: Request,
-    _: None = Depends(requires("settings.write")),
+    _: None = Depends(requires("users.read_self")),
 ):
-    """List all active API keys (prefix + metadata only — never the raw key)."""
+    """Your own API keys (for AI apps) and, if you may change settings, the
+    shared keys (X-API-Key). Prefix and metadata only, never the raw key."""
     _require_auth(request)
     _ensure_api_keys_table()
+    user_id, can_shared = _key_caller(request)
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        cur.execute("""
-            SELECT id, name, key_prefix, created_at, last_used_at
+        cur.execute(
+            """
+            SELECT id, name, key_prefix, created_at, last_used_at, user_id IS NULL
             FROM api_keys
-            WHERE revoked_at IS NULL
+            WHERE revoked_at IS NULL AND name NOT LIKE 'user:%%'
+              AND ((user_id IS NOT NULL AND user_id::text = %s) OR (user_id IS NULL AND %s))
             ORDER BY created_at DESC
-        """)
+            """,
+            (user_id or "", can_shared),
+        )
         rows = cur.fetchall()
     return [
         {
@@ -461,6 +490,7 @@ async def list_api_keys(
             "key_prefix": r[2],
             "created_at": r[3].isoformat() if r[3] else None,
             "last_used_at": r[4].isoformat() if r[4] else None,
+            "shared": bool(r[5]),
         }
         for r in rows
     ]
@@ -468,6 +498,7 @@ async def list_api_keys(
 
 class CreateKeyRequest(BaseModel):
     name: str
+    shared: bool = False
 
 
 @router.post(
@@ -479,19 +510,26 @@ class CreateKeyRequest(BaseModel):
     responses={
         400: {"model": ErrorDetail, "description": "Name required."},
         401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
-        403: {"model": RBACErrorDetail, "description": "Caller lacks the settings.write permission."},
+        403: {"model": RBACErrorDetail, "description": "Only admins create shared keys."},
     },
 )
 async def create_api_key(
     body: CreateKeyRequest,
     request: Request,
-    _: None = Depends(requires("settings.write")),
+    _: None = Depends(requires("users.read_self")),
 ):
-    """Generate a new API key. The raw key is returned once and never stored."""
-    admin = get_me(request)
+    """Generate a new API key. The raw key is returned once and never stored.
+    A personal key (the default) belongs to you and works for AI apps; a
+    shared key (admins only) works with the X-API-Key header. Keys don't
+    expire: revoke one to stop it."""
+    user_id, can_shared = _key_caller(request)
     _ensure_api_keys_table()
-    if not body.name.strip():
+    name = body.name.strip()[:80]
+    if not name:
         raise HTTPException(400, "Name is required")
+    shared = body.shared or user_id is None
+    if shared and not can_shared:
+        raise HTTPException(403, "Only admins can create shared keys.")
 
     raw = f"nv_{secrets.token_urlsafe(32)}"
     prefix = raw[:10]  # "nv_" + 7 chars
@@ -500,18 +538,20 @@ async def create_api_key(
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute(
-            "INSERT INTO api_keys (name, key_prefix, key_hash) VALUES (%s, %s, %s) RETURNING id, created_at",
-            (body.name.strip(), prefix, hashed),
+            "INSERT INTO api_keys (name, key_prefix, key_hash, user_id) VALUES (%s, %s, %s, %s) "
+            "RETURNING id, created_at",
+            (name, prefix, hashed, None if shared else user_id),
         )
         row = cur.fetchone()
 
-    record_activity("api_key_create", detail={"name": body.name.strip()}, user_id=admin.get("id"))
+    record_activity("api_key_create", detail={"name": name, "shared": shared}, user_id=user_id)
     return {
         "id": str(row[0]),
-        "name": body.name.strip(),
+        "name": name,
         "key_prefix": prefix,
         "key": raw,
         "created_at": row[1].isoformat() if row[1] else None,
+        "shared": shared,
         "message": "Copy this key now — it won't be shown again.",
     }
 
@@ -523,27 +563,32 @@ async def create_api_key(
     summary="Revoke an API key",
     responses={
         401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
-        403: {"model": RBACErrorDetail, "description": "Caller lacks the settings.write permission."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the users.read_self permission."},
         404: {"model": ErrorDetail, "description": "Key not found or already revoked."},
     },
 )
 async def revoke_api_key(
     key_id: str,
     request: Request,
-    _: None = Depends(requires("settings.write")),
+    _: None = Depends(requires("users.read_self")),
 ):
-    """Revoke an API key by ID."""
-    admin = get_me(request)
+    """Revoke one of your keys, or a shared key if you may change settings."""
+    user_id, can_shared = _key_caller(request)
     _ensure_api_keys_table()
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute(
-            "UPDATE api_keys SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL RETURNING id",
-            (key_id,),
+            """
+            UPDATE api_keys SET revoked_at = now()
+            WHERE id::text = %s AND revoked_at IS NULL AND name NOT LIKE 'user:%%'
+              AND ((user_id IS NOT NULL AND user_id::text = %s) OR (user_id IS NULL AND %s))
+            RETURNING id
+            """,
+            (key_id, user_id or "", can_shared),
         )
         if not cur.fetchone():
             raise HTTPException(404, "Key not found or already revoked")
-    record_activity("api_key_revoke", detail={"key_id": key_id}, user_id=admin.get("id"))
+    record_activity("api_key_revoke", detail={"key_id": key_id}, user_id=user_id)
     return {"revoked": True}
 
 
