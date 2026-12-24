@@ -35,6 +35,14 @@ RESULT_CHARS = 60_000      # about 15k tokens: rows past this are left out
 MAX_TABLES_LISTED = 500
 
 
+@dataclass(frozen=True)
+class ToolOutput:
+    """A tool result whose text for the AI differs from its structured
+    content (which apps hand to their MCP App page, not to the AI)."""
+    text: str
+    structured: dict
+
+
 class ToolError(Exception):
     """A tool failure the AI should read and act on (shown as the result)."""
 
@@ -178,10 +186,15 @@ class Rows:
 def run_sql(scope: Scope, source: Source, sql: str, *, max_rows: int,
             params: Optional[dict] = None) -> Rows:
     """Run one read query for this AI on `source`, at most `max_rows` rows."""
+    from ..ai.limits import LimitReached, query_slot
     max_rows = max(1, min(int(max_rows), MAX_ROWS))
-    if source.is_nousviz:
-        return _run_nousviz(scope, sql, max_rows, params)
-    return _run_connection(scope, source, sql, max_rows, params)
+    try:
+        with query_slot(str(scope.user.get("id") or "")):
+            if source.is_nousviz:
+                return _run_nousviz(scope, sql, max_rows, params)
+            return _run_connection(scope, source, sql, max_rows, params)
+    except LimitReached as e:
+        raise ToolError(str(e)) from None
 
 
 def _run_nousviz(scope: Scope, sql: str, max_rows: int, params: Optional[dict]) -> Rows:
@@ -206,27 +219,25 @@ def _run_nousviz(scope: Scope, sql: str, max_rows: int, params: Optional[dict]) 
 
 def _run_connection(scope: Scope, source: Source, sql: str, max_rows: int,
                     params: Optional[dict]) -> Rows:
-    from .. import user_sql
+    from .. import external_sql
     from ..ai.policy import can_query_connection
     from ..query_drivers import QueryError
-    from ..routes.query import BLOCKED_PATTERNS, EXTERNAL_BLOCKED_TABLES, _registered_capabilities_cache
-    try:
-        stmt = user_sql.check_statement(sql)
-    except user_sql.SqlRejected as e:
-        raise ToolError(str(e)) from None
-    if BLOCKED_PATTERNS.search(stmt):
-        raise ToolError("Only read queries are accepted.")
-    if EXTERNAL_BLOCKED_TABLES.search(stmt):
-        raise ToolError(f"{source.engine} system tables can't be queried.")
+    from ..routes.query import _registered_capabilities_cache
     if source.engine not in _registered_capabilities_cache():
         raise ToolError(f"{source.engine} isn't installed on this server.")
     # Picked for this AI at sign-in time is not enough: the grant may be gone.
     if not can_query_connection(scope.user, source.connection_id or ""):
         raise ToolError(f"This person may no longer query {source.name}.")
+    driver = _driver(source)
     try:
-        found = _driver(source).run(stmt, params, timeout_s=QUERY_TIMEOUT_S, max_rows=max_rows + 1)
-    except QueryError as e:
+        explain = getattr(driver, "explain_ast", None)
+        stmt = external_sql.check(source.engine, sql,
+                                  explain_ast=(lambda q: explain(q, params)) if explain else None)
+        found = driver.run(stmt, params, timeout_s=QUERY_TIMEOUT_S, max_rows=max_rows + 1)
+    except external_sql.SqlRefused as e:
         raise ToolError(str(e)) from None
+    except QueryError as e:
+        raise ToolError(external_sql.redact_paths(str(e))) from None
     columns = list(found[0].keys()) if found else []
     rows = [[r.get(c) for c in columns] for r in found[:max_rows]]
     return Rows(columns, rows, len(found) > max_rows)

@@ -223,6 +223,9 @@ def can_query_connection(user: Optional[dict], connection_id: str) -> bool:
         return False
     if is_connection_admin(user):
         return True
+    from .tokens import is_uuid
+    if not is_uuid(connection_id):
+        return False
     try:
         from ..db import get_pg_conn
         with get_pg_conn() as conn:
@@ -230,7 +233,7 @@ def can_query_connection(user: Optional[dict], connection_id: str) -> bool:
             cur.execute(
                 """
                 SELECT 1 FROM connection_grants
-                WHERE connection_id::text = %s
+                WHERE connection_id = %s::uuid
                   AND ((principal_type = 'user' AND principal = %s)
                        OR (principal_type = 'role' AND principal = %s))
                 """,

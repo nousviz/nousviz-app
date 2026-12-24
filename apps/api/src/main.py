@@ -438,9 +438,8 @@ def _check_auth_contract() -> None:
         "/api/webhooks/in/",
         "/api/oauth/callback/",  # B312 (v0.10.3): plugin OAuth callback
         "/openapi.json", "/openapi.yaml",
-        # B358: AI apps. MCP and the OAuth endpoints check their own bearer
-        # tokens; the discovery documents are public by design.
-        "/mcp", "/api/ai/oauth/token", "/api/ai/oauth/register", "/api/ai/oauth/revoke",
+        # B358: the OAuth discovery documents for AI apps are public by
+        # design. /mcp and the OAuth endpoints are exact paths (PUBLIC_EXACT).
         "/.well-known/oauth-",
     ]
 

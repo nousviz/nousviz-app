@@ -117,8 +117,42 @@ read until they reconnect.
 | `nousviz_compare` | Metrics between two date ranges, in total or per group, with the change and % change, in one query on any engine. |
 | `nousviz_list_dashboards` | The dashboards the person may open, with links, marking the ones an AI made. |
 | `nousviz_get_dashboard` | One dashboard's widgets: type, title, SQL and source. |
-| `nousviz_create_dashboard` | Saves a new dashboard for the person and returns its link. |
+| `nousviz_create_dashboard` | Saves a new dashboard for the person and returns its link. Apps that draw charts show it in the chat. |
 | `nousviz_update_dashboard` | Renames, rewrites or adds widgets to a dashboard an AI made. |
+| `nousviz_show_chart` | Shows one KPI, line, bar or stacked bar chart or table in the chat, with a link that opens it in NousViz. Saves no dashboard. |
+
+### Charts in chat
+
+Ask for a chart ("chart paid revenue per day this month") and the AI calls
+`nousviz_show_chart`.
+
+- **Apps that draw charts** show it in the conversation: Claude on the web
+  and desktop, ChatGPT, VS Code with Copilot, Microsoft 365 Copilot, Goose
+  and other apps that support MCP Apps. The chart has a table view, a hover
+  readout, **Open in NousViz**, and **Save to a dashboard** where the app
+  lets it call NousViz.
+- **Dashboards too.** When the AI creates a dashboard, or replaces or adds
+  widgets, apps that draw charts show it in the chat at once: KPIs side by
+  side, then each chart and table, with **Open in NousViz**. Nobody needs
+  to ask for a chart. Other apps get the dashboard's link.
+- **Every other app** gets the data as text and a link to the chart in
+  NousViz, such as `https://nousviz.example.com/charts/aB3dE5gH7jK`. This
+  covers terminal tools (Claude Code, Codex, Gemini CLI) and automation
+  tools (n8n, Zapier).
+- **A server on a LAN**, such as a NUC, can't be reached by cloud apps, so
+  they can't draw its charts. Coding tools on the same network still connect
+  and give the link, which opens the chart in NousViz.
+
+Chart links:
+
+- open only for the person the chart was made for, and only while they are
+  signed in to NousViz;
+- run the SQL again when opened, with that person's current data and
+  permissions. The link stores what to draw, never the data;
+- last 90 days.
+
+To keep a chart, save it to a dashboard: with the button, or by asking the
+AI.
 
 ### Dashboards made by AI
 
@@ -163,12 +197,17 @@ Every tool call is written to **System → Logs**. Choose the source **ai**.
 
 | Limit | Value |
 |-------|-------|
-| Tool calls per connected app | 60 a minute (`NOUSVIZ_MCP_CALLS_PER_MINUTE`), counted in each API worker |
+| Tool calls per connected app | 60 a minute (`NOUSVIZ_MCP_CALLS_PER_MINUTE`), counted across all API workers |
+| Queries running at once per person | 3 (`NOUSVIZ_MCP_CONCURRENT_QUERIES`) |
+| Failed sign-ins per address | 30 a minute, then 429 for a minute |
+| App registrations | 20 a day per address, 500 a day in all |
 | Rows per query | 100 by default, 1,000 at most |
 | Rows per comparison | 20 groups by default, 200 at most |
 | Query time | 30 seconds |
 | Result size | About 60,000 characters. Text over 500 characters in a cell is cut, with a note saying what was left out |
 | Widgets per AI dashboard | 24 |
+| Rows per chart in chat | 500 drawn; the AI reads the first 30 |
+| Chart links | 90 days |
 
 ---
 
@@ -182,6 +221,15 @@ use it** until a superadmin turns AI on for them.
 | `NOUSVIZ_MCP` | `on` | `off` removes the MCP server entirely. |
 | `NOUSVIZ_BASE_URL` | first non-localhost `CORS_ORIGINS` entry | The address AI apps use: `NOUSVIZ_BASE_URL/mcp`. Set it to the public https address if Claude or ChatGPT should connect. |
 | `NOUSVIZ_MCP_CALLS_PER_MINUTE` | `60` | Tool calls each connected app may make per minute. |
+| `NOUSVIZ_MCP_CONCURRENT_QUERIES` | `3` | AI queries one person's apps may run at the same time. |
+
+Migrations `089_ai_charts.sql` (chart links) and `090_ai_limits.sql`
+(limits shared by all API workers) run with the others
+(`scripts/update.sh`). Until 090 runs, each worker counts limits on its own.
+
+The nginx configs in `infra/` limit requests per address to `/mcp` and the
+OAuth endpoints. After an update, copy the config to nginx again (see the
+top of `infra/nginx.conf`) and reload nginx.
 
 ### The `nousviz_ai` database role
 
@@ -229,6 +277,12 @@ Encrypt for servers with a public domain (`scripts/ssl-setup.sh`).
 | *"permission denied for table …"* | The table or a column is hidden from AI by the plugin, or the plugin isn't picked for you. `nousviz_describe_table` lists what is visible. |
 | *"AI apps may change only dashboards they made…"* | The dashboard was made by a person, or someone saved it in the builder. Ask for a new dashboard instead. |
 | *"Too many tool calls…"* | More than 60 tool calls in a minute from one app. Wait a minute. |
+| *"This person already has 3 AI queries running"* | Several apps or chats are querying at once. Wait for one to finish; queries that aggregate in SQL finish sooner. |
+| *"The table function url() isn't accepted"* (or `file()`, `remote()`, `s3()`…) | ClickHouse SQL may read only the connection's tables. Table functions that reach other servers or files are refused. |
+| *"SETTINGS clauses aren't accepted"* | NousViz sets the row and time limits on ClickHouse queries; a query can't change them. |
+| HTTP 429 from `/mcp` | Too many failed sign-ins from the address, or too many requests per second. Wait a minute. |
+| A chart comes with *"No link this time"* | The chart link couldn't be saved; migration `089_ai_charts.sql` hasn't run. The chart still shows in apps that draw charts. Run the migrations (`scripts/update.sh` does). |
+| A chart link says *"Chart not found"* | The link was made for someone else, or is over 90 days old. Ask the AI for the chart again. |
 | Plugin data fails with *"…needs to apply migration 088_ai_query_role.sql"* | The `nousviz_ai` role doesn't exist yet. See [Server setup](#server-setup). |
 
 For how this is secured, see [Security Model → AI apps](security-model.md#ai-apps-mcp).

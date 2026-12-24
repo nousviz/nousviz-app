@@ -101,6 +101,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - The consent screen says when the app will be able to create dashboards.
     A new `dashboards` sign-in scope allows it, and API keys have it. Apps
     connected before this change only read until they connect again.
+- **Charts in chat.** A new MCP tool, `nousviz_show_chart`, shows a KPI,
+  line, bar or stacked bar chart, or a table, from plugin data or a MySQL /
+  ClickHouse connection.
+  - Apps that support MCP Apps (Claude, ChatGPT, VS Code and others) draw it
+    in the conversation, in light or dark. It has a table view, a hover
+    readout, Open in NousViz, and Save to a dashboard.
+  - Every call also returns the data as text and a link, `/charts/<id>`,
+    that opens the chart in NousViz. This is how terminal tools such as
+    Claude Code show it, and how a server on a LAN is reached, since cloud
+    apps can't reach it to draw the chart.
+  - The link opens only for the person it was made for. It reruns the SQL
+    with their current data and permissions, and lasts 90 days.
+  - Dashboards show in the chat too: when the AI creates a dashboard, or
+    replaces or adds widgets, apps that draw charts show its KPIs, charts
+    and tables at once, with Open in NousViz. The AI's own answer stays
+    short; the data goes only to the app.
+  - Deploy: migration `089_ai_charts.sql`.
 
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
@@ -325,6 +342,44 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **ClickHouse SQL can no longer reach other servers or files.** Table
+  functions such as `url()`, `file()`, `remote()` and `s3()` let a query
+  fetch any address from the ClickHouse server, with table data inside
+  the address, so data could be sent out. ClickHouse now parses each query
+  first (`EXPLAIN AST`, which runs nothing), and only plain SELECTs with
+  harmless table functions (`numbers`, `values`, …) run. Quoted system
+  tables (`"system"."query_log"`) and SETTINGS clauses, which could lift
+  NousViz's limits, are refused too. Applies to the query page,
+  dashboards and AI apps.
+- **MySQL SQL can't hold locks or change its own limits.** Locking reads
+  (`FOR UPDATE`), `GET_LOCK`, optimizer hints, `/*! */` comments, file
+  access and `INTO` variables are refused.
+- **One query can't fill the API's memory.** MySQL results are streamed
+  and stop at the row limit; ClickHouse answers over 64 MB fail with a
+  message to aggregate. `/api/query` now runs MySQL and ClickHouse queries
+  in a worker thread, so a slow one no longer holds up the API's other
+  requests.
+- **AI limits are shared by every API worker.** Tool calls per app are
+  counted in Postgres, and one person's apps may run at most 3 queries at
+  once (`NOUSVIZ_MCP_CONCURRENT_QUERIES`). Failed sign-ins are limited per
+  address, app registrations to 20 a day per address, and the nginx
+  configs limit requests per address to `/mcp` and the OAuth endpoints.
+  Deploy: migration `090_ai_limits.sql`, and copy the nginx config again.
+- **Sign-in tokens can't be used twice at once.** A refresh token or
+  sign-in code used by two requests at the same moment now succeeds once.
+- **The app metadata fetch can't be pointed at the server's network** by
+  a DNS name that answers differently the second time.
+- **Web-app pages can't be framed by other sites** (clickjacking). nginx
+  dropped the X-Frame-Options and CSP headers on every page, because the
+  index.html block set its own headers. Embed pages stay frameable. The
+  HTTPS config's HSTS header now reaches the pages too.
+- **AI dashboards:** an AI edit no longer overwrites a save made in the
+  builder at the same moment, and people given a dashboard by an explicit
+  grant now see it from AI apps too (the check used the dashboard's id
+  where grants use its slug). Listing dashboards is one query.
+- Old AI tokens, chart links and limit counters are deleted daily by the
+  retention worker. `/mcp` and the OAuth endpoints are public at their
+  exact paths only.
 - **SQL typed in NousViz can no longer read the database's statistics.**
   The `pg_stats` views keep sample values of every column (most common
   values, histograms), so a person limited to some plugins could read

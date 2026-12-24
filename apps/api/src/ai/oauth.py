@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import ipaddress
 import json
 import logging
 import re
 import secrets
 import socket
+import ssl
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -175,18 +177,54 @@ def register_client(cur, body: dict) -> dict:
     }
 
 
-def _public_address(host: str) -> bool:
-    """Every address `host` resolves to is a public one (no SSRF into the
-    server's own network)."""
+def _public_ip(host: str, port: int = 443) -> Optional[str]:
+    """An address of `host` to connect to, if every address it resolves to
+    is a public one (no SSRF into the server's own network); else None."""
     try:
-        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except OSError:
-        return False
+        return None
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if not ip.is_global or ip.is_multicast:
-            return False
-    return bool(infos)
+            return None
+    return infos[0][4][0] if infos else None
+
+
+def _public_address(host: str) -> bool:
+    return _public_ip(host) is not None
+
+
+class _PinnedHTTPS(http.client.HTTPSConnection):
+    """https to `host`, connecting to the address that was checked. Looking
+    the name up again to connect would let a DNS server answer with an
+    internal address the second time (DNS rebinding)."""
+
+    def __init__(self, host: str, ip: str, port: int, timeout: float):
+        super().__init__(host, port, timeout=timeout, context=ssl.create_default_context())
+        self._ip = ip
+
+    def connect(self):
+        sock = socket.create_connection((self._ip, self.port), self.timeout)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+def _pinned_get(url: str, timeout: float = 5) -> bytes:
+    parts = urllib.parse.urlsplit(url)
+    port = parts.port or 443
+    ip = _public_ip(parts.hostname, port)
+    if ip is None:
+        raise OAuthError("invalid_client", "client_id URL does not resolve to a public address.")
+    conn = _PinnedHTTPS(parts.hostname, ip, port, timeout)
+    try:
+        path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        conn.request("GET", path, headers={"Accept": "application/json", "User-Agent": "NousViz"})
+        res = conn.getresponse()
+        if res.status != 200:   # redirects are not followed
+            raise OAuthError("invalid_client", f"The app's metadata answered HTTP {res.status}.")
+        return res.read(CIMD_MAX_BYTES + 1)
+    finally:
+        conn.close()
 
 
 def fetch_client_metadata(url: str, *, opener=None) -> dict:
@@ -195,18 +233,13 @@ def fetch_client_metadata(url: str, *, opener=None) -> dict:
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https" or not parts.hostname or parts.fragment or parts.username or parts.password:
         raise OAuthError("invalid_client", "client_id URL must be a plain https URL.")
-    if opener is None:
-        if not _public_address(parts.hostname):
-            raise OAuthError("invalid_client", "client_id URL does not resolve to a public address.")
-
-        class _NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, *a, **k):  # noqa: D401
-                return None
-        opener = urllib.request.build_opener(_NoRedirect).open
     try:
-        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "NousViz"})
-        with opener(req, timeout=5) as res:
-            raw = res.read(CIMD_MAX_BYTES + 1)
+        if opener is None:
+            raw = _pinned_get(url)
+        else:   # tests
+            req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "NousViz"})
+            with opener(req, timeout=5) as res:
+                raw = res.read(CIMD_MAX_BYTES + 1)
     except OAuthError:
         raise
     except Exception as e:  # noqa: BLE001
@@ -335,16 +368,15 @@ def exchange_code(cur, form: dict) -> dict:
         raise OAuthError("invalid_grant", "Unknown or expired code.")
     client_id, user_id, redirect_uri, challenge, scopes, expired, used_at, client_name, active = row
     if used_at is not None:
-        # A code used twice was intercepted: end what the first use created.
-        cur.execute(
-            "SELECT id::text FROM ai_oauth_grants WHERE user_id::text = %s AND client_id = %s AND revoked_at IS NULL",
-            (user_id, client_id),
-        )
-        from .tokens import revoke_grant
-        for (gid,) in cur.fetchall():
-            revoke_grant(cur, gid, None)
+        _revoke_app_grants(cur, user_id, client_id)
         raise OAuthError("invalid_grant", "This code was already used.")
-    cur.execute("UPDATE ai_oauth_codes SET used_at = now() WHERE code_hash = %s", (hash_token(code),))
+    # Claim the code in one step: of two requests using it at once, only one
+    # goes on; the other is treated as a second use.
+    cur.execute("UPDATE ai_oauth_codes SET used_at = now() WHERE code_hash = %s AND used_at IS NULL "
+                "RETURNING code_hash", (hash_token(code),))
+    if cur.fetchone() is None:
+        _revoke_app_grants(cur, user_id, client_id)
+        raise OAuthError("invalid_grant", "This code was already used.")
     if expired or not active:
         raise OAuthError("invalid_grant", "Unknown or expired code.")
     if form.get("client_id") != client_id:
@@ -355,6 +387,15 @@ def exchange_code(cur, form: dict) -> dict:
         raise OAuthError("invalid_grant", "PKCE verification failed.")
     return create_oauth_grant(cur, user_id=user_id, client_id=client_id, client_name=client_name,
                               scopes=list(scopes))
+
+
+def _revoke_app_grants(cur, user_id: str, client_id: str) -> None:
+    """A code used twice was intercepted: end what the first use created."""
+    from .tokens import revoke_grant
+    cur.execute("SELECT id::text FROM ai_oauth_grants WHERE user_id = %s::uuid AND client_id = %s "
+                "AND revoked_at IS NULL", (user_id, client_id))
+    for (gid,) in cur.fetchall():
+        revoke_grant(cur, gid, None)
 
 
 def cleanup(cur) -> None:

@@ -127,3 +127,19 @@ class ConnectionGrantsResponse(BaseModel):
 
 class ConnectionGrantsRequest(BaseModel):
     grants: list[ConnectionGrant]
+
+
+class AiChartResponse(BaseModel):
+    """A chart an AI app showed this person (nousviz_show_chart): what to
+    draw. The SQL runs again, as the viewer, when the page opens."""
+    id: str
+    title: str
+    type: str
+    sql: str
+    connection_id: Optional[str] = None
+    db_engine: Optional[str] = None
+    x: Optional[str] = None
+    y: Optional[list[str]] = None
+    format: Optional[str] = None
+    client_name: Optional[str] = None
+    created_at: Optional[str] = None

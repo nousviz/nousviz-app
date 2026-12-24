@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NousViz chart</title>
+<!--
+  MCP App page for nousviz_show_chart (served as ui://nousviz/chart).
+  Self-contained: no external scripts, styles or requests (the MCP Apps
+  default CSP allows none). Talks to the host app over postMessage
+  JSON-RPC (ui/initialize, ui/notifications/tool-result, ui/open-link,
+  tools/call). Data is only ever written with textContent, never as HTML.
+  Colors: the dataviz reference palette (validated light and dark slots).
+-->
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+    --surface: #ffffff; --raised: #f9f9f9; --ring: rgba(11,11,11,0.10);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+    --error: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+      --surface: #191919; --raised: #0b0b0b; --ring: rgba(255,255,255,0.10);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+      --error: #f97066;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --surface: #191919; --raised: #0b0b0b; --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --error: #f97066;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); padding: 14px 16px 12px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 14px; font-weight: 600; margin: 0; }
+  .sub { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  button, .linkbtn { font: inherit; font-size: 12px; color: var(--ink); background: transparent; border: 1px solid var(--ring);
+    border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: var(--raised); }
+  button[aria-pressed="true"] { background: var(--raised); font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 2px; color: var(--ink-2); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  #view, .view { position: relative; margin-top: 8px; }
+  .kpis { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 12px; }
+  .kpi-card .kpi { font-size: 24px; margin: 2px 0 0; }
+  .dash-card { border-top: 1px solid var(--grid); padding-top: 10px; margin-top: 12px; }
+  h2.dash-heading { font-size: 13px; font-weight: 600; margin: 16px 0 0; }
+  h3 { font-size: 12.5px; font-weight: 600; margin: 0; }
+  .dash-text { color: var(--ink-2); font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+  svg { display: block; overflow: visible; }
+  svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; fill: var(--ink-2); }
+  .kpi { font-size: 40px; font-weight: 600; letter-spacing: -0.01em; margin: 6px 0 2px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring);
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; z-index: 2; }
+  .tip b { display: block; font-weight: 600; margin-bottom: 2px; }
+  .tip div { display: flex; align-items: center; gap: 6px; }
+  .tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .tip em { font-style: normal; margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--ink-2); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { max-height: 360px; overflow: auto; }
+  .note { color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+  .status { font-size: 12px; margin-top: 8px; color: var(--ink-2); }
+  .status.err { color: var(--error); }
+  .status a { color: inherit; }
+  .url { word-break: break-all; color: var(--ink-2); font-size: 11px; margin-top: 6px; user-select: all; }
+</style>
+</head>
+<body>
+<div id="app"><div class="sub">Loading the chart…</div></div>
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var SERIES = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7", "--s8"];
+  var CHARTS = { line_chart: 1, bar_chart: 1, stacked_bar_chart: 1 };
+  var app = document.getElementById("app");
+  var state = null, dash = null, hostCaps = {}, showTable = false, lastWidth = 0;
+
+  // ── JSON-RPC with the host ────────────────────────────────────────────
+  var pending = {}, nextId = 1;
+  function send(msg) { window.parent.postMessage(msg, "*"); }
+  function request(method, params) {
+    var id = nextId++;
+    send({ jsonrpc: "2.0", id: id, method: method, params: params || {} });
+    return new Promise(function (resolve, reject) {
+      pending[id] = { resolve: resolve, reject: reject };
+      setTimeout(function () { if (pending[id]) { delete pending[id]; reject(new Error("No answer from the app.")); } }, 60000);
+    });
+  }
+  function notify(method, params) { send({ jsonrpc: "2.0", method: method, params: params || {} }); }
+  function reply(id, result) { send({ jsonrpc: "2.0", id: id, result: result || {} }); }
+
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent) return;
+    var m = event.data;
+    if (!m || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id !== undefined && pending[m.id]) {
+      var p = pending[m.id]; delete pending[m.id];
+      if (m.error) p.reject(new Error(m.error.message || "Error")); else p.resolve(m.result);
+      return;
+    }
+    switch (m.method) {
+      case "ui/notifications/tool-result": onResult(m.params); break;
+      case "ui/notifications/host-context-changed": applyContext(m.params); break;
+      case "ui/notifications/tool-cancelled": message("The chart was cancelled."); break;
+      case "ui/resource-teardown": if (m.id !== undefined) reply(m.id); break;
+      case "ping": if (m.id !== undefined) reply(m.id); break;
+      default:
+        if (m.id !== undefined && m.method) send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+    }
+  });
+
+  function applyContext(ctx) {
+    if (!ctx) return;
+    if (ctx.theme === "dark" || ctx.theme === "light") document.documentElement.setAttribute("data-theme", ctx.theme);
+  }
+
+  request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "NousViz chart", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline"] }
+  }).then(function (r) {
+    hostCaps = (r && r.hostCapabilities) || {};
+    applyContext(r && r.hostContext);
+  }).catch(function () {}).then(function () { notify("ui/notifications/initialized"); });
+
+  // ── Helpers ───────────────────────────────────────────────────────────
+  function el(tag, attrs, text) {
+    var n = document.createElement(tag);
+    for (var k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function svg(tag, attrs, text) {
+    var n = document.createElementNS(SVGNS, tag);
+    for (var k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function color(i) { return "var(" + SERIES[i] + ")"; }
+  function num(v) {
+    if (v === null || v === undefined || v === "" || typeof v === "boolean") return NaN;
+    var n = typeof v === "number" ? v : Number(v);
+    return isFinite(n) ? n : NaN;
+  }
+  function fmt(v, format) {
+    var n = num(v);
+    if (isNaN(n)) return v === null || v === undefined ? "–" : String(v);
+    if (format === "percent") return n.toFixed(1) + "%";
+    if (format === "currency") return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return n.toLocaleString();
+  }
+  function compact(n) {
+    var a = Math.abs(n), s = n < 0 ? "-" : "";
+    if (a >= 1e9) return s + +(a / 1e9).toFixed(1) + "B";
+    if (a >= 1e6) return s + +(a / 1e6).toFixed(1) + "M";
+    if (a >= 1e3) return s + +(a / 1e3).toFixed(1) + "K";
+    return s + +a.toFixed(2);
+  }
+  function label(v) {
+    if (v === null || v === undefined) return "–";
+    var s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}[T ]00:00(:00)?/.test(s)) s = s.slice(0, 10);
+    return s.length > 14 ? s.slice(0, 13) + "…" : s;
+  }
+  function niceTicks(lo, hi, count) {
+    if (lo === hi) { hi = lo === 0 ? 1 : lo + Math.abs(lo); }
+    var raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), step;
+    var f = raw / mag;
+    step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+    var start = Math.floor(lo / step) * step, end = Math.ceil(hi / step) * step, out = [];
+    for (var t = start; t <= end + step / 2; t += step) out.push(+t.toFixed(10));
+    return out;
+  }
+  function message(text, isError) {
+    app.textContent = "";
+    app.appendChild(el("div", { class: isError ? "status err" : "sub" }, text));
+    report();
+  }
+
+  // ── Result ────────────────────────────────────────────────────────────
+  function onResult(res) {
+    var sc = res && res.structuredContent;
+    if (sc && sc.dashboard && sc.dashboard.items) {   // a dashboard just saved
+      dash = sc.dashboard; state = null;
+      renderDashboard();
+      return;
+    }
+    if (!sc || !sc.columns) {
+      var t = res && res.content && res.content.filter(function (c) { return c.type === "text"; })[0];
+      message(t ? t.text : "No chart data.", !!(res && res.isError));
+      return;
+    }
+    state = sc;
+    showTable = sc.type === "table";
+    render();
+  }
+
+  function render() {
+    var s = state;
+    app.textContent = "";
+    var head = el("header");
+    var titles = el("div");
+    titles.appendChild(el("h1", {}, s.title || "Chart"));
+    var sub = s.row_count + (s.row_count === 1 ? " row" : " rows") + (s.truncated ? " (first rows only)" : "");
+    titles.appendChild(el("div", { class: "sub" }, s.type === "kpi" ? "" : sub));
+    head.appendChild(titles);
+    var tools = el("div", { class: "tools" });
+    if (CHARTS[s.type]) {
+      var bChart = el("button", { type: "button", "aria-pressed": String(!showTable) }, "Chart");
+      var bTable = el("button", { type: "button", "aria-pressed": String(showTable) }, "Table");
+      bChart.onclick = function () { showTable = false; render(); };
+      bTable.onclick = function () { showTable = true; render(); };
+      tools.appendChild(bChart); tools.appendChild(bTable);
+    }
+    if (s.url) {
+      var bOpen = el("button", { type: "button" }, "Open in NousViz");
+      bOpen.onclick = function () { openLink(s.url); };
+      tools.appendChild(bOpen);
+    }
+    if (s.widget && hostCaps.serverTools) {
+      var bSave = el("button", { type: "button" }, "Save to a dashboard");
+      bSave.onclick = function () { save(bSave); };
+      tools.appendChild(bSave);
+    }
+    head.appendChild(tools);
+    app.appendChild(head);
+
+    var view = el("div", { id: "view" });
+    app.appendChild(view);
+    if (s.type === "kpi") drawKpi(view);
+    else if (showTable || !CHARTS[s.type]) drawTable(view);
+    else drawChart(view);
+    if (s.note) app.appendChild(el("div", { class: "note" }, s.note));
+    app.appendChild(el("div", { class: "status", id: "status", role: "status" }));
+    report();
+  }
+
+  // ── A dashboard: its widgets in order, KPIs side by side ──────────────
+  function renderDashboard() {
+    var d = dash;
+    app.textContent = "";
+    var head = el("header"), titles = el("div");
+    titles.appendChild(el("h1", {}, d.name || "Dashboard"));
+    var sub = "Saved in NousViz · " + d.total + (d.total === 1 ? " widget" : " widgets");
+    if (d.total > d.items.length) sub += " · the " + d.items.length + " just added";
+    titles.appendChild(el("div", { class: "sub" }, sub));
+    head.appendChild(titles);
+    var tools = el("div", { class: "tools" });
+    if (d.url) {
+      var bOpen = el("button", { type: "button" }, "Open in NousViz");
+      bOpen.onclick = function () { openLink(d.url); };
+      tools.appendChild(bOpen);
+    }
+    head.appendChild(tools);
+    app.appendChild(head);
+
+    var kpiRow = null;
+    d.items.forEach(function (it) {
+      var missing = it.left_out || !it.columns;
+      if (it.type === "kpi") {
+        if (!kpiRow) { kpiRow = el("div", { class: "kpis" }); app.appendChild(kpiRow); }
+        var tile = el("div", { class: "kpi-card" });
+        tile.appendChild(el("div", { class: "sub" }, it.title || ""));
+        kpiRow.appendChild(tile);
+        if (missing) tile.appendChild(el("div", { class: "kpi" }, "–"));
+        else drawWith(it, function () { drawKpi(tile); });
+        return;
+      }
+      kpiRow = null;
+      if (it.type === "heading") { app.appendChild(el("h2", { class: "dash-heading" }, it.text || "")); return; }
+      if (it.type === "text") { app.appendChild(el("div", { class: "dash-text" }, it.text || "")); return; }
+      var card = el("section", { class: "dash-card" });
+      card.appendChild(el("h3", {}, it.title || ""));
+      var view = el("div", { class: "view" });
+      card.appendChild(view);
+      app.appendChild(card);
+      if (missing) { view.appendChild(el("div", { class: "note" }, "Open the dashboard in NousViz to see this one.")); return; }
+      var item = {};
+      for (var k in it) item[k] = it[k];
+      item.height = 200; item.tableRows = 8;
+      drawWith(item, function () { if (CHARTS[item.type]) drawChart(view); else drawTable(view); });
+    });
+    app.appendChild(el("div", { class: "status", id: "status", role: "status" }));
+    lastWidth = app.clientWidth;
+    report();
+  }
+
+  // The draw functions read `state`: point it at one widget while it draws.
+  function drawWith(item, draw) {
+    var keep = state;
+    state = item;
+    try { draw(); } finally { state = keep; }
+  }
+
+  function col(name) { return state.columns.indexOf(name); }
+
+  function drawKpi(view) {
+    var i = col("value"), row = state.rows[0];
+    view.appendChild(el("div", { class: "kpi" }, row && i >= 0 ? fmt(row[i], state.format) : "–"));
+  }
+
+  function drawTable(view) {
+    var limit = state.tableRows || 100;
+    var wrap = el("div", { class: "scroll" }), table = el("table"), cols = state.columns, rows = state.rows.slice(0, limit);
+    var numeric = cols.map(function (_, j) { return rows.length > 0 && rows.every(function (r) { return r[j] === null || !isNaN(num(r[j])); }); });
+    var tr = el("tr");
+    cols.forEach(function (c, j) { tr.appendChild(el("th", numeric[j] ? { class: "num" } : {}, c)); });
+    var thead = el("thead"); thead.appendChild(tr); table.appendChild(thead);
+    var tbody = el("tbody");
+    rows.forEach(function (r) {
+      var row = el("tr");
+      r.forEach(function (v, j) { row.appendChild(el("td", numeric[j] ? { class: "num" } : {}, numeric[j] ? fmt(v) : (v === null ? "–" : String(v)))); });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody); wrap.appendChild(table); view.appendChild(wrap);
+    if (state.rows.length > limit) view.appendChild(el("div", { class: "note" }, "Showing the first " + limit + " of " + state.rows.length + " rows."));
+  }
+
+  function drawChart(view) {
+    var s = state, xi = col(s.x), ys = (s.y || []).slice(0, 8);
+    var yi = ys.map(col);
+    if (xi < 0 || !ys.length) { drawTable(view); return; }
+    var rows = s.rows, n = rows.length, stacked = s.type === "stacked_bar_chart", bars = s.type !== "line_chart";
+    var values = rows.map(function (r) { return yi.map(function (j) { return num(r[j]); }); });
+
+    if (ys.length > 1) {
+      var legend = el("div", { class: "legend" });
+      ys.forEach(function (name, k) {
+        var item = el("span"), sw = el("i"); sw.style.background = color(k);
+        item.appendChild(sw); item.appendChild(document.createTextNode(name)); legend.appendChild(item);
+      });
+      view.appendChild(legend);
+    }
+    if ((s.y || []).length > 8) view.appendChild(el("div", { class: "note" }, "Only the first 8 series are drawn; the table has all."));
+
+    var lo = 0, hi = 0, any = false;
+    values.forEach(function (vs) {
+      if (stacked) {
+        var pos = 0, neg = 0;
+        vs.forEach(function (v) { if (!isNaN(v)) { if (v >= 0) pos += v; else neg += v; any = true; } });
+        hi = Math.max(hi, pos); lo = Math.min(lo, neg);
+      } else vs.forEach(function (v) { if (!isNaN(v)) { if (!any && !bars) { lo = hi = v; } any = true; hi = Math.max(hi, v); lo = Math.min(lo, v); } });
+    });
+    if (!bars && lo > 0) lo = 0;
+    var ticks = niceTicks(lo, hi, 4), y0 = ticks[0], y1 = ticks[ticks.length - 1];
+
+    var width = Math.max(280, view.clientWidth || app.clientWidth || 560); lastWidth = width;
+    var endLabels = !bars && ys.length > 1 && ys.length <= 4;
+    var left = Math.max.apply(null, ticks.map(function (t) { return compact(t).length; })) * 7 + 10;
+    var M = { top: 8, right: endLabels ? 84 : 12, bottom: 26, left: left }, H = s.height || 240;
+    var pw = width - M.left - M.right, ph = H - M.top - M.bottom;
+    function Y(v) { return M.top + ph - (v - y0) / (y1 - y0) * ph; }
+    var band = pw / Math.max(n, 1);
+    function X(i) { return bars ? M.left + band * i + band / 2 : M.left + (n > 1 ? pw * i / (n - 1) : pw / 2); }
+
+    var root = svg("svg", { width: width, height: H, role: "img", "aria-label": s.title || "Chart" });
+    ticks.forEach(function (t) {
+      var yy = Y(t);
+      root.appendChild(svg("line", { x1: M.left, x2: M.left + pw, y1: yy, y2: yy, stroke: t === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }));
+      root.appendChild(svg("text", { x: M.left - 8, y: yy + 4, "text-anchor": "end" }, compact(t)));
+    });
+    // x labels: as many as fit without touching, none past the plot's ends
+    var labelW = Math.max.apply(null, rows.map(function (r) { return label(r[xi]).length; }).concat([1])) * 6.4 + 16;
+    var stepPx = bars ? band : pw / Math.max(n - 1, 1);
+    var every = Math.max(1, Math.ceil(labelW / Math.max(stepPx, 1)));
+    var prevRight = -Infinity, maxRight = M.left + pw + M.right;
+    for (var i = 0; i < n; i += every) {
+      var text = label(rows[i][xi]), tw = text.length * 6.4, lx = X(i), anchor = "middle", lft = lx - tw / 2;
+      if (lft < M.left - 4) { anchor = "start"; lft = lx; }
+      if (lft < prevRight + 8 || lft + tw > maxRight) continue;
+      prevRight = lft + tw;
+      root.appendChild(svg("text", { x: lx, y: H - 8, "text-anchor": anchor }, text));
+    }
+
+    if (bars) drawBars(root, values, n, band, ys.length, stacked, X, Y);
+    else drawLines(root, values, ys, X, Y, endLabels, M, pw, ph);
+
+    // Hover: one target over the plot; the nearest x shows every series.
+    var tip = el("div", { class: "tip" }); tip.style.display = "none";
+    var cross = svg("line", { y1: M.top, y2: M.top + ph, stroke: "var(--ink-2)", "stroke-width": 1, visibility: "hidden" });
+    var dots = svg("g", { visibility: "hidden" });
+    root.appendChild(cross); root.appendChild(dots);
+    var hit = svg("rect", { x: M.left, y: M.top, width: pw, height: ph, fill: "transparent" });
+    root.appendChild(hit);
+    hit.addEventListener("pointermove", function (e) {
+      var box = root.getBoundingClientRect(), px = e.clientX - box.left;
+      var idx = bars ? Math.floor((px - M.left) / band) : Math.round((px - M.left) / (pw / Math.max(n - 1, 1)));
+      idx = Math.max(0, Math.min(n - 1, idx));
+      var cx = X(idx);
+      if (!bars) {
+        cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+        dots.textContent = "";
+        values[idx].forEach(function (v, k) {
+          if (!isNaN(v)) dots.appendChild(svg("circle", { cx: cx, cy: Y(v), r: 4, fill: color(k), stroke: "var(--surface)", "stroke-width": 2 }));
+        });
+        dots.setAttribute("visibility", "visible");
+      }
+      tip.textContent = "";
+      tip.appendChild(el("b", {}, String(rows[idx][xi] === null ? "–" : rows[idx][xi])));
+      ys.forEach(function (name, k) {
+        var line = el("div"), sw = el("i"); sw.style.background = color(k);
+        line.appendChild(sw); line.appendChild(document.createTextNode(name));
+        line.appendChild(el("em", {}, fmt(values[idx][k])));
+        tip.appendChild(line);
+      });
+      tip.style.display = "block";
+      var tx = cx + 12, tw = tip.offsetWidth;
+      if (tx + tw > width) tx = cx - tw - 12;
+      tip.style.left = Math.max(0, tx) + "px";
+      tip.style.top = (e.clientY - box.top + (ys.length > 1 ? 34 : 6)) + "px";
+    });
+    hit.addEventListener("pointerleave", function () {
+      tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.setAttribute("visibility", "hidden");
+    });
+    view.appendChild(root);
+    view.appendChild(tip);
+  }
+
+  // Bar with a 4px rounded data end; the baseline end stays square.
+  function barPath(x, w, yBase, yEnd, r) {
+    var h = Math.abs(yBase - yEnd); r = Math.min(r, w / 2, h);
+    if (h < 0.5) return "";
+    if (yEnd < yBase) {
+      return "M" + x + "," + yBase + "V" + (yEnd + r) + "Q" + x + "," + yEnd + " " + (x + r) + "," + yEnd +
+        "H" + (x + w - r) + "Q" + (x + w) + "," + yEnd + " " + (x + w) + "," + (yEnd + r) + "V" + yBase + "Z";
+    }
+    return "M" + x + "," + yBase + "V" + (yEnd - r) + "Q" + x + "," + yEnd + " " + (x + r) + "," + yEnd +
+      "H" + (x + w - r) + "Q" + (x + w) + "," + yEnd + " " + (x + w) + "," + (yEnd - r) + "V" + yBase + "Z";
+  }
+
+  function drawBars(root, values, n, band, k, stacked, X, Y) {
+    var gap = 2, outer = Math.min(band * 0.7, 64);
+    var g = svg("g");
+    for (var i = 0; i < n; i++) {
+      var cx = X(i);
+      if (stacked) {
+        var w = Math.max(1, outer), x = cx - w / 2, pos = 0, neg = 0, segs = [];
+        values[i].forEach(function (v, s) { if (!isNaN(v) && v !== 0) segs.push([s, v]); });
+        var lastPos = -1, lastNeg = -1;
+        segs.forEach(function (sv, idx) { if (sv[1] > 0) lastPos = idx; else lastNeg = idx; });
+        segs.forEach(function (sv, idx) {
+          var v = sv[1], from, to;
+          if (v > 0) { from = pos; to = pos + v; pos = to; } else { from = neg; to = neg + v; neg = to; }
+          var yb = Y(from), ye = Y(to);
+          // 2px surface gap between stacked segments
+          if (from !== 0) yb += v > 0 ? -gap / 2 : gap / 2;
+          var end = idx === (v > 0 ? lastPos : lastNeg);
+          if (!end) ye += v > 0 ? gap / 2 : -gap / 2;
+          var d = barPath(x, w, yb, ye, end ? 4 : 0);
+          if (d) g.appendChild(svg("path", { d: d, fill: color(sv[0]) }));
+        });
+      } else {
+        var each = Math.max(1, (outer - gap * (k - 1)) / k), x0 = cx - outer / 2;
+        values[i].forEach(function (v, s) {
+          if (isNaN(v)) return;
+          var d = barPath(x0 + s * (each + gap), each, Y(0), Y(v), 4);
+          if (d) g.appendChild(svg("path", { d: d, fill: color(s) }));
+        });
+      }
+    }
+    root.appendChild(g);
+  }
+
+  function drawLines(root, values, ys, X, Y, endLabels, M, pw, ph) {
+    var labels = [];
+    ys.forEach(function (name, k) {
+      var d = "", drawing = false, last = null;
+      values.forEach(function (vs, i) {
+        var v = vs[k];
+        if (isNaN(v)) { drawing = false; return; }
+        d += (drawing ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1);
+        drawing = true; last = { x: X(i), y: Y(v) };
+      });
+      root.appendChild(svg("path", { d: d, fill: "none", stroke: color(k), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      if (values.length === 1 && last) root.appendChild(svg("circle", { cx: last.x, cy: last.y, r: 4, fill: color(k) }));
+      if (endLabels && last) labels.push({ name: name, y: last.y });
+    });
+    // End labels 13px apart, kept inside the plot (shifted up from the bottom).
+    labels.sort(function (a, b) { return a.y - b.y; });
+    for (var i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+    var bottom = M.top + ph - 4, over = labels.length ? labels[labels.length - 1].y - bottom : 0;
+    if (over > 0) labels.forEach(function (l) { l.y = Math.max(M.top + 4, l.y - over); });
+    labels.forEach(function (l) {
+      root.appendChild(svg("text", { x: M.left + pw + 6, y: l.y + 4 }, l.name.length > 12 ? l.name.slice(0, 11) + "…" : l.name));
+    });
+  }
+
+  // ── Actions ───────────────────────────────────────────────────────────
+  function status(text, isError, url) {
+    var box = document.getElementById("status");
+    if (!box) return;
+    box.textContent = text;
+    box.className = isError ? "status err" : "status";
+    if (url) {
+      box.appendChild(document.createTextNode(" "));
+      var a = el("a", { href: url, target: "_blank", rel: "noopener" }, "Open it");
+      a.onclick = function (e) { e.preventDefault(); openLink(url); };
+      box.appendChild(a);
+    }
+    report();
+  }
+
+  function openLink(url) {
+    request("ui/open-link", { url: url }).catch(function () {
+      var w = window.open(url, "_blank", "noopener");
+      if (!w) status("Copy this link into your browser: " + url);
+    });
+  }
+
+  function save(button) {
+    var s = state, widget = {};
+    for (var k in s.widget) widget[k] = s.widget[k];
+    widget.width = s.type === "kpi" ? "small" : s.type === "table" ? "full" : "half";
+    button.disabled = true;
+    status("Saving…");
+    request("tools/call", { name: "nousviz_create_dashboard", arguments: { name: s.title || "Chart", widgets: [widget] } })
+      .then(function (r) {
+        if (!r || r.isError) {
+          var t = r && r.content && r.content[0] && r.content[0].text;
+          status(t || "The dashboard couldn't be saved.", true); button.disabled = false; return;
+        }
+        var sc = r.structuredContent || {};
+        status("Saved as the dashboard “" + (sc.name || s.title) + "”.", false, sc.url);
+      })
+      .catch(function (e) { status(e.message || "The dashboard couldn't be saved.", true); button.disabled = false; });
+  }
+
+  // ── Size ──────────────────────────────────────────────────────────────
+  var reported = "";
+  function report() {
+    // The body's own height: the document's is never less than the frame.
+    var box = document.body.getBoundingClientRect();
+    var h = Math.ceil(box.height), w = Math.ceil(Math.max(box.width, document.body.scrollWidth));
+    var key = w + "x" + h;
+    if (key !== reported) { reported = key; notify("ui/notifications/size-changed", { width: w, height: h }); }
+  }
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      if (dash) {
+        if (Math.abs((app.clientWidth || 0) - lastWidth) > 8) renderDashboard(); else report();
+        return;
+      }
+      if (state && state.type !== "kpi" && !showTable && Math.abs((app.clientWidth || 0) - lastWidth) > 8) render();
+      else report();
+    }).observe(document.body);
+  }
+})();
+</script>
+</body>
+</html>

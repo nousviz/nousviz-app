@@ -174,11 +174,18 @@ def test_connection_sql_is_checked_before_it_reaches_the_driver(monkeypatch):
     ran = []
     monkeypatch.setattr(q, "_registered_capabilities_cache", lambda: {"clickhouse"})
     monkeypatch.setattr(policy, "can_query_connection", lambda u, cid: True)
+    asts = {"SELECT n FROM t": "SelectWithUnionQuery (children 1)\n ExpressionList (children 1)",
+            "SELECT * FROM url('http://x', 'RawBLOB')":
+                "SelectWithUnionQuery (children 1)\n ExpressionList (children 1)\n  SelectQuery (children 2)\n"
+                "   TablesInSelectQuery (children 1)\n    TablesInSelectQueryElement (children 1)\n"
+                "     TableExpression (children 1)\n      Function url (children 1)"}
     monkeypatch.setattr(data, "_driver", lambda s: SimpleNamespace(
-        run=lambda sql, params, **k: ran.append(sql) or [{"n": 1}, {"n": 2}]))
+        run=lambda sql, params, **k: ran.append(sql) or [{"n": 1}, {"n": 2}],
+        explain_ast=lambda sql, params=None: asts.get(sql, "SelectWithUnionQuery")))
     src = data.resolve_source(SCOPE, "c1")
     for bad in ("DELETE FROM t", "SELECT 1; SELECT 2", "SELECT * FROM system.users",
-                "SELECT * FROM mysql.user"):
+                "SELECT * FROM mysql.user", 'SELECT * FROM "system"."query_log"',
+                "SELECT * FROM url('http://x', 'RawBLOB')"):
         with pytest.raises(data.ToolError):
             data.run_sql(SCOPE, src, bad, max_rows=10)
     assert ran == []
@@ -324,8 +331,7 @@ def test_a_tool_error_reaches_the_ai_as_a_readable_result(monkeypatch):
 
 
 def test_tool_calls_are_limited_per_connected_app(monkeypatch):
-    from apps.api.src.rate_limit import RateLimiter
-    monkeypatch.setattr(server, "_LIMITER", RateLimiter(max_attempts=2, window_sec=60))
+    monkeypatch.setattr(server, "CALLS_PER_MINUTE", 2)
     monkeypatch.setattr(data, "scope_for", lambda r: SCOPE)
     for _ in range(2):
         assert "Too many" not in _call("nousviz_list_tables", {"source": "x"})["content"][0]["text"]

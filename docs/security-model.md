@@ -81,6 +81,32 @@ and run the same way:
   planner's statistics (`pg_stats`), which hold sample values of every
   table.
 
+### MySQL and ClickHouse connections
+
+SQL for a MySQL or ClickHouse connection (the query page, dashboards, AI
+apps) is checked before it runs:
+
+- One statement, starting with SELECT, WITH, VALUES, TABLE, DESCRIBE or
+  EXPLAIN, without write keywords and without system tables
+  (`system.*` except tables, columns and databases; `mysql.*`,
+  `performance_schema.*`, `sys.*`), quoted or not.
+- ClickHouse parses the query first (`EXPLAIN AST`, which runs nothing).
+  The parse must be a SELECT. Its table functions may only be ones that
+  read nothing outside the query (`numbers`, `zeros`, `values`,
+  `generate_series`, `view`). `url()`, `file()`, `remote()`, `s3()`,
+  `mysql()`, `postgresql()` and the rest are refused: they would let SQL
+  reach other servers or files, and send data out inside a URL. A
+  SETTINGS clause is refused too, since it could lift the limits below.
+- MySQL: optimizer hints (`/*+ … */`), versioned comments (`/*! … */`),
+  `LOAD_FILE`, `INTO OUTFILE` / `DUMPFILE` / variables, locking reads
+  (`FOR UPDATE`, `FOR SHARE`, `LOCK IN SHARE MODE`) and `GET_LOCK` are
+  refused. A locking read would hold row locks on the source database.
+- Runs in a read-only transaction (MySQL) or a read-only GET request
+  (ClickHouse), with a 30-second limit. ClickHouse stops at the row limit
+  itself, and an answer over 64 MB fails instead of filling the API's
+  memory. MySQL results are streamed, and reading stops at the row limit.
+- Database errors shown to AI apps have server file paths removed.
+
 ---
 
 ## Credential Storage
@@ -185,16 +211,48 @@ See [AI Integrations](ai-integrations.md) for setup and use.
   and columns each plugin's `ai:` block allows, so hidden data is refused by
   Postgres itself. The rules of [the query API](#what-authenticated-users-can-access)
   apply too, and AI SQL can't read the system catalogs or data schemas.
-- MySQL / ClickHouse SQL is refused if it contains write keywords or names
-  system tables. The connection grant is checked again on every call. The
-  connection's database user should be read-only.
+- MySQL / ClickHouse SQL goes through the checks described in
+  [the query API](#mysql-and-clickhouse-connections). The connection grant
+  is checked again on every call. The connection's database user should
+  be read-only.
 - 30-second statement timeout, 1,000 rows at most, about 60,000 characters
   per result.
 
+**Charts and dashboards in chat**
+
+- `nousviz_show_chart` runs its SQL like `nousviz_query`, under the same
+  rules. So do the widgets of a dashboard the AI saves; the chat draws
+  the rows they returned. That data goes to the app, not into the AI's
+  text.
+- The chart page that apps draw in the chat (`ui://nousviz/chart`) is one
+  self-contained file. It loads no outside scripts, styles or fonts, and
+  writes data into the page only as text, never as HTML. The app runs it in
+  its own sandbox.
+- A chart link (`/charts/<id>`) has a random 11-character id. The
+  `ai_charts` table stores what to draw (type, title, SQL, connection),
+  never result rows. Only the person the chart was made for can open the
+  link; for anyone else it doesn't exist (404). Opening it runs the SQL
+  again through `/api/query` as that person, so it shows only what they
+  may see now. Links are deleted after 90 days.
+- The sandbox refuses `ai_charts`, like NousViz's other own tables.
+
 **Abuse and audit**
 
-- 60 tool calls a minute per connected app, counted in each worker
-  (`NOUSVIZ_MCP_CALLS_PER_MINUTE`).
+- 60 tool calls a minute per connected app (`NOUSVIZ_MCP_CALLS_PER_MINUTE`)
+  and 3 queries at once per person (`NOUSVIZ_MCP_CONCURRENT_QUERIES`),
+  counted in Postgres so every worker and server shares them.
+- 30 failed sign-ins a minute per address, then 429, checked before any
+  token lookup. Registrations: 20 a day per address, 500 in all. The nginx
+  configs also limit requests per address to `/mcp` and the OAuth
+  endpoints. The address is the one nginx saw (X-Real-IP), not the first
+  X-Forwarded-For entry, which the client can write.
+- Refresh tokens and sign-in codes are claimed in one database step, so
+  two requests using one at the same moment can't both succeed.
+- The app metadata fetch (client ID metadata documents) connects to the
+  public address it checked, so a second DNS answer can't point it at
+  the server's own network.
+- Expired tokens, old chart links and limit counters are deleted daily
+  by the retention worker.
 - Browser requests whose `Origin` is neither NousViz's own address nor in
   `CORS_ORIGINS` are refused (DNS rebinding).
 - Every tool call, connect, disconnect and change to AI access is in System

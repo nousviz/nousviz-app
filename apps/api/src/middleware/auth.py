@@ -55,13 +55,8 @@ PUBLIC_PREFIXES = [
     # NousViz session token, so the entry point is public. Single-use `state`
     # token bound to the originating user gates dispatch; see routes/oauth.py.
     "/api/oauth/callback/",
-    # B358: the MCP server authenticates its own bearer tokens (and answers
-    # 401 with the discovery header MCP clients need); the OAuth protocol
-    # endpoints are public by definition: the request is the credential.
-    "/mcp",  # the MCP server; nothing else lives under /mcp
-    "/api/ai/oauth/token",
-    "/api/ai/oauth/register",
-    "/api/ai/oauth/revoke",
+    # B358: OAuth discovery documents for AI apps (/mcp and the OAuth
+    # endpoints are in PUBLIC_EXACT below).
     "/.well-known/oauth-",
     "/openapi.json",
     "/openapi.yaml",
@@ -140,8 +135,20 @@ def _is_share_viewer_path(path: str, method: str) -> bool:
     return False
 
 
+# Public at exactly these paths, not as prefixes: a route added later under
+# /mcp... must not become public by accident. The MCP server checks its own
+# bearer tokens (and answers 401 with the discovery header MCP clients
+# need); for the OAuth protocol endpoints the request is the credential.
+PUBLIC_EXACT = frozenset({
+    "/mcp", "/mcp/",
+    "/api/ai/oauth/token", "/api/ai/oauth/register", "/api/ai/oauth/revoke",
+})
+
+
 def is_public_route(path: str, method: str) -> bool:
     """Check if a route is public (no auth required)."""
+    if path in PUBLIC_EXACT:
+        return True
     for prefix in PUBLIC_PREFIXES:
         if path.startswith(prefix):
             return True

@@ -42,6 +42,11 @@ MAX_WIDGETS = 24
 MAX_TEXT = 2000
 GRID = 4
 AI_MARK = "ai"          # layout key on dashboards an AI made
+# The dashboard drawn in the chat (apps with MCP Apps): rows per widget, and
+# about how much data in all. Widgets past the budget show "open it in
+# NousViz" instead. None of it goes into the AI's context.
+PREVIEW_ROWS = 200
+PREVIEW_CHARS = 300_000
 
 
 # ── Permissions ──────────────────────────────────────────────────────────
@@ -61,12 +66,14 @@ def require_write(request: Request) -> None:
         raise ToolError("This person's NousViz role can't create or edit dashboards.")
 
 
-def _can_open(user: dict, dashboard_id: str, created_by: Optional[str]) -> bool:
+def _can_open(user: dict, slug: str, created_by: Optional[str]) -> bool:
+    """The rules GET /api/dashboards/{slug} applies. Dashboard grants are
+    keyed by slug."""
     from ..rbac.resource_acls import check_resource_access
     if created_by and str(created_by) == str(user.get("id")):
         return True
     try:
-        return bool(check_resource_access(user, "dashboards.read", "dashboard", str(dashboard_id)))
+        return bool(check_resource_access(user, "dashboards.read", "dashboard", str(slug)))
     except Exception:  # noqa: BLE001 — fail closed
         return False
 
@@ -95,14 +102,33 @@ def _layout(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+def _readable_filter(user: dict) -> tuple[str, tuple]:
+    """A WHERE clause for the dashboards `user` may open: one query in
+    place of an access check per dashboard. Same rules as
+    check_resource_access: the owner; a grant to the user or their role;
+    or the role's dashboards.read when dashboards are open by default."""
+    from ..rbac.permissions import role_has_permission
+    from ..rbac.resource_acls import get_default_policy
+    role = user.get("role") or ""
+    if role_has_permission(role, "dashboards.read") and get_default_policy("dashboard") == "allow":
+        return "", ()
+    uid = str(user.get("id") or "")
+    return ("""WHERE (d.created_by::text = %s OR EXISTS (
+                   SELECT 1 FROM resource_acls a
+                   WHERE a.resource_type = 'dashboard' AND a.resource_id = d.slug
+                     AND a.permission = 'dashboards.read'
+                     AND ((a.principal_kind = 'user' AND a.principal_id = %s)
+                          OR (a.principal_kind = 'role' AND a.principal_id = %s))))""", (uid, uid, role))
+
+
 def list_dashboards(request: Request, args: dict) -> dict:
     user = _principal(request).user
-    rows = _rows("SELECT id::text, name, slug, description, jsonb_array_length(widgets), layout, "
-                 "created_by::text, updated_at FROM user_dashboards ORDER BY updated_at DESC LIMIT 500", ())
+    where, params = _readable_filter(user)
+    rows = _rows("SELECT d.id::text, d.name, d.slug, d.description, jsonb_array_length(d.widgets), d.layout, "
+                 f"d.created_by::text, d.updated_at FROM user_dashboards d {where} "
+                 "ORDER BY d.updated_at DESC LIMIT 200", params)
     out = []
     for did, name, slug, desc, n, layout, owner, updated in rows:
-        if not _can_open(user, did, owner):
-            continue
         item: dict[str, Any] = {"slug": slug, "name": name, "widgets": n, "url": dashboard_url(slug)}
         if desc:
             item["description"] = desc[:200]
@@ -113,19 +139,19 @@ def list_dashboards(request: Request, args: dict) -> dict:
         if updated:
             item["updated"] = updated.date().isoformat()
         out.append(item)
-    return {"dashboards": out[:200]}
+    return {"dashboards": out}
 
 
 def _load(user: dict, slug: str) -> dict:
-    rows = _rows("SELECT id::text, name, slug, description, widgets, layout, created_by::text "
+    rows = _rows("SELECT id::text, name, slug, description, widgets, layout, created_by::text, updated_at "
                  "FROM user_dashboards WHERE slug = %s", (str(slug or ""),))
-    if not rows or not _can_open(user, rows[0][0], rows[0][6]):
+    if not rows or not _can_open(user, rows[0][2], rows[0][6]):
         raise ToolError(f"No dashboard {slug!r} that this person may open. nousviz_list_dashboards lists them.")
-    did, name, slug, desc, widgets, layout, owner = rows[0]
+    did, name, slug, desc, widgets, layout, owner, updated_at = rows[0]
     if isinstance(widgets, str):
         widgets = json.loads(widgets)
     return {"id": did, "name": name, "slug": slug, "description": desc, "widgets": widgets or [],
-            "layout": _layout(layout), "owner": owner}
+            "layout": _layout(layout), "owner": owner, "updated_at": updated_at}
 
 
 def _source_label(config: dict) -> str:
@@ -182,8 +208,11 @@ def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def build_widget(scope: data.Scope, raw: Any, index: int) -> tuple[dict, str]:
-    """(saved widget without position, width name) or ToolError naming the widget."""
+def build_widget(scope: data.Scope, raw: Any, index: int,
+                 results: Optional[dict[int, data.Rows]] = None) -> tuple[dict, str]:
+    """(saved widget without position, width name) or ToolError naming the
+    widget. With `results`, a data widget's rows are kept there, by index,
+    for the dashboard drawn in the chat."""
     where = f"Widget {index + 1}"
     if not isinstance(raw, dict):
         raise ToolError(f"{where} must be an object.")
@@ -204,11 +233,23 @@ def build_widget(scope: data.Scope, raw: Any, index: int) -> tuple[dict, str]:
             config["level"] = level
         return {"type": typ, "config": config}, width
 
+    widget, result = data_widget(scope, raw, where, max_rows=PREVIEW_ROWS if results is not None else 5)
+    if results is not None:
+        results[index] = result
+    return widget, width
+
+
+def data_widget(scope: data.Scope, raw: dict, where: str, *, max_rows: int) -> tuple[dict, data.Rows]:
+    """A KPI, chart or table widget (no position) and the first `max_rows`
+    rows of its SQL, which ran as this AI. Also used by nousviz_show_chart."""
+    typ = raw.get("type")
+    if typ not in DATA_TYPES:
+        raise ToolError(f"{where}: type must be one of {', '.join(DATA_TYPES)}.")
     title = _text(raw.get("title"), f"{where}: title")
     sql = _text(raw.get("sql"), f"{where}: sql", 20_000)
     source = data.resolve_source(scope, raw.get("source"))
     try:
-        result = data.run_sql(scope, source, sql, max_rows=5)
+        result = data.run_sql(scope, source, sql, max_rows=max_rows)
     except ToolError as e:
         raise ToolError(f"{where} ({title}): its SQL failed: {e}") from None
     columns = result.columns
@@ -240,7 +281,7 @@ def build_widget(scope: data.Scope, raw: Any, index: int) -> tuple[dict, str]:
             raise ToolError(f"{where} ({title}): y needs number columns of its SQL; "
                             + (f"{', '.join(missing)} aren't columns." if missing else "none found."))
         config["x"], config["y"] = x, list(y)
-    return {"type": typ, "config": config}, width
+    return {"type": typ, "config": config}, result
 
 
 def lay_out(widgets: list[tuple[dict, str]], start_row: int = 0) -> list[dict]:
@@ -258,12 +299,45 @@ def lay_out(widgets: list[tuple[dict, str]], start_row: int = 0) -> list[dict]:
     return out
 
 
-def _widgets(scope: data.Scope, raw: Any, *, existing: int = 0) -> list[tuple[dict, str]]:
+def _widgets(scope: data.Scope, raw: Any, *, existing: int = 0,
+             results: Optional[dict[int, data.Rows]] = None) -> list[tuple[dict, str]]:
     if not isinstance(raw, list) or not raw:
         raise ToolError("widgets must be a non-empty list.")
     if existing + len(raw) > MAX_WIDGETS:
         raise ToolError(f"A dashboard holds at most {MAX_WIDGETS} widgets.")
-    return [build_widget(scope, w, i) for i, w in enumerate(raw)]
+    return [build_widget(scope, w, i, results) for i, w in enumerate(raw)]
+
+
+def preview(name: str, url: str, widgets: list[dict], results: dict[int, data.Rows], *,
+            total: Optional[int] = None) -> dict:
+    """What the chat draws for a dashboard just saved: its widgets in order,
+    with the rows their SQL returned when it was checked."""
+    items: list[dict] = []
+    used = 0
+    for i, w in enumerate(widgets):
+        config = w.get("config") or {}
+        if w["type"] in LAYOUT_TYPES:
+            item: dict[str, Any] = {"type": w["type"], "text": config.get("text") or ""}
+            if w["type"] == "heading":
+                item["level"] = config.get("level") or "h2"
+            items.append(item)
+            continue
+        item = {"type": w["type"], "title": config.get("title"), "width": (w.get("position") or {}).get("width")}
+        for key in ("x", "y", "format"):
+            if config.get(key) is not None:
+                item[key] = config[key]
+        result = results.get(i)
+        if result is not None:
+            shaped = data.shape(result)
+            size = len(json.dumps(shaped["rows"], default=str))
+            if used + size <= PREVIEW_CHARS:
+                used += size
+                item.update(shaped)
+            else:
+                item["left_out"] = True
+        items.append(item)
+    return {"name": name, "url": url, "total": total if total is not None else len(widgets),
+            "items": items}
 
 
 def _next_row(widgets: list) -> int:
@@ -294,12 +368,13 @@ def _sources(widgets: list) -> list[str]:
     return sorted(found)
 
 
-def create_dashboard(request: Request, args: dict) -> dict:
+def create_dashboard(request: Request, args: dict) -> data.ToolOutput:
     require_write(request)
     scope = data.scope_for(request)
     name = _text(args.get("name"), "name")
     description = _text(args.get("description"), "description", 500, required=False)
-    widgets = lay_out(_widgets(scope, args.get("widgets")))
+    results: dict[int, data.Rows] = {}
+    widgets = lay_out(_widgets(scope, args.get("widgets"), results=results))
     from ..db import get_pg_conn
     from ..routes.dashboards import _slugify, _unique_slug
     with get_pg_conn() as conn:
@@ -310,11 +385,19 @@ def create_dashboard(request: Request, args: dict) -> dict:
             "VALUES (%s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s)",
             (name, slug, description, json.dumps(widgets), json.dumps({AI_MARK: _mark(request)}),
              json.dumps(_sources(widgets)), scope.user.get("id")))
-    return {"slug": slug, "name": name, "url": dashboard_url(slug), "widgets": len(widgets),
-            "note": "Created and owned by this person. Give them the url to open it."}
+    out = {"slug": slug, "name": name, "url": dashboard_url(slug), "widgets": len(widgets),
+           "note": "Created and owned by this person. Apps that draw charts show it in the chat; "
+                   "give them the url to open it in NousViz too."}
+    return _with_preview(out, preview(name, out["url"], widgets, results))
 
 
-def update_dashboard(request: Request, args: dict) -> dict:
+def _with_preview(out: dict, shown: dict) -> data.ToolOutput:
+    """The AI reads `out` only; apps hand `dashboard` to the chart page."""
+    text = json.dumps(out, default=str, ensure_ascii=False, separators=(",", ":"))
+    return data.ToolOutput(text=text, structured={**out, "dashboard": shown})
+
+
+def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
     require_write(request)
     scope = data.scope_for(request)
     d = _load(scope.user, args.get("slug"))
@@ -329,19 +412,31 @@ def update_dashboard(request: Request, args: dict) -> dict:
     widgets = d["widgets"]
     if args.get("widgets") is not None and args.get("add_widgets") is not None:
         raise ToolError("Give widgets (to replace all of them) or add_widgets (to add some), not both.")
+    results: dict[int, data.Rows] = {}
+    changed: list[dict] = []          # the widgets whose SQL ran now, shown in the chat
     if args.get("widgets") is not None:
-        widgets = lay_out(_widgets(scope, args["widgets"]))
+        widgets = changed = lay_out(_widgets(scope, args["widgets"], results=results))
     elif args.get("add_widgets") is not None:
-        widgets = widgets + lay_out(_widgets(scope, args["add_widgets"], existing=len(widgets)),
-                                    start_row=_next_row(widgets))
+        changed = lay_out(_widgets(scope, args["add_widgets"], existing=len(widgets), results=results),
+                          start_row=_next_row(widgets))
+        widgets = widgets + changed
     layout = {**d["layout"], AI_MARK: {**mark, **_mark(request)}}
     from ..db import get_pg_conn
     with get_pg_conn() as conn:
         cur = conn.cursor()
+        # Only if nobody saved it since it was read here: a save in the
+        # builder meanwhile would be overwritten otherwise.
         cur.execute(
             "UPDATE user_dashboards SET name = %s, description = %s, widgets = %s::jsonb, layout = %s::jsonb, "
-            "sources = %s::jsonb, updated_at = now() WHERE id::text = %s",
+            "sources = %s::jsonb, updated_at = now() "
+            "WHERE id = %s::uuid AND updated_at IS NOT DISTINCT FROM %s AND layout::jsonb ? %s RETURNING id",
             (name, description, json.dumps(widgets), json.dumps(layout),
              json.dumps(_sources(widgets)),
-             d["id"]))
-    return {"slug": d["slug"], "name": name, "url": dashboard_url(d["slug"]), "widgets": len(widgets)}
+             d["id"], d["updated_at"], AI_MARK))
+        if cur.fetchone() is None:
+            raise ToolError("The dashboard changed while this edit was being made. Read it again with "
+                            "nousviz_get_dashboard, then make the change.")
+    out = {"slug": d["slug"], "name": name, "url": dashboard_url(d["slug"]), "widgets": len(widgets)}
+    if not changed:
+        return out
+    return _with_preview(out, preview(name, out["url"], changed, results, total=len(widgets)))

@@ -73,7 +73,19 @@ def env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(ai_policy, "can_query_connection",
                         lambda user, cid: cid == "conn-1" and user.get("role") == "admin")
 
+    # The query runs through the connection's driver, which ClickHouse
+    # first asks for its parse of the query (EXPLAIN AST, which runs
+    # nothing). `sent` holds the queries that ran.
+    import apps.api.src.query_drivers as qd
+    monkeypatch.setattr(qd, "get_driver", lambda engine, connection_id=None, **k: qd.ClickHouseDriver(CH_CFG))
+    state["explained"] = []
+
     def fake_urlopen(req, timeout=None):
+        import urllib.parse
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query)["query"][0]
+        if query.startswith("EXPLAIN AST"):
+            state["explained"].append(query)
+            return io.BytesIO(b"SelectWithUnionQuery (children 1)\n ExpressionList (children 1)\n")
         sent.append(req)
         body = {"meta": [{"name": "x", "type": "UInt8"}], "data": [{"x": 1}]}
         return io.BytesIO(json.dumps(body).encode())
@@ -107,9 +119,23 @@ def test_anonymous_rejected_before_any_other_check(env):
 def test_authenticated_clickhouse_query_runs(env):
     env["authenticated"] = True
     res = _run("SELECT 1")
-    assert res.rows == [{"x": 1}]
+    assert res.rows == [{"x": 1}] and res.columns == ["x"] and res.types == ["UInt8"]
     assert res.db_engine == "clickhouse"
-    assert len(env["sent"]) == 1
+    assert len(env["sent"]) == 1 and env["explained"][0].startswith("EXPLAIN AST SELECT 1")
+
+
+def test_clickhouse_table_functions_are_refused_before_the_query_runs(env, monkeypatch):
+    env["authenticated"] = True
+    import io as _io
+    import urllib.request
+    ast = (b"SelectWithUnionQuery (children 1)\n ExpressionList (children 1)\n  SelectQuery (children 2)\n"
+           b"   TablesInSelectQuery (children 1)\n    TablesInSelectQueryElement (children 1)\n"
+           b"     TableExpression (children 1)\n      Function url (children 1)\n")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=None: env["sent"].append(req) or _io.BytesIO(ast))
+    with pytest.raises(HTTPException) as exc:
+        _run("SELECT * FROM url('http://169.254.169.254/latest/meta-data', 'RawBLOB')")
+    assert exc.value.status_code == 403 and "url()" in exc.value.detail
+    assert len(env["sent"]) == 1      # the EXPLAIN only
 
 
 @pytest.mark.parametrize("engine", ["clickhouse", "mysql"])

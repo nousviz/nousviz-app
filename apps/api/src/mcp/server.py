@@ -19,9 +19,9 @@ from fastapi.responses import JSONResponse, Response
 
 from ..ai import oauth
 from ..ai.policy import mcp_enabled
+from ..ai import limits
 from ..ai.tokens import verify_bearer
-from ..rate_limit import RateLimiter
-from .data import ToolError
+from .data import ToolError, ToolOutput
 from .tools import TOOLS
 
 logger = logging.getLogger("nousviz.mcp")
@@ -38,8 +38,10 @@ INSTRUCTIONS = (
     "nousviz_list_tables, then nousviz_describe_table for each table you use: follow the plugin's "
     "notes (grain, rows to leave out, freshness). Use "
     "nousviz_compare for period-over-period changes and nousviz_query for anything else; "
-    "aggregate in SQL rather than reading raw rows. nousviz_create_dashboard saves a dashboard for "
-    "the person (test each widget's SQL with nousviz_query first) and returns its link."
+    "aggregate in SQL rather than reading raw rows. nousviz_show_chart draws a chart in the chat "
+    "where the app can; always give the person its link too. nousviz_create_dashboard saves a "
+    "dashboard for the person (test each widget's SQL with nousviz_query first); the app shows its "
+    "charts in the chat where it can, and you give the person its link."
 )
 
 
@@ -50,9 +52,13 @@ def _calls_per_minute() -> int:
         return 60
 
 
-# Tool calls per connected app (OAuth grant or API key) per minute. Counted
-# per API worker process, like the login limiter.
-_LIMITER = RateLimiter(max_attempts=_calls_per_minute(), window_sec=60, max_keys=10_000)
+# Tool calls per connected app (OAuth grant or API key) per minute, counted
+# across every worker (ai/limits.py).
+CALLS_PER_MINUTE = _calls_per_minute()
+
+# Requests with a missing or bad token, per address, before 429: checked
+# before the token lookup, so a flood of bad tokens costs no queries.
+_AUTH_FAILURES = limits.Failures(max_failures=30, window_s=60)
 
 
 def _server_version() -> str:
@@ -106,8 +112,10 @@ def _audit(request: Request, name: str, args: dict, result: Optional[dict], erro
     for key in ("source", "table", "slug", "name"):
         if isinstance(args.get(key), str):
             detail[key] = args[key][:200]
-    if result and isinstance(result.get("url"), str):
-        detail["dashboard"] = result.get("slug")
+    if result and result.get("slug") and isinstance(result.get("url"), str):
+        detail["dashboard"] = result["slug"]
+    elif result and isinstance(result.get("url"), str):
+        detail["link"] = result["url"]
     if isinstance(args.get("sql"), str):
         detail["sql"] = args["sql"][:2000]
     if result and isinstance(result.get("row_count"), int):
@@ -142,14 +150,17 @@ def _call_tool(request: Request, params: dict) -> dict:
     if not isinstance(args, dict):
         return _tool_error("arguments must be an object")
     principal = getattr(request.state, "ai_principal", None)
-    if _LIMITER.is_limited(f"mcp:{getattr(principal, 'grant_id', None)}"):
-        return _tool_error(f"Too many tool calls: at most {_LIMITER._max_attempts} a minute for each "
+    if limits.over_limit(f"mcp:{getattr(principal, 'grant_id', None)}", CALLS_PER_MINUTE, 60):
+        return _tool_error(f"Too many tool calls: at most {CALLS_PER_MINUTE} a minute for each "
                            "connected app. Wait a minute, then try again.")
     started = time.monotonic()
     result: Optional[dict] = None
+    text: Optional[str] = None
     error: Optional[str] = None
     try:
         result = tool.handler(request, args)
+        if isinstance(result, ToolOutput):
+            result, text = result.structured, result.text
     except ToolError as e:  # a problem the AI can fix: say what it is
         error = str(e)
     except Exception as e:  # noqa: BLE001 — a tool failure is a result, not a protocol error
@@ -163,12 +174,23 @@ def _call_tool(request: Request, params: dict) -> dict:
         return _tool_error(error)
     # Compact JSON: the text goes into the AI's context, and indentation
     # costs about 30% more tokens for the same content.
-    return {
-        "content": [{"type": "text", "text": json.dumps(result, default=str, ensure_ascii=False,
-                                                        separators=(",", ":"))}],
-        "structuredContent": result,
-        "isError": False,
-    }
+    if text is None:
+        text = json.dumps(result, default=str, ensure_ascii=False, separators=(",", ":"))
+    return {"content": [{"type": "text", "text": text}], "structuredContent": result, "isError": False}
+
+
+def _resources() -> list[dict]:
+    from . import charts
+    return [{"uri": charts.CHART_URI, "name": "NousViz chart", "mimeType": charts.CHART_MIME,
+             "description": "Draws the result of nousviz_show_chart in apps that support MCP Apps."}]
+
+
+def _read_resource(uri: Any) -> Optional[dict]:
+    from . import charts
+    if uri != charts.CHART_URI:
+        return None
+    return {"contents": [{"uri": charts.CHART_URI, "mimeType": charts.CHART_MIME, "text": charts.chart_page(),
+                          "_meta": {"ui": {"prefersBorder": True}}}]}
 
 
 def handle_message(request: Request, msg: dict) -> Optional[dict]:
@@ -181,7 +203,7 @@ def handle_message(request: Request, msg: dict) -> Optional[dict]:
     if method == "initialize":
         return _rpc_result(msg_id, {
             "protocolVersion": _negotiate(params.get("protocolVersion")),
-            "capabilities": {"tools": {"listChanged": False}},
+            "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}},
             "serverInfo": {"name": "nousviz", "title": "NousViz", "version": _server_version()},
             "instructions": INSTRUCTIONS,
         })
@@ -194,6 +216,15 @@ def handle_message(request: Request, msg: dict) -> Optional[dict]:
             return _rpc_result(msg_id, _call_tool(request, params))
         except KeyError:
             return _rpc_error(msg_id, -32602, f"Unknown tool: {params.get('name')!r}")
+    if method == "resources/list":
+        return _rpc_result(msg_id, {"resources": _resources()})
+    if method == "resources/templates/list":
+        return _rpc_result(msg_id, {"resourceTemplates": []})
+    if method == "resources/read":
+        found = _read_resource(params.get("uri"))
+        if found is None:
+            return _rpc_error(msg_id, -32002, f"Resource not found: {params.get('uri')!r}")
+        return _rpc_result(msg_id, found)
     return _rpc_error(msg_id, -32601, f"Method not found: {method!r}")
 
 
@@ -203,12 +234,18 @@ async def mcp_post(request: Request):
         return JSONResponse(status_code=404, content={"detail": "MCP is turned off on this server."})
     if not _origin_allowed(request.headers.get("origin")):
         return JSONResponse(status_code=403, content={"detail": "Origin not allowed."})
+    ip = limits.client_ip(request)
+    if _AUTH_FAILURES.blocked(ip):
+        return JSONResponse(status_code=429, content={"error": "too_many_requests",
+                                                      "error_description": "Too many failed sign-ins. Wait a minute."},
+                            headers={"Retry-After": "60"})
     auth = request.headers.get("authorization") or ""
     if not auth.lower().startswith("bearer "):
         return _unauthorized()
     import asyncio
     principal = await asyncio.to_thread(verify_bearer, auth[7:].strip())
     if principal is None:
+        _AUTH_FAILURES.record(ip)
         return _unauthorized("The token is invalid, expired or revoked, or AI access was removed.")
     request.state.ai_principal = principal
 

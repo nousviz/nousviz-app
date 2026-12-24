@@ -14,6 +14,7 @@ Settings → Security (routes/settings.py).
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import urllib.parse
 from typing import Optional
@@ -21,12 +22,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from ..ai import oauth, policy, tokens
+from ..ai import limits, oauth, policy, tokens
 from ..ai.oauth import OAuthError, RedirectableError
 from ..db import dict_cursor, get_pg_conn
 from ..models._errors import ErrorDetail, RBACErrorDetail
 from ..models.ai import (
-    AiApp, AiAppsResponse, AiChoice, AiConnectResponse, AiConnectionRef, AiConsentRequest,
+    AiApp, AiAppsResponse, AiChartResponse, AiChoice, AiConnectResponse, AiConnectionRef, AiConsentRequest,
     AiConsentResponse, AiConsentResult, AiPick, AiPluginRef, AiReachability, AiRevokeResponse,
     AiUserSettings, AiUserSettingsRequest,
 )
@@ -45,6 +46,7 @@ register_route("GET", "/api/ai/oauth/authorize", "users.read_self")
 register_route("POST", "/api/ai/oauth/authorize", "users.read_self")
 register_route("GET", "/api/ai/users/{user_id}", "mcp.manage")
 register_route("PUT", "/api/ai/users/{user_id}", "mcp.manage")
+register_route("GET", "/api/ai/charts/{chart_id}", "users.read_self")
 
 _AUTH_ERRORS = {
     401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
@@ -90,7 +92,7 @@ def _apps(cur, user_id: str) -> list[AiApp]:
         """
         SELECT g.id::text AS id, g.name, c.kind AS client_kind, c.client_id, g.scopes, g.created_at, g.last_used_at
         FROM ai_oauth_grants g JOIN ai_oauth_clients c ON c.client_id = g.client_id
-        WHERE g.revoked_at IS NULL AND g.user_id::text = %s
+        WHERE g.revoked_at IS NULL AND g.user_id = %s::uuid
         ORDER BY g.last_used_at DESC NULLS LAST, g.created_at DESC
         """,
         (user_id,),
@@ -104,7 +106,7 @@ def _apps(cur, user_id: str) -> list[AiApp]:
 
 
 def _key_count(cur, user_id: str) -> int:
-    cur.execute("SELECT count(*) AS n FROM api_keys WHERE user_id::text = %s AND revoked_at IS NULL", (user_id,))
+    cur.execute("SELECT count(*) AS n FROM api_keys WHERE user_id = %s::uuid AND revoked_at IS NULL", (user_id,))
     row = cur.fetchone()
     return int(row["n"] if isinstance(row, dict) else row[0])
 
@@ -136,6 +138,34 @@ def _record(action: str, detail: dict, actor: Optional[str] = None) -> None:
         log_job_event("info", message, {"action": action, **detail}, source="ai", actor_user_id=actor)
     except Exception:  # noqa: BLE001 — the audit trail is best-effort here
         logger.warning("ai: activity record failed", exc_info=True)
+
+
+# ── Charts AI apps showed (links from nousviz_show_chart) ───────────────
+
+@router.get("/charts/{chart_id}", operation_id="ai.charts.get", response_model=AiChartResponse,
+            response_model_exclude_none=True,
+            summary="A chart an AI app showed you, to open in NousViz",
+            responses={**_AUTH_ERRORS, 404: {"model": ErrorDetail, "description": "No such chart."}})
+def get_chart(chart_id: str, request: Request, _: None = Depends(requires("users.read_self"))):
+    """What to draw for a chart link. Only the person the chart was made
+    for may open it; anyone else gets 404, as for a chart that doesn't
+    exist. The page runs the SQL through /api/query as the viewer."""
+    user = get_me(request)
+    if len(chart_id) > 64:
+        raise HTTPException(404, "No such chart.")
+    with get_pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT spec, client_name, created_at FROM ai_charts WHERE id = %s AND user_id = %s::uuid",
+                    (chart_id, str(user["id"])))
+        row = cur.fetchone()
+    if not row:
+        raise HTTPException(404, "No such chart. Chart links open only for the person they were made for, "
+                                 "for 90 days.")
+    spec = row[0] if isinstance(row[0], dict) else json.loads(row[0] or "{}")
+    return AiChartResponse(id=chart_id, title=spec.get("title") or "Chart", type=spec.get("type") or "table",
+                           sql=spec.get("sql") or "", connection_id=spec.get("connection_id"),
+                           db_engine=spec.get("db_engine"), x=spec.get("x"), y=spec.get("y"),
+                           format=spec.get("format"), client_name=row[1], created_at=_iso(row[2]))
 
 
 # ── Settings → AI integrations ───────────────────────────────────────────
@@ -176,9 +206,11 @@ def revoke_app(grant_id: str, request: Request, _: None = Depends(requires("user
     """Disconnect one of the user's AI apps (any user's, with mcp.manage).
     Its tokens stop working immediately."""
     user = get_me(request)
+    if not tokens.is_uuid(grant_id):
+        raise HTTPException(404, "No such app.")
     with get_pg_conn() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT user_id::text, name FROM ai_oauth_grants WHERE id::text = %s AND revoked_at IS NULL",
+        cur.execute("SELECT user_id::text, name FROM ai_oauth_grants WHERE id = %s::uuid AND revoked_at IS NULL",
                     (grant_id,))
         row = cur.fetchone()
         if not row or (row[0] != str(user["id"]) and not _can_manage(user)):
@@ -265,8 +297,23 @@ async def _form(request: Request) -> dict:
     return {k: v[0] for k, v in urllib.parse.parse_qs(raw, keep_blank_values=True).items()}
 
 
+# Failed token requests per address before 429 (codes and refresh tokens
+# are 256-bit random; this only stops a flood from costing queries).
+_TOKEN_FAILURES = limits.Failures(max_failures=30, window_s=60)
+DCR_PER_ADDRESS_PER_DAY = 20
+
+
+def _too_many(description: str) -> JSONResponse:
+    return JSONResponse(status_code=429, content={"error": "temporarily_unavailable",
+                                                  "error_description": description},
+                        headers={"Cache-Control": "no-store", "Retry-After": "60"})
+
+
 @router.post("/oauth/token", include_in_schema=False)
 async def oauth_token(request: Request):
+    ip = limits.client_ip(request)
+    if _TOKEN_FAILURES.blocked(ip):
+        return _too_many("Too many failed token requests. Wait a minute.")
     form = await _form(request)
     grant_type = form.get("grant_type")
     result, err = None, None
@@ -286,6 +333,7 @@ async def oauth_token(request: Request):
             # a revoked grant) is kept.
             err = e
     if err is not None:
+        _TOKEN_FAILURES.record(ip)
         return _no_store({"error": err.error, "error_description": err.description}, err.status)
     return _no_store(result)
 
@@ -296,6 +344,9 @@ async def oauth_register(request: Request):
         body = await request.json()
     except ValueError:
         return _no_store({"error": "invalid_client_metadata", "error_description": "Expected JSON."}, 400)
+    # Per address first, so one sender can't use up the day's registrations.
+    if limits.over_limit(f"dcr:{limits.client_ip(request)}", DCR_PER_ADDRESS_PER_DAY, 86_400):
+        return _too_many("Too many registrations from this address today.")
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute("SELECT count(*) FROM ai_oauth_clients WHERE kind = 'dcr' AND created_at > now() - interval '1 day'")
@@ -332,7 +383,9 @@ def well_known_authorization_server():
 # ── A person's AI access (System → Users, mcp.manage) ────────────────────
 
 def _user_row(cur, user_id: str) -> dict:
-    cur.execute("SELECT * FROM users WHERE id::text = %s", (user_id,))
+    if not tokens.is_uuid(user_id):
+        raise HTTPException(404, "No such user.")
+    cur.execute("SELECT * FROM users WHERE id = %s::uuid", (user_id,))
     row = cur.fetchone()
     if not row:
         raise HTTPException(404, "No such user.")
@@ -395,7 +448,7 @@ def set_user_ai(user_id: str, body: AiUserSettingsRequest, request: Request,
         plugins = None if body.plugins.all else sorted(set(body.plugins.ids) & usable_plugins)
         conns = None if body.connections.all else sorted(set(body.connections.ids) & usable_conns)
         cur.execute("UPDATE users SET ai_access = %s, ai_plugins = %s, ai_connections = %s, updated_at = now() "
-                    "WHERE id::text = %s", (body.ai_access, plugins, conns, user_id))
+                    "WHERE id = %s::uuid", (body.ai_access, plugins, conns, user_id))
         if not body.ai_access and not policy.ai_access_by_role(row):
             tokens.revoke_user_grants(cur, user_id, keys=False)
         out = _settings(cur, _user_row(cur, user_id))

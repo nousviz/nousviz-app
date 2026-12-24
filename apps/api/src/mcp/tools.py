@@ -22,19 +22,25 @@ class Tool:
     # For tools that write: whether a call can replace or remove what is
     # there (MCP clients may ask the person before such a call).
     destructive: bool = False
+    # The tool definition's _meta, e.g. {"ui": {"resourceUri": ...}} for a
+    # tool whose result an MCP App page draws.
+    meta: Optional[dict] = None
 
     def describe(self) -> dict:
         annotations: dict[str, Any] = {"readOnlyHint": self.read_only, "openWorldHint": False}
         if not self.read_only:
             annotations["destructiveHint"] = self.destructive
             annotations["idempotentHint"] = False
-        return {
+        out = {
             "name": self.name,
             "title": self.title,
             "description": self.description,
             "inputSchema": self.input_schema,
             "annotations": annotations,
         }
+        if self.meta:
+            out["_meta"] = self.meta
+        return out
 
 
 def _whoami(request: Request, _args: dict) -> dict:
@@ -202,6 +208,16 @@ def _dash():
     return dashboards
 
 
+# Tools whose results the chart page draws in apps that support MCP Apps
+# (charts.CHART_URI): the chart, and the dashboard just saved.
+_CHART_UI = {"ui": {"resourceUri": "ui://nousviz/chart"}}
+
+
+def _show_chart(request: Request, args: dict):
+    from . import charts
+    return charts.show_chart(request, args)
+
+
 _WIDGETS = {"type": "array", "minItems": 1, "maxItems": 24, "items": {
     "type": "object", "properties": {
         "type": {"type": "string", "enum": ["kpi", "line_chart", "bar_chart", "stacked_bar_chart", "table",
@@ -299,6 +315,28 @@ TOOLS: dict[str, Tool] = {
             handler=_compare,
         ),
         Tool(
+            name="nousviz_show_chart",
+            title="Show a chart",
+            description=("Draws a chart of one SELECT in the chat (apps that can show charts) and returns "
+                         "its data and a link that opens it in NousViz. Always give the person the link: "
+                         "terminal apps, and apps that can't reach this server, show the chart only there. "
+                         "KPI SQL returns one row with a column named value; chart SQL returns an x column "
+                         "and number columns; at most 500 rows are drawn."),
+            input_schema={"type": "object", "properties": {
+                "type": {"type": "string", "enum": ["kpi", "line_chart", "bar_chart", "stacked_bar_chart",
+                                                    "table"]},
+                "title": {"type": "string", "maxLength": 120},
+                "sql": {"type": "string", "description": "One SELECT."},
+                "source": _SOURCE,
+                "x": {"type": "string", "description": "Charts: the x column (default: the first)."},
+                "y": {"type": "array", "items": {"type": "string"},
+                      "description": "Charts: the number columns (default: all number columns)."},
+                "format": {"type": "string", "enum": ["number", "currency", "percent"], "description": "KPIs."},
+            }, "required": ["type", "title", "sql"], "additionalProperties": False},
+            handler=_show_chart,
+            meta=_CHART_UI,
+        ),
+        Tool(
             name="nousviz_list_dashboards",
             title="List dashboards",
             description="Dashboards this person may open in NousViz, with their links; marks the ones an AI made.",
@@ -319,7 +357,8 @@ TOOLS: dict[str, Tool] = {
             description=("Saves a new NousViz dashboard for this person and returns its link. Each "
                          "widget's SQL is run once first and must work. KPI SQL returns one row with a "
                          "column named value; chart SQL returns an x column and number columns. Widgets "
-                         "are placed left to right in the order given, 4 small = one row."),
+                         "are placed left to right in the order given, 4 small = one row. Apps that "
+                         "draw charts show the new dashboard in the chat; give the person its link too."),
             input_schema={"type": "object", "properties": {
                 "name": {"type": "string", "maxLength": 120},
                 "description": {"type": "string", "maxLength": 500},
@@ -327,12 +366,14 @@ TOOLS: dict[str, Tool] = {
             }, "required": ["name", "widgets"], "additionalProperties": False},
             handler=lambda r, a: _dash().create_dashboard(r, a),
             read_only=False,
+            meta=_CHART_UI,
         ),
         Tool(
             name="nousviz_update_dashboard",
             title="Change a dashboard an AI made",
             description=("Renames a dashboard an AI made for this person, replaces its widgets or adds "
-                         "widgets below the others. Dashboards a person made or edited can't be changed."),
+                         "widgets below the others. Dashboards a person made or edited can't be changed. "
+                         "Apps that draw charts show the new or replaced widgets in the chat."),
             input_schema={"type": "object", "properties": {
                 "slug": {"type": "string"},
                 "name": {"type": "string", "maxLength": 120},
@@ -343,6 +384,7 @@ TOOLS: dict[str, Tool] = {
             handler=lambda r, a: _dash().update_dashboard(r, a),
             read_only=False,
             destructive=True,
+            meta=_CHART_UI,
         ),
     ]
 }

@@ -299,7 +299,7 @@ def test_deactivation_ends_sessions_and_revokes_keys(users):
     assert "UPDATE users SET api_key = NULL" in sql
     # B358: their AI apps and access keys are disconnected too.
     assert "UPDATE ai_oauth_grants SET revoked_at = now()" in sql and "UPDATE ai_oauth_tokens SET revoked_at = now()" in sql
-    assert "UPDATE api_keys SET revoked_at = now() WHERE user_id::text = %s" in sql   # their own API keys
+    assert "UPDATE api_keys SET revoked_at = now() WHERE user_id = %s::uuid" in sql   # their own API keys
 
 
 def test_per_user_key_needs_an_active_user(monkeypatch):

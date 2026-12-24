@@ -373,7 +373,7 @@ def test_initialize_negotiates_the_protocol_version():
     out = server.handle_message(_req(), {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                          "params": {"protocolVersion": "2025-06-18"}})
     assert out["result"]["protocolVersion"] == "2025-06-18"
-    assert out["result"]["capabilities"] == {"tools": {"listChanged": False}}
+    assert out["result"]["capabilities"] == {"tools": {"listChanged": False}, "resources": {"listChanged": False}}
     out = server.handle_message(_req(), {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                          "params": {"protocolVersion": "1999-01-01"}})
     assert out["result"]["protocolVersion"] == server.LATEST_VERSION

@@ -59,31 +59,6 @@ def _registered_capabilities_cache() -> set[str]:
     return caps
 
 
-def _clickhouse_request(cfg: dict, sql: str):
-    """Build the ClickHouse HTTP request for a read-only query.
-
-    B338: GET, because ClickHouse runs every GET request read-only
-    (readonly=2) whatever the account's grants. We don't add a readonly
-    setting ourselves: an account already set to readonly=1 rejects any
-    setting change. Credentials go in headers, never the URL, so they stay
-    out of proxy logs and system.query_log.
-    """
-    import urllib.parse
-    import urllib.request
-    host = cfg.get("host", "localhost")
-    port = cfg.get("port", 8123)
-    params = {"query": sql + " FORMAT JSON"}
-    if cfg.get("database"):
-        params["database"] = cfg["database"]
-    headers = {}
-    if cfg.get("user"):
-        headers["X-ClickHouse-User"] = cfg["user"]
-    if cfg.get("password"):
-        headers["X-ClickHouse-Key"] = cfg["password"]
-    url = f"http://{host}:{port}/?{urllib.parse.urlencode(params)}"
-    return urllib.request.Request(url, headers=headers, method="GET")
-
-
 def _pick_connection(cur, engine: str, connection_id: str | None):
     """(config, id) of the connection to run on: the one asked for, or the
     engine's default, or, with no default, its oldest active connection
@@ -116,7 +91,6 @@ async def _query_external(engine: str, sql: str, max_rows: int, user: dict | Non
     B358: non-admins need a grant for the connection (connection_grants).
     `connection_id` picks one of several connections of the engine; without
     it the engine's default (or oldest) connection is used."""
-    import json as _json
     with get_pg_conn() as conn:
         row = _pick_connection(conn.cursor(), engine, connection_id)
     from ..ai.policy import can_query_connection
@@ -124,68 +98,40 @@ async def _query_external(engine: str, sql: str, max_rows: int, user: dict | Non
         raise HTTPException(403, f"You don't have access to the {engine} connection. Ask an admin to grant it "
                                  "on the Connections page.")
 
-    from ..connection_secrets import reveal_config
-    cfg = reveal_config(row[0] if isinstance(row[0], dict) else _json.loads(row[0]))
+    if engine not in ("clickhouse", "mysql"):
+        raise HTTPException(400, f"Engine {engine} not implemented")
+    import asyncio
 
-    if engine == "clickhouse":
-        import urllib.error
-        import urllib.request
-        try:
-            start = time.time()
-            res = urllib.request.urlopen(_clickhouse_request(cfg, sql), timeout=QUERY_TIMEOUT_SEC)
-            data = _json.loads(res.read())
-            elapsed = (time.time() - start) * 1000
-            from ..query_drivers import clickhouse_rows
-            rows = clickhouse_rows(data)[:max_rows]
-            columns = [m["name"] for m in data.get("meta", [])]
-            types = [m["type"] for m in data.get("meta", [])]
-            return QueryResponse(
-                columns=columns, types=types, rows=rows,
-                row_count=len(rows), truncated=len(rows) >= max_rows,
-                elapsed_ms=round(elapsed, 2), db_engine=engine,
-            )
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode()[:500]
-            raise HTTPException(400, f"ClickHouse error: {detail}")
+    from .. import external_sql
+    from ..query_drivers import ConnectionMissing, QueryError, get_driver
 
-    elif engine == "mysql":
-        try:
-            import pymysql
-        except ImportError:
-            raise HTTPException(503, "pymysql not installed. Run: pip install pymysql")
-        start = time.time()
-        c = pymysql.connect(
-            host=cfg.get("host", "localhost"),
-            port=int(cfg.get("port", 3306)),
-            user=cfg.get("user", ""),
-            password=cfg.get("password", ""),
-            database=cfg.get("database", ""),
-            connect_timeout=5,
-            read_timeout=QUERY_TIMEOUT_SEC,
-            cursorclass=pymysql.cursors.DictCursor,
-        )
-        try:
-            cur = c.cursor()
-            # B338: the server, not our regex, refuses writes.
-            cur.execute("START TRANSACTION READ ONLY")
-            cur.execute(sql)
-            rows = cur.fetchmany(max_rows)
-            columns = [d[0] for d in cur.description] if cur.description else []
-            types = [str(d[1]) for d in cur.description] if cur.description else []
-            c.rollback()
-        finally:
-            c.close()
-        elapsed = (time.time() - start) * 1000
-        from ..query_drivers import _jsonable
-        return QueryResponse(
-            columns=columns, types=types,
-            # Decimals and dates as JSON numbers and ISO text, as the drivers do.
-            rows=[{k: _jsonable(v) for k, v in r.items()} for r in rows],
-            row_count=len(rows), truncated=len(rows) >= max_rows,
-            elapsed_ms=round(elapsed, 2), db_engine=engine,
-        )
+    def work():
+        driver = get_driver(engine, connection_id=row[1])
+        stmt = external_sql.check(engine, sql, explain_ast=getattr(driver, "explain_ast", None))
+        return driver.run_query(stmt, None, timeout_s=QUERY_TIMEOUT_SEC, max_rows=max_rows + 1)
 
-    raise HTTPException(400, f"Engine {engine} not implemented")
+    start = time.time()
+    try:
+        # In a thread: the drivers block, and the event loop serves every
+        # other request of this worker meanwhile.
+        columns, types, rows = await asyncio.to_thread(work)
+    except external_sql.SqlRefused as e:
+        raise HTTPException(403, str(e))
+    except ConnectionMissing as e:
+        raise HTTPException(503, str(e))
+    except QueryError as e:
+        logger.warning("%s query failed: %s", engine, e)
+        raise HTTPException(400, str(e) if _DEBUG_QUERY_ERRORS else
+                            f"Query failed on {engine}. See server logs for details.")
+    elapsed = (time.time() - start) * 1000
+    truncated = len(rows) > max_rows
+    rows = rows[:max_rows]
+    return QueryResponse(
+        columns=columns, types=types, rows=rows,
+        row_count=len(rows), truncated=truncated,
+        elapsed_ms=round(elapsed, 2), db_engine=engine,
+    )
+
 
 router = APIRouter(tags=["query"])
 
@@ -224,11 +170,9 @@ PG_BLOCKED_TABLES = re.compile(
 
 # B338: ClickHouse / MySQL internals (accounts, grants, query history, server
 # state). Schema browsing (tables, columns, databases) stays allowed.
-EXTERNAL_BLOCKED_TABLES = re.compile(
-    r"\b(?:system\s*\.\s*(?!(?:tables|columns|databases)\b)\w+"
-    r"|mysql\s*\.\s*\w+|performance_schema\s*\.\s*\w+|sys\s*\.\s*\w+)",
-    re.IGNORECASE,
-)
+# Quoted names ("system"."query_log", `mysql`.`user`) too; external_sql.check
+# also asks ClickHouse for its parse of the query.
+from ..external_sql import SYSTEM_TABLES as EXTERNAL_BLOCKED_TABLES  # noqa: E402
 
 # Detect if query already has a LIMIT
 LIMIT_PATTERN = re.compile(r"\bLIMIT\s+\d+", re.IGNORECASE)

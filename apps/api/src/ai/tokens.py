@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
@@ -51,6 +52,17 @@ API_KEY_PREFIX = "nv_"
 
 # Columns of the user row an AI request carries (policy reads ai_*).
 USER_COLUMNS = "u.id AS user_id, u.email, u.name, u.role, u.is_active, u.ai_access, u.ai_plugins, u.ai_connections"
+
+
+def is_uuid(value) -> bool:
+    """`value` is a UUID string. IDs from a request are checked with this
+    before they are compared as uuid (comparing ``id::text`` instead would
+    stop Postgres from using the index)."""
+    try:
+        uuid.UUID(str(value))
+        return True
+    except (ValueError, TypeError, AttributeError):
+        return False
 
 
 def hash_token(raw: str) -> str:
@@ -160,19 +172,26 @@ def rotate_refresh_token(cur, raw_refresh: str, client_id: str) -> Optional[dict
         return None
     if expired or grant_revoked is not None or not active:
         return None
-    cur.execute("UPDATE ai_oauth_tokens SET revoked_at = now(), used_at = now() WHERE token_hash = %s",
+    # Claim the token in one step: of two requests using it at the same
+    # moment, only one gets new tokens. The other gets invalid_grant; it
+    # doesn't end the connection, since apps that refresh in parallel do
+    # this. A token used again later was copied: see token_revoked above.
+    cur.execute("UPDATE ai_oauth_tokens SET revoked_at = now(), used_at = now() "
+                "WHERE token_hash = %s AND revoked_at IS NULL RETURNING token_hash",
                 (hash_token(raw_refresh),))
+    if cur.fetchone() is None:
+        return None
     return issue_oauth_tokens(cur, grant_id, list(scopes))
 
 
 def revoke_grant(cur, grant_id: str, actor_id: Optional[str]) -> bool:
     cur.execute(
-        "UPDATE ai_oauth_grants SET revoked_at = now(), revoked_by = %s WHERE id::text = %s AND revoked_at IS NULL "
+        "UPDATE ai_oauth_grants SET revoked_at = now(), revoked_by = %s WHERE id = %s::uuid AND revoked_at IS NULL "
         "RETURNING id",
         (actor_id, grant_id),
     )
     hit = cur.fetchone() is not None
-    cur.execute("UPDATE ai_oauth_tokens SET revoked_at = now() WHERE grant_id::text = %s AND revoked_at IS NULL",
+    cur.execute("UPDATE ai_oauth_tokens SET revoked_at = now() WHERE grant_id = %s::uuid AND revoked_at IS NULL",
                 (grant_id,))
     return hit
 
@@ -183,13 +202,13 @@ def revoke_user_grants(cur, user_id: str, *, keys: bool = True) -> None:
     # Plain UPDATEs, so this works with tuple and dict cursors alike.
     cur.execute(
         "UPDATE ai_oauth_tokens SET revoked_at = now() WHERE revoked_at IS NULL AND grant_id IN "
-        "(SELECT id FROM ai_oauth_grants WHERE user_id::text = %s AND revoked_at IS NULL)",
+        "(SELECT id FROM ai_oauth_grants WHERE user_id = %s::uuid AND revoked_at IS NULL)",
         (str(user_id),),
     )
-    cur.execute("UPDATE ai_oauth_grants SET revoked_at = now() WHERE user_id::text = %s AND revoked_at IS NULL",
+    cur.execute("UPDATE ai_oauth_grants SET revoked_at = now() WHERE user_id = %s::uuid AND revoked_at IS NULL",
                 (str(user_id),))
     if keys:
-        cur.execute("UPDATE api_keys SET revoked_at = now() WHERE user_id::text = %s AND revoked_at IS NULL",
+        cur.execute("UPDATE api_keys SET revoked_at = now() WHERE user_id = %s::uuid AND revoked_at IS NULL",
                     (str(user_id),))
 
 
@@ -252,7 +271,7 @@ def verify_bearer(raw: str) -> Optional[AiPrincipal]:
             if not row:
                 return None
             if _due(row["grant_id"]):
-                cur.execute("UPDATE ai_oauth_grants SET last_used_at = now() WHERE id::text = %s", (row["grant_id"],))
+                cur.execute("UPDATE ai_oauth_grants SET last_used_at = now() WHERE id = %s::uuid", (row["grant_id"],))
             principal = AiPrincipal(user=_user(row), grant_id=row["grant_id"], grant_kind="oauth",
                                     client_id=row["client_id"], client_name=row["client_name"],
                                     scopes=frozenset(row["scopes"] or ()))
@@ -269,7 +288,7 @@ def verify_bearer(raw: str) -> Optional[AiPrincipal]:
             if not row:
                 return None
             if _due("key:" + row["key_id"]):
-                cur.execute("UPDATE api_keys SET last_used_at = now() WHERE id::text = %s", (row["key_id"],))
+                cur.execute("UPDATE api_keys SET last_used_at = now() WHERE id = %s::uuid", (row["key_id"],))
             principal = AiPrincipal(user=_user(row), grant_id="key:" + row["key_id"], grant_kind="key",
                                     client_id="api-key", client_name=row["key_name"],
                                     scopes=frozenset(DEFAULT_SCOPES))
