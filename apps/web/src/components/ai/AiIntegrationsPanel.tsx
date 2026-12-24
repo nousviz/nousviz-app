@@ -313,7 +313,7 @@ export default function AiIntegrationsPanel() {
         <div>
           <h2 className="font-display text-lg text-foreground">AI integrations</h2>
           <p className="text-sm text-muted-foreground font-body mt-0.5 max-w-2xl">
-            Ask questions about your NousViz data from Claude, ChatGPT, Cursor and other AI apps, through the NousViz MCP server. Apps connect as you and can only read.
+            Ask questions about your NousViz data from Claude, ChatGPT, Cursor and other AI apps, through the NousViz MCP server. Apps connect as you: they read your data and can create dashboards for you.
           </p>
         </div>
         {info.can_manage && (
@@ -387,7 +387,7 @@ export default function AiIntegrationsPanel() {
                   {info.connections.map(c => <span key={c.id} className="text-xs px-2 py-1 rounded-md bg-blue-500/10 text-info-foreground">{c.name} · {c.engine}</span>)}
                 </div>
               )}
-              <p className="text-xs text-muted-foreground">Read-only, and never more than you can see yourself.</p>
+              <p className="text-xs text-muted-foreground">Never more than you can see yourself. Besides reading, they can only create dashboards.</p>
             </div>
           </div>
 

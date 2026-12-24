@@ -194,7 +194,7 @@ def test_tokens_have_recognisable_prefixes_and_only_hashes_are_stored():
     assert tokens.REFRESH_TTL is None                          # connected until disconnected
     assert tokens.hash_token("abc") == hashlib.sha256(b"abc").hexdigest()
     assert tokens.normalise_scopes(["read", "admin", "write"]) == ["read"]
-    assert tokens.normalise_scopes(None) == ["read"]
+    assert tokens.normalise_scopes(None) == ["dashboards", "read"]   # dashboards by default
 
 
 # ── OAuth: redirects, PKCE, clients ──────────────────────────────────────
@@ -316,7 +316,7 @@ def test_authorization_request_checks(monkeypatch):
     monkeypatch.setenv("NOUSVIZ_BASE_URL", "https://nv.example.com")
     rows = {"dcr_1": ("dcr_1", "dcr", "App", ["http://localhost:1/cb"], {}, None)}
     req = oauth.check_authorization_request(_Cur(dict(rows)), _auth_request())
-    assert req["scopes"] == ["read"] and req["resource"] == "https://nv.example.com/mcp"
+    assert req["scopes"] == ["dashboards", "read"] and req["resource"] == "https://nv.example.com/mcp"
     # Bad client or redirect: an error for the user, never a redirect.
     for q in (_auth_request(client_id="nope"), _auth_request(redirect_uri="https://evil.example/cb")):
         with pytest.raises(OAuthError) as e:
@@ -388,8 +388,9 @@ def test_notifications_get_no_reply_and_unknown_methods_an_error():
 
 def test_tools_are_read_only_and_described():
     out = server.handle_message(_req(), {"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
+    writes = {"nousviz_create_dashboard", "nousviz_update_dashboard"}   # the only writes
     for tool in out["result"]["tools"]:
-        assert tool["annotations"]["readOnlyHint"] is True
+        assert tool["annotations"]["readOnlyHint"] is (tool["name"] not in writes)
         assert tool["inputSchema"]["type"] == "object" and tool["description"]
 
 
@@ -526,7 +527,7 @@ def _key_row(**over):
     return row
 
 
-def test_a_personal_api_key_acts_as_its_owner_read_only(monkeypatch):
+def test_a_personal_api_key_acts_as_its_owner(monkeypatch):
     from apps.api.src import db
     cur = _KeyCur(_key_row())
     monkeypatch.setattr(db, "get_pg_conn", lambda: _KeyConn(cur))
@@ -534,7 +535,7 @@ def test_a_personal_api_key_acts_as_its_owner_read_only(monkeypatch):
     monkeypatch.setattr(policy, "mcp_enabled", lambda: True)
     p = tokens.verify_bearer("nv_" + "x" * 40)
     assert p is not None and p.grant_kind == "key" and p.client_name == "Cursor on my laptop"
-    assert p.user["id"] == "u1" and p.scopes == frozenset({"read"}) and p.user["ai_plugins"] == ["p1"]
+    assert p.user["id"] == "u1" and p.scopes == frozenset({"read", "dashboards"}) and p.user["ai_plugins"] == ["p1"]
     assert "FROM api_keys k JOIN users u ON u.id = k.user_id" in cur.sql[0]   # owner-less keys can't match
 
 

@@ -24,6 +24,7 @@ interface Consent {
   ai_access: boolean;
   plugins: { id: string; name: string }[];
   connections: { id: string; name: string; engine: string }[];
+  dashboards?: boolean;
 }
 
 type ErrorDetail = { error?: string; error_description?: string; redirect_to?: string };
@@ -133,7 +134,11 @@ export default function OAuthAuthorizePage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="text-sm text-foreground">It will be able to <b>read</b>, never change:</div>
+                <div className="text-sm text-foreground">
+                  {consent.dashboards
+                    ? <>It will be able to <b>read</b> the data below and <b>create dashboards</b> for you. It can't change or delete anything else.</>
+                    : <>It will be able to <b>read</b>, never change:</>}
+                </div>
                 {consent.plugins.length === 0 && consent.connections.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Nothing is picked for your AI yet. The app can connect, but will see no data until a superadmin picks plugins for you.</p>
                 ) : (

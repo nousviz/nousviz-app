@@ -209,7 +209,13 @@ def authorize_check(request: Request, _: None = Depends(requires("users.read_sel
         ai_access=has,
         plugins=_plugin_refs(policy.ai_plugins_for_user(user)) if has else [],
         connections=[AiConnectionRef(**c) for c in policy.ai_connections_for_user(user)] if has else [],
+        dashboards=has and "dashboards" in req["scopes"] and _role_may(user, "dashboards.write"),
     )
+
+
+def _role_may(user: dict, permission: str) -> bool:
+    from ..rbac.permissions import role_has_permission
+    return role_has_permission(user.get("role") or "", permission)
 
 
 @router.post("/oauth/authorize", operation_id="ai.oauth.authorize_decide", response_model=AiConsentResult,

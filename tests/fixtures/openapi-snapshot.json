@@ -15380,6 +15380,11 @@
             },
             "type": "array",
             "title": "Connections"
+          },
+          "dashboards": {
+            "type": "boolean",
+            "title": "Dashboards",
+            "default": false
           }
         },
         "type": "object",

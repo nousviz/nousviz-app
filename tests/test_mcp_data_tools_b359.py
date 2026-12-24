@@ -297,11 +297,11 @@ def _call(name, args=None, req=None):
                                                  "params": {"name": name, "arguments": args or {}}})["result"]
 
 
-def test_every_tool_is_read_only_and_listed():
-    listed = server.handle_message(_req(), {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
-    assert [t["name"] for t in listed] == ["nousviz_whoami", "nousviz_list_tables", "nousviz_describe_table",
-                                          "nousviz_query", "nousviz_compare"]
-    assert all(t["annotations"]["readOnlyHint"] for t in listed)
+def test_the_data_tools_are_read_only_and_listed():
+    listed = {t["name"]: t for t in server.handle_message(
+        _req(), {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]}
+    data_tools = ["nousviz_whoami", "nousviz_list_tables", "nousviz_describe_table", "nousviz_query", "nousviz_compare"]
+    assert all(name in listed and listed[name]["annotations"]["readOnlyHint"] for name in data_tools)
 
 
 def test_a_tool_error_reaches_the_ai_as_a_readable_result(monkeypatch):

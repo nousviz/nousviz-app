@@ -38,8 +38,13 @@ SCOPES: dict[str, frozenset[str]] = {
         "users.read_self", "plugins.read", "dashboards.read", "data.query", "datasets.read",
         "query.run", "alerts.read", "annotations.read", "notes.read", "fusions.read", "shares.read",
     }),
+    # create dashboards for the person, and change the ones the AI
+    # made (mcp/dashboards.py). Needs the role's dashboards.write too.
+    "dashboards": frozenset({"dashboards.write"}),
 }
-DEFAULT_SCOPES = ("read",)
+# What a sign-in gets when the app asks for no known scope, and what a
+# personal API key carries. Grants made before this scope existed keep "read" only.
+DEFAULT_SCOPES = ("read", "dashboards")
 
 _PREFIXES = {"access": "nva_", "refresh": "nvr_"}
 API_KEY_PREFIX = "nv_"
@@ -64,7 +69,7 @@ def looks_like_ai_token(raw: str) -> bool:
 def normalise_scopes(requested: Optional[Iterable[str]]) -> list[str]:
     """Known scopes only; none requested means the defaults."""
     got = [s for s in (requested or []) if s in SCOPES]
-    return sorted(set(got)) or list(DEFAULT_SCOPES)
+    return sorted(set(got) or set(DEFAULT_SCOPES))
 
 
 def scope_permissions(scopes: Iterable[str]) -> frozenset[str]:

@@ -19,14 +19,21 @@ class Tool:
     input_schema: dict
     handler: Callable[[Request, dict], dict]
     read_only: bool = True
+    # For tools that write: whether a call can replace or remove what is
+    # there (MCP clients may ask the person before such a call).
+    destructive: bool = False
 
     def describe(self) -> dict:
+        annotations: dict[str, Any] = {"readOnlyHint": self.read_only, "openWorldHint": False}
+        if not self.read_only:
+            annotations["destructiveHint"] = self.destructive
+            annotations["idempotentHint"] = False
         return {
             "name": self.name,
             "title": self.title,
             "description": self.description,
             "inputSchema": self.input_schema,
-            "annotations": {"readOnlyHint": self.read_only, "openWorldHint": False},
+            "annotations": annotations,
         }
 
 
@@ -190,6 +197,28 @@ def _compare(request: Request, args: dict) -> dict:
                       previous=[previous[0].isoformat(), previous[1].isoformat()])
 
 
+def _dash():
+    from . import dashboards
+    return dashboards
+
+
+_WIDGETS = {"type": "array", "minItems": 1, "maxItems": 24, "items": {
+    "type": "object", "properties": {
+        "type": {"type": "string", "enum": ["kpi", "line_chart", "bar_chart", "stacked_bar_chart", "table",
+                                            "heading", "text"]},
+        "title": {"type": "string", "description": "Not for heading / text."},
+        "sql": {"type": "string", "description": "One SELECT; not for heading / text."},
+        "source": _SOURCE,
+        "x": {"type": "string", "description": "Charts: the x column (default: the first)."},
+        "y": {"type": "array", "items": {"type": "string"},
+              "description": "Charts: the number columns (default: all number columns)."},
+        "format": {"type": "string", "enum": ["number", "currency", "percent"], "description": "KPIs."},
+        "text": {"type": "string", "description": "heading / text only."},
+        "level": {"type": "string", "enum": ["h1", "h2", "h3"], "description": "heading only."},
+        "width": {"type": "string", "enum": ["small", "half", "wide", "full"],
+                  "description": "Quarter, half, three quarters or the whole row."},
+    }, "required": ["type"], "additionalProperties": False}}
+
 _PERIOD = {"type": "object", "properties": {"from": {"type": "string", "format": "date"},
                                             "to": {"type": "string", "format": "date"}},
            "required": ["from", "to"], "additionalProperties": False}
@@ -268,6 +297,52 @@ TOOLS: dict[str, Tool] = {
                           "description": "Groups returned, largest first metric first."},
             }, "required": ["table", "date_column", "metrics", "current"], "additionalProperties": False},
             handler=_compare,
+        ),
+        Tool(
+            name="nousviz_list_dashboards",
+            title="List dashboards",
+            description="Dashboards this person may open in NousViz, with their links; marks the ones an AI made.",
+            input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+            handler=lambda r, a: _dash().list_dashboards(r, a),
+        ),
+        Tool(
+            name="nousviz_get_dashboard",
+            title="Read a dashboard",
+            description="The widgets of a dashboard: type, title, SQL and source.",
+            input_schema={"type": "object", "properties": {"slug": {"type": "string"}},
+                          "required": ["slug"], "additionalProperties": False},
+            handler=lambda r, a: _dash().get_dashboard(r, a),
+        ),
+        Tool(
+            name="nousviz_create_dashboard",
+            title="Create a dashboard",
+            description=("Saves a new NousViz dashboard for this person and returns its link. Each "
+                         "widget's SQL is run once first and must work. KPI SQL returns one row with a "
+                         "column named value; chart SQL returns an x column and number columns. Widgets "
+                         "are placed left to right in the order given, 4 small = one row."),
+            input_schema={"type": "object", "properties": {
+                "name": {"type": "string", "maxLength": 120},
+                "description": {"type": "string", "maxLength": 500},
+                "widgets": _WIDGETS,
+            }, "required": ["name", "widgets"], "additionalProperties": False},
+            handler=lambda r, a: _dash().create_dashboard(r, a),
+            read_only=False,
+        ),
+        Tool(
+            name="nousviz_update_dashboard",
+            title="Change a dashboard an AI made",
+            description=("Renames a dashboard an AI made for this person, replaces its widgets or adds "
+                         "widgets below the others. Dashboards a person made or edited can't be changed."),
+            input_schema={"type": "object", "properties": {
+                "slug": {"type": "string"},
+                "name": {"type": "string", "maxLength": 120},
+                "description": {"type": "string", "maxLength": 500},
+                "widgets": {**_WIDGETS, "description": "Replaces every widget."},
+                "add_widgets": {**_WIDGETS, "description": "Added below the existing widgets."},
+            }, "required": ["slug"], "additionalProperties": False},
+            handler=lambda r, a: _dash().update_dashboard(r, a),
+            read_only=False,
+            destructive=True,
         ),
     ]
 }

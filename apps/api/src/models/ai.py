@@ -63,6 +63,9 @@ class AiConsentResponse(BaseModel):
     ai_access: bool
     plugins: list[AiPluginRef]
     connections: list[AiConnectionRef]
+    # B362: the app asked for the dashboards scope and the person's role may
+    # write dashboards, so it will be able to create them.
+    dashboards: bool = False
 
 
 class AiConsentRequest(BaseModel):

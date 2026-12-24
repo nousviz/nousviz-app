@@ -36,7 +36,8 @@ INSTRUCTIONS = (
     "NousViz user may see. Start with nousviz_list_tables, then nousviz_describe_table for each "
     "table you use: follow the plugin's notes (grain, rows to leave out, freshness). Use "
     "nousviz_compare for period-over-period changes and nousviz_query for anything else; "
-    "aggregate in SQL rather than reading raw rows."
+    "aggregate in SQL rather than reading raw rows. nousviz_create_dashboard saves a dashboard for "
+    "the person (test each widget's SQL with nousviz_query first) and returns its link."
 )
 
 
@@ -61,7 +62,7 @@ def _server_version() -> str:
 
 
 def _unauthorized(description: str = "Sign in to NousViz to use this server.") -> JSONResponse:
-    challenge = (f'Bearer resource_metadata="{oauth.resource_metadata_url()}", scope="read", '
+    challenge = (f'Bearer resource_metadata="{oauth.resource_metadata_url()}", scope="read dashboards", '
                  f'error="invalid_token", error_description="{description}"')
     return JSONResponse(status_code=401, content={"error": "invalid_token", "error_description": description},
                         headers={"WWW-Authenticate": challenge})
@@ -100,9 +101,11 @@ def _audit(request: Request, name: str, args: dict, result: Optional[dict], erro
     from ..routes.activity import record_activity
     principal = getattr(request.state, "ai_principal", None)
     detail: dict[str, Any] = {"tool": name, "client": getattr(principal, "client_name", None), "ms": ms}
-    for key in ("source", "table"):
+    for key in ("source", "table", "slug", "name"):
         if isinstance(args.get(key), str):
             detail[key] = args[key][:200]
+    if result and isinstance(result.get("url"), str):
+        detail["dashboard"] = result.get("slug")
     if isinstance(args.get("sql"), str):
         detail["sql"] = args["sql"][:2000]
     if result and isinstance(result.get("row_count"), int):

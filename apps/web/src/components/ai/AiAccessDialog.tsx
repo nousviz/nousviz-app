@@ -151,7 +151,7 @@ export default function AiAccessDialog({ userId, onClose, onSaved }: {
                   <span className="block text-xs text-muted-foreground">
                     {data.by_role
                       ? `Always on for the ${data.role} role.`
-                      : "Claude, ChatGPT, Cursor and other apps, read-only, through Settings → AI integrations. Turning this off disconnects their apps."}
+                      : "Claude, ChatGPT, Cursor and other apps, through Settings → AI integrations. They read data and can create dashboards for this person. Turning this off disconnects their apps."}
                   </span>
                 </span>
               </label>

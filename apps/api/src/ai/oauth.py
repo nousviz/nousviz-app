@@ -70,7 +70,7 @@ def protected_resource_metadata() -> dict:
     return {
         "resource": mcp_url(),
         "authorization_servers": [base_url()],
-        "scopes_supported": ["read"],
+        "scopes_supported": ["read", "dashboards"],
         "bearer_methods_supported": ["header"],
         "resource_name": "NousViz",
     }
@@ -89,7 +89,7 @@ def authorization_server_metadata() -> dict:
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["none"],
         "revocation_endpoint_auth_methods_supported": ["none"],
-        "scopes_supported": ["read"],
+        "scopes_supported": ["read", "dashboards"],
         "client_id_metadata_document_supported": True,
     }
 

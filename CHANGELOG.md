@@ -33,10 +33,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     connect from the internet and need public https. On a LAN server over
     http, coding tools on your network connect with an API key. Opening the
     server URL in a browser shows this page.
-  - An AI app only reads, never more than you can see yourself, and it is
-    never an admin.
-  - Tools: `nousviz_whoami`, and the data tools below (B359). Dashboard
-    tools follow.
+  - An AI app never sees more than you can see yourself, and it is never an
+    admin. Besides reading, it can only create dashboards for you.
+  - Tools: `nousviz_whoami`, and the data and dashboard tools below.
 - **AI access per person** (superadmin). In System → Users, the AI button on
   each person's row turns AI on for them and picks which of their plugins and
   MySQL / ClickHouse connections their AI may use: specific ones, or all,
@@ -82,6 +81,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     `ai`): the app, the tool, its SQL, the rows returned and any error.
   - Deploy: run migration `088_ai_query_role.sql` as the postgres
     superuser (`scripts/update.sh` does), then restart the API.
+- **AI apps can build dashboards.** Four new MCP tools:
+  - `nousviz_create_dashboard`: a dashboard of KPIs, line / bar / stacked
+    bar charts, tables, headings and text, laid out on the dashboard grid.
+    Each widget can read plugin data or a picked MySQL / ClickHouse
+    connection. Every widget's SQL is run before anything is saved, and an
+    error names the widget, so the AI can fix it. It returns the link.
+  - `nousviz_update_dashboard`: renames, rewrites or adds widgets to a
+    dashboard the same person's AI made. It never touches a dashboard a
+    person made, nor one an AI made once someone saves it in the dashboard
+    builder.
+  - `nousviz_list_dashboards` and `nousviz_get_dashboard`: the dashboards
+    the person may open, and one dashboard's widgets with their SQL.
+  - The dashboard belongs to the person, as if they had built it, and their
+    role must be allowed to create dashboards. AI apps can't delete
+    dashboards.
+  - The consent screen says when the app will be able to create dashboards.
+    A new `dashboards` sign-in scope allows it, and API keys have it. Apps
+    connected before this change only read until they connect again.
 
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
