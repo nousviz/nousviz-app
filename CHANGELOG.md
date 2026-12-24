@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   for Claude Code and Codex. A Custom tab covers your own agents: a config
   for any MCP client, and ready-to-run Python and TypeScript (official MCP
   SDKs) and curl examples. It lists the apps you have signed in to, with
-  Disconnect. (B358)
+  Disconnect.
   - Apps sign in with your NousViz account and you approve them on a consent
     screen. NousViz is its own OAuth 2.1 server: PKCE, client metadata
     documents and dynamic registration. Access tokens last an hour and
@@ -58,7 +58,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   People who view the dashboard need access to that connection too.
   `GET /api/query/connections` lists the connections the caller may query.
 - **AI apps can read and compare NousViz data.** Four new MCP tools, all
-  read-only (B359):
+  read-only:
   - `nousviz_list_tables`: the plugin tables the person's AI may read, with
     each dataset's label, grain and row count, or a connection's tables.
   - `nousviz_describe_table`: columns and types, the plugin's notes on how
@@ -132,7 +132,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   marked default.** `/api/query` runs on the connection it is asked for
   (new optional `connection_id`), else the engine's default, else its oldest
   active connection, as alerts already did. A connection that is turned off
-  is refused. (B358)
+  is refused.
 
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
@@ -329,12 +329,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   The `pg_stats` views keep sample values of every column (most common
   values, histograms), so a person limited to some plugins could read
   values from the others' tables through them. `/api/query` and saved
-  dashboards now refuse them. (B360)
+  dashboards now refuse them.
 - **MySQL and ClickHouse connections are admin-only until granted.** Each
   connection page has a "Who can query" card where an admin grants a role
   or a person. `/api/query` answers 403 for anyone else. Existing
   connections get no grants on upgrade, so non-admins who queried them
-  before need one now. (B358)
+  before need one now.
   - Deploy: run migrations `086_ai_access.sql` and
     `087_connection_grants.sql`, and add the `location = /mcp` and
     `location /.well-known/oauth-` blocks from `infra/nginx.conf` to your
