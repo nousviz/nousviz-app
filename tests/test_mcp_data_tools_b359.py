@@ -43,6 +43,19 @@ def test_ai_grants_cover_every_existing_table_by_default():
     assert plan_ai_grants(_manifest(tables=("t_a", "t_b", "t_missing")), COLS) == {"t_a": ALL_COLUMNS, "t_b": ALL_COLUMNS}
 
 
+def test_a_malformed_ai_block_is_reported_in_the_logs(monkeypatch):
+    from apps.api.src import log_events
+    from apps.api.src.services import plugin_grants
+    logged = []
+    monkeypatch.setattr(log_events, "log_job_event", lambda *a, **k: logged.append((a, k)))
+    plugin_grants._report_bad_ai_block("p1", {"ai": {"allowed": "yes"}})
+    plugin_grants._report_bad_ai_block("p2", {"ai": {"allowed": False}})
+    plugin_grants._report_bad_ai_block("p3", {})
+    assert len(logged) == 1
+    (level, message, detail), kw = logged[0]
+    assert level == "warning" and message.startswith("p1: the ai: block") and kw == {"source": "ai", "plugin_id": "p1"}
+
+
 def test_hidden_columns_get_no_column_grant_and_hidden_tables_no_grant():
     plan = plan_ai_grants(_manifest(ai={"exclude_tables": ["t_b"], "exclude_columns": {"t_a": ["email"]}}), COLS)
     assert plan == {"t_a": ["id", "amount"], "t_b": None}

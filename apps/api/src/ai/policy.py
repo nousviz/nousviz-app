@@ -83,8 +83,8 @@ class PluginAiPolicy:
       exclude_columns:
         hubspot_deals: [owner_email]
     ```
-    A malformed block counts as ``allowed: false`` (fail closed) and its
-    problem is shown on the admin page.
+    A malformed block counts as ``allowed: false`` (fail closed); the
+    grant sync reports it in System → Logs (source ai).
     """
     allowed: bool = True
     exclude_tables: frozenset[str] = frozenset()

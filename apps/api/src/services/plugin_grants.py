@@ -239,6 +239,20 @@ def _read_manifest(plugin_id: str) -> Optional[dict]:
     return data if isinstance(data, dict) else None
 
 
+def _report_bad_ai_block(plugin_id: str, manifest: dict) -> None:
+    """A malformed `ai:` block hides the whole plugin from AI (fail closed).
+    Say so in System → Logs, or its author would never find out why."""
+    from ..ai.policy import parse_ai_block
+    error = parse_ai_block(manifest.get("ai")).error
+    if not error:
+        return
+    logger.warning(f"plugin_grants: {plugin_id} has an invalid ai: block ({error}); hidden from AI")
+    from ..log_events import log_job_event
+    log_job_event("warning", f"{plugin_id}: the ai: block in plugin.yaml is invalid ({error}), so AI apps "
+                  "can't read this plugin. Fix the block and update the plugin.",
+                  {"error": error}, source="ai", plugin_id=plugin_id)
+
+
 def ensure_plugin_ai_grants(plugin_id: str, *, conn=None) -> dict[str, object]:
     """Make nousviz_ai's grants on `plugin_id`'s tables match its `ai:` block.
 
@@ -249,6 +263,7 @@ def ensure_plugin_ai_grants(plugin_id: str, *, conn=None) -> dict[str, object]:
     manifest = _read_manifest(plugin_id)
     if not manifest:
         return {}
+    _report_bad_ai_block(plugin_id, manifest)
     declared = [t for t in (manifest.get("databases") or {}).get("postgres", {}).get("tables") or []
                 if isinstance(t, str)]
     if not declared:
