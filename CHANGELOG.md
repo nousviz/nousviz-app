@@ -114,6 +114,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Health shows a MySQL or ClickHouse database set up on the Connections
+  page as connected.** The check asked the utility plugin's script, which
+  only reads the server's `.env`, so MySQL said "not configured" while its
+  queries and its System → Resources figures worked. Now the saved
+  connection is checked, with the same driver queries use; a database that
+  is down or refuses the password says so. The plugin's script still runs
+  when no connection is saved.
 - **Big numbers from ClickHouse and decimals from MySQL arrive as numbers.**
   ClickHouse sends 64-bit integers (`count()`, `sum()` of integers) as text
   and MySQL decimals were turned into text, so a KPI or chart on them got
