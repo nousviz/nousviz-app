@@ -77,8 +77,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     that touches it, however it is written. AI SQL can't read system
     catalogs or data schemas either.
   - Each connected app may make 60 tool calls a minute
-    (`NOUSVIZ_MCP_CALLS_PER_MINUTE`). Every call is in Activity (category
-    `ai`): the app, the tool, its SQL, the rows returned and any error.
+    (`NOUSVIZ_MCP_CALLS_PER_MINUTE`). Every call is in System → Logs
+    (source `ai`): the app, the tool, its SQL, the rows returned and any
+    error. So are AI apps connecting and disconnecting, and changes to AI
+    access.
   - Deploy: run migration `088_ai_query_role.sql` as the postgres
     superuser (`scripts/update.sh` does), then restart the API.
 - **AI apps can build dashboards.** Four new MCP tools:

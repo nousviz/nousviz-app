@@ -119,10 +119,21 @@ def _can_manage(user: dict) -> bool:
     return role_has_permission(user.get("role") or "", "mcp.manage")
 
 
-def _record(action: str, detail: dict) -> None:
+_LOG_MESSAGES = {
+    "ai_app_connect": lambda d: f"AI app connected: {d.get('client')}",
+    "ai_app_revoke": lambda d: f"AI app disconnected: {d.get('name')}",
+    "ai_access_set": lambda d: f"AI access {'on' if d.get('ai_access') else 'off'} for {d.get('email')}",
+}
+
+
+def _record(action: str, detail: dict, actor: Optional[str] = None) -> None:
+    """Activity, and System → Logs (source "ai") where admins read it."""
     try:
         from .activity import record_activity
-        record_activity(action=action, detail=detail)
+        record_activity(action=action, detail=detail, user_id=actor)
+        from ..log_events import log_job_event
+        message = _LOG_MESSAGES.get(action, lambda d: action)(detail)
+        log_job_event("info", message, {"action": action, **detail}, source="ai", actor_user_id=actor)
     except Exception:  # noqa: BLE001 — the audit trail is best-effort here
         logger.warning("ai: activity record failed", exc_info=True)
 
@@ -173,7 +184,7 @@ def revoke_app(grant_id: str, request: Request, _: None = Depends(requires("user
         if not row or (row[0] != str(user["id"]) and not _can_manage(user)):
             raise HTTPException(404, "No such app.")
         tokens.revoke_grant(cur, grant_id, str(user["id"]))
-    _record("ai_app_revoke", {"grant_id": grant_id, "name": row[1], "owner": row[0]})
+    _record("ai_app_revoke", {"grant_id": grant_id, "name": row[1], "owner": row[0]}, actor=str(user["id"]))
     return AiRevokeResponse(revoked=True)
 
 
@@ -237,7 +248,7 @@ def authorize_decide(body: AiConsentRequest, request: Request, _: None = Depends
             oauth.cleanup(cur)
     except OAuthError as e:
         _oauth_error_response(e)
-    _record("ai_app_connect", {"client": req["client"]["name"]})
+    _record("ai_app_connect", {"client": req["client"]["name"]}, actor=str(user["id"]))
     return AiConsentResult(redirect_to=oauth.redirect_with(req["redirect_uri"], {
         "code": code, "state": req.get("state"), "iss": oauth.base_url()}))
 
@@ -390,5 +401,6 @@ def set_user_ai(user_id: str, body: AiUserSettingsRequest, request: Request,
         out = _settings(cur, _user_row(cur, user_id))
     _record("ai_access_set", {"user_id": user_id, "email": row["email"], "ai_access": body.ai_access,
                               "plugins": plugins if plugins is not None else "all",
-                              "connections": conns if conns is not None else "all"})
+                              "connections": conns if conns is not None else "all"},
+            actor=str(get_me(request).get("id") or "") or None)
     return out
