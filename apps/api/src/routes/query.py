@@ -135,7 +135,8 @@ async def _query_external(engine: str, sql: str, max_rows: int, user: dict | Non
             res = urllib.request.urlopen(_clickhouse_request(cfg, sql), timeout=QUERY_TIMEOUT_SEC)
             data = _json.loads(res.read())
             elapsed = (time.time() - start) * 1000
-            rows = data.get("data", [])[:max_rows]
+            from ..query_drivers import clickhouse_rows
+            rows = clickhouse_rows(data)[:max_rows]
             columns = [m["name"] for m in data.get("meta", [])]
             types = [m["type"] for m in data.get("meta", [])]
             return QueryResponse(
@@ -175,8 +176,11 @@ async def _query_external(engine: str, sql: str, max_rows: int, user: dict | Non
         finally:
             c.close()
         elapsed = (time.time() - start) * 1000
+        from ..query_drivers import _jsonable
         return QueryResponse(
-            columns=columns, types=types, rows=list(rows),
+            columns=columns, types=types,
+            # Decimals and dates as JSON numbers and ISO text, as the drivers do.
+            rows=[{k: _jsonable(v) for k, v in r.items()} for r in rows],
             row_count=len(rows), truncated=len(rows) >= max_rows,
             elapsed_ms=round(elapsed, 2), db_engine=engine,
         )

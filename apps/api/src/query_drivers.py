@@ -372,6 +372,31 @@ class QueryDriver:
             return []
 
 
+# ClickHouse's JSON output quotes 64-bit (and wider) integers, so a count()
+# or sum() arrives as text and charts get strings. Those columns are turned
+# back into numbers when they fit in a JavaScript number exactly (2^53);
+# larger ones (hashes, ids) stay text so they aren't rounded.
+_CH_WIDE_INT = re.compile(r"^(?:(?:nullable|lowcardinality)\()*u?int(?:64|128|256)\b", re.IGNORECASE)
+_JS_SAFE_INT = 2 ** 53
+
+
+def clickhouse_rows(data: dict) -> list[dict]:
+    """The rows of a ClickHouse FORMAT JSON answer, wide integers as numbers."""
+    rows = data.get("data", []) or []
+    wide = [m.get("name") for m in data.get("meta", []) or [] if _CH_WIDE_INT.match(str(m.get("type", "")))]
+    for row in rows if wide else ():
+        for col in wide:
+            v = row.get(col)
+            if isinstance(v, str):
+                try:
+                    n = int(v)
+                except ValueError:
+                    continue
+                if -_JS_SAFE_INT <= n <= _JS_SAFE_INT:
+                    row[col] = n
+    return rows
+
+
 def _jsonable(v: Any) -> Any:
     if isinstance(v, (datetime, date)):
         return v.isoformat()
@@ -518,7 +543,7 @@ class ClickHouseDriver(QueryDriver):
                 data = self._send(sql, params or {}, {}, timeout_s)
             else:
                 raise
-        return [{k: _jsonable(v) for k, v in row.items()} for row in data.get("data", [])[:max_rows]]
+        return [{k: _jsonable(v) for k, v in row.items()} for row in clickhouse_rows(data)[:max_rows]]
 
     def _send(self, sql, params, settings, timeout_s) -> dict:
         try:

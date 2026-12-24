@@ -97,6 +97,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Big numbers from ClickHouse and decimals from MySQL arrive as numbers.**
+  ClickHouse sends 64-bit integers (`count()`, `sum()` of integers) as text
+  and MySQL decimals were turned into text, so a KPI or chart on them got
+  strings. They are now numbers in `/api/query` and in AI results. A
+  ClickHouse integer too big for JavaScript stays text.
 - **ClickHouse and MySQL queries no longer fail when no connection is
   marked default.** `/api/query` runs on the connection it is asked for
   (new optional `connection_id`), else the engine's default, else its oldest
