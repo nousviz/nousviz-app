@@ -16,7 +16,6 @@ memory, as before.
 """
 from __future__ import annotations
 
-import ipaddress
 import logging
 import os
 import threading
@@ -24,6 +23,8 @@ import time
 from collections import OrderedDict
 from contextlib import contextmanager
 from typing import Iterator, Optional
+
+from ..request_ip import client_ip  # noqa: F401 — used as limits.client_ip
 
 logger = logging.getLogger("nousviz.ai.limits")
 
@@ -158,23 +159,3 @@ class Failures:
             self._seen.move_to_end(key)
             while len(self._seen) > self.max_keys:
                 self._seen.popitem(last=False)
-
-
-def client_ip(request) -> str:
-    """The caller's address. Behind a proxy on this machine (nginx), the
-    address nginx saw: X-Real-IP, or the last X-Forwarded-For entry, which
-    nginx appends. The first entry is whatever the client sent, so it is
-    never trusted."""
-    peer = request.client.host if getattr(request, "client", None) else ""
-    try:
-        behind_proxy = ipaddress.ip_address(peer).is_loopback
-    except ValueError:
-        behind_proxy = False
-    if behind_proxy:
-        real = (request.headers.get("x-real-ip") or "").strip()
-        if real:
-            return real
-        forwarded = [p.strip() for p in (request.headers.get("x-forwarded-for") or "").split(",") if p.strip()]
-        if forwarded:
-            return forwarded[-1]
-    return peer or "unknown"

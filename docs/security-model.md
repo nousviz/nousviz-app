@@ -284,5 +284,7 @@ See [AI Integrations](ai-integrations.md) for setup and use.
 
 - HTTPS via Let's Encrypt (configured with `scripts/ssl-setup.sh`)
 - Nginx reverse proxy with security headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy)
+- Content Security Policy on every page: scripts, styles, fonts and API calls from NousViz itself only, `object-src 'none'`, `base-uri` and `form-action` 'self', images also from https. Pages can be framed by NousViz only; `/embed/` pages by any site
+- Rate limits key on the client address nginx saw (X-Real-IP, or the last X-Forwarded-For entry), trusted only when the request comes from nginx on the same machine. The first X-Forwarded-For entry, which a client can write, is never used
 - API responses include no-cache headers to prevent stale data
 - CORS restricted to configured origins

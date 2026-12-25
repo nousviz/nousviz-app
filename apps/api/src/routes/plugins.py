@@ -52,6 +52,7 @@ from ..models.plugins import (
     TrustFrontendResponse,
     UninstallCheckResponse,
 )
+from ..request_ip import client_ip as _client_ip
 
 logger = logging.getLogger("nousviz.api.plugins")
 
@@ -1568,10 +1569,7 @@ async def install_plugin(
         explicit_repo_url = _validate_repo_url(body.repository_url)
 
     # P22-G3: rate limit (after URL validation so bad URLs don't consume quota)
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _client_ip(request)
     _check_install_rate(client_ip)
 
     official_src = OFFICIAL_DIR / plugin_id

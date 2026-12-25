@@ -343,8 +343,12 @@ def test_nginx_pages_carry_frame_protection_and_ai_endpoints_are_rate_limited(co
     index = text[text.index("location = /index.html"):]
     index = index[:index.index("}")]
     assert "X-Frame-Options $nousviz_x_frame_options" in index
-    assert "frame-ancestors $nousviz_frame_ancestors" in index
-    assert '~^/embed/ "*";' in text           # embed pages stay frameable
+    assert "Content-Security-Policy $nousviz_csp always" in index
+    csp = text[text.index("map $request_uri $nousviz_csp"):]
+    csp = csp[:csp.index("}")]
+    assert "script-src 'self';" in csp and "object-src 'none'" in csp
+    assert "frame-ancestors *" in csp            # embed pages stay frameable
+    assert "frame-ancestors 'self'" in csp
     mcp = text[text.index("location = /mcp"):]
     assert "limit_req zone=nousviz_ai" in mcp[:mcp.index("}")]
     assert "client_max_body_size 2m;" in mcp[:mcp.index("}")]

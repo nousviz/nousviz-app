@@ -39,6 +39,7 @@ router = APIRouter(tags=["health"])
 # B228: register the non-public health routes. /health and /health/config
 # are in PUBLIC_ROUTES (load balancer needs them).
 from ..rbac import requires, register_route
+from ..request_ip import client_ip as _client_ip
 register_route("GET", "/api/health/connections", "system.logs")
 # B350: any signed-in user. The handler checks sign-in itself, because the
 # middleware treats every /api/health/* path as public.
@@ -746,10 +747,7 @@ async def record_health(
       an operator force a fresh check from the browser via the Refresh button
       on /health-overview. Rate-limited per-IP.
     """
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _client_ip(request)
     direct_ip = request.client.host if request.client else "unknown"
     is_localhost = direct_ip in ("127.0.0.1", "::1", "localhost") and not request.headers.get("X-Forwarded-For")
     is_authenticated = bool(getattr(request.state, "user_identity", None))

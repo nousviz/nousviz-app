@@ -136,6 +136,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Deleting a dashboard in the web app removes its grants.** Grants are
+  keyed by slug, so they were left behind and a later dashboard with the
+  same slug inherited them.
 - **Health shows a MySQL or ClickHouse database set up on the Connections
   page as connected.** The check asked the utility plugin's script, which
   only reads the server's `.env`, so MySQL said "not configured" while its
@@ -345,6 +348,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **Rate limits use the address nginx saw.** The sign-in, step-up,
+  password reset, share link password and plugin install limits keyed on
+  the first X-Forwarded-For entry, which a client can write, so changing it
+  on each try got around them. They now use X-Real-IP or the last
+  X-Forwarded-For entry, and only when the request came through nginx on
+  the same machine; otherwise the connecting address. Sessions and the
+  activity log record the same address.
+- **Pages carry a full Content Security Policy.** The nginx configs sent
+  only `frame-ancestors`. Pages now allow scripts, styles, fonts and API
+  calls from NousViz itself only, no plugins (`object-src 'none'`), and no
+  forms or `<base>` pointing elsewhere. Images may come from https (plugin
+  logos). Embed pages stay frameable by any site.
 - **ClickHouse SQL can no longer reach other servers or files.** Table
   functions such as `url()`, `file()`, `remote()` and `s3()` let a query
   fetch any address from the ClickHouse server, with table data inside

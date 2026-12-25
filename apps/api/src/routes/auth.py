@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from .. import hooks
 from ..db import get_pg_conn, dict_cursor
+from ..request_ip import client_ip as _client_ip
 from ..rbac import requires, register_route
 from ..models import ErrorDetail, RBACErrorDetail, StepUpRequiredDetail
 from ..models.auth import (
@@ -111,7 +112,7 @@ def _create_session(user_id: str, request: Request) -> tuple[str, datetime]:
     token_hash = hashlib.sha256(raw.encode()).hexdigest()
     ttl_days = int(os.environ.get("NOUSVIZ_SESSION_TTL_DAYS", "30"))
     expires_at = datetime.now(timezone.utc) + timedelta(days=ttl_days)
-    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else None)
+    ip = _client_ip(request)
     ua = (request.headers.get("user-agent") or "")[:256]
 
     with get_pg_conn() as conn:
@@ -348,10 +349,7 @@ class LoginRequest(BaseModel):
 )
 def login(req: LoginRequest, request: Request):
     """Authenticate and return a session token. Rate-limited per source IP."""
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _client_ip(request)
     if _check_login_rate(client_ip):
         raise HTTPException(429, "Too many login attempts. Try again in 60 seconds.")
 
@@ -544,10 +542,7 @@ def forgot_password(req: ForgotPasswordRequest, request: Request):
     if _forgot_password_limiter.is_limited(email):
         raise HTTPException(429, "Too many reset requests for this email. Try again later.")
 
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else None)
-    )
+    client_ip = _client_ip(request)
 
     # Look up user. If not found or inactive, silently no-op.
     with get_pg_conn() as conn:
@@ -769,10 +764,7 @@ def step_up(req: StepUpRequest, request: Request):
 
     Requires an active session — returns 401 if no valid token.
     """
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _client_ip(request)
     if _check_login_rate(client_ip):
         raise HTTPException(429, "Too many attempts. Try again in 60 seconds.")
 

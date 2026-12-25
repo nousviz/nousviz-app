@@ -269,4 +269,7 @@ def delete_dashboard(
         cur.execute("DELETE FROM user_dashboards WHERE slug = %s RETURNING slug", (slug,))
         if not cur.fetchone():
             raise HTTPException(404, "Dashboard not found")
+        # Grants are keyed by slug: a later dashboard given the same slug
+        # must not inherit them.
+        cur.execute("DELETE FROM resource_acls WHERE resource_type = 'dashboard' AND resource_id = %s", (slug,))
     return {"deleted": True}
