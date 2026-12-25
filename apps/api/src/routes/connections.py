@@ -14,6 +14,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from ..connection_secrets import reveal_config, seal_config
 from ..db import get_pg_conn, dict_cursor
 from .auth import get_me
 from ..rbac import requires, register_route
@@ -50,6 +51,8 @@ register_route("POST", "/api/connections/mysql/init-default", "plugins.configure
 register_route("GET", "/api/connections/{conn_id}/tables", "plugins.configure")
 register_route("GET", "/api/connections/{conn_id}/tables/{schema}/{table}", "plugins.configure")
 register_route("GET", "/api/connections/{conn_id}/tables/{schema}/{table}/rows", "plugins.configure")
+register_route("GET", "/api/connections/{conn_id}/grants", "plugins.configure")
+register_route("PUT", "/api/connections/{conn_id}/grants", "plugins.configure")
 
 
 def _serialize(row):
@@ -178,7 +181,7 @@ async def create_connection(
             INSERT INTO connections (name, type, config, is_default, description, tags, created_by)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING *
-        """, (body.name.strip(), body.type, json.dumps(body.config), body.is_default, body.description, body.tags, admin.get("id")))
+        """, (body.name.strip(), body.type, json.dumps(seal_config(body.config)), body.is_default, body.description, body.tags, admin.get("id")))
         row = cur.fetchone()
 
     return _serialize(row)
@@ -236,9 +239,9 @@ async def update_connection(
                 new_cfg = updates["config"]
                 if new_cfg.get("password") == "••••••••":
                     new_cfg["password"] = old_cfg.get("password", "")
-                updates["config"] = json.dumps(new_cfg)
+                updates["config"] = json.dumps(seal_config(new_cfg))
             else:
-                updates["config"] = json.dumps(updates["config"])
+                updates["config"] = json.dumps(seal_config(updates["config"]))
 
         set_parts = [f"{k} = %s" for k in updates] + ["updated_at = now()"]
         vals = list(updates.values()) + [conn_id]
@@ -273,7 +276,102 @@ async def delete_connection(
         cur.execute("DELETE FROM connections WHERE id = %s RETURNING id", (conn_id,))
         if not cur.fetchone():
             raise HTTPException(404, "Connection not found")
+        # B358: its grants go with it, and nobody's AI keeps it picked.
+        cur.execute("DELETE FROM connection_grants WHERE connection_id = %s", (conn_id,))
+        cur.execute("UPDATE users SET ai_connections = array_remove(ai_connections, %s) "
+                    "WHERE %s = ANY(ai_connections)", (str(conn_id), str(conn_id)))
     return {"deleted": True}
+
+
+# ── Who may query (B358) ─────────────────────────────────────────────
+
+from ..models.ai import ConnectionGrant, ConnectionGrantsRequest, ConnectionGrantsResponse  # noqa: E402
+
+
+def _grants(cur, conn_id: str) -> list[ConnectionGrant]:
+    cur.execute(
+        """
+        SELECT g.principal_type, g.principal, COALESCE(u.name, u.email)
+        FROM connection_grants g
+        LEFT JOIN users u ON g.principal_type = 'user' AND u.id::text = g.principal
+        WHERE g.connection_id::text = %s ORDER BY g.principal_type, g.principal
+        """,
+        (conn_id,),
+    )
+    return [ConnectionGrant(principal_type=r[0], principal=r[1], label=r[2] or r[1]) for r in cur.fetchall()]
+
+
+@router.get(
+    "/{conn_id}/grants",
+    operation_id="connections.grants_list",
+    response_model=ConnectionGrantsResponse,
+    summary="Who besides admins may query this connection",
+    responses={
+        401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the plugins.configure permission."},
+        404: {"model": ErrorDetail, "description": "Connection not found."},
+    },
+)
+def list_connection_grants(conn_id: str, request: Request, _: None = Depends(requires("plugins.configure"))):
+    """Users and roles granted this connection. Admins can always query it."""
+    with get_pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT type FROM connections WHERE id::text = %s", (conn_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(404, "Connection not found")
+        return ConnectionGrantsResponse(connection_id=conn_id, engine=row[0], grants=_grants(cur, conn_id))
+
+
+@router.put(
+    "/{conn_id}/grants",
+    operation_id="connections.grants_set",
+    response_model=ConnectionGrantsResponse,
+    summary="Set who besides admins may query this connection",
+    responses={
+        400: {"model": ErrorDetail, "description": "Unknown user or role."},
+        401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the plugins.configure permission."},
+        404: {"model": ErrorDetail, "description": "Connection not found."},
+    },
+)
+def set_connection_grants(conn_id: str, body: ConnectionGrantsRequest, request: Request,
+                          _: None = Depends(requires("plugins.configure"))):
+    """Replaces the list. A role grant covers every user with that role."""
+    actor = get_me(request)
+    from .auth import _role_exists
+    with get_pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT name, type FROM connections WHERE id::text = %s", (conn_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(404, "Connection not found")
+        wanted = {(g.principal_type, g.principal) for g in body.grants}
+        for kind, principal in wanted:
+            if kind == "role":
+                if not _role_exists(principal):
+                    raise HTTPException(400, f"Unknown role {principal!r}.")
+            elif kind == "user":
+                cur.execute("SELECT 1 FROM users WHERE id::text = %s", (principal,))
+                if not cur.fetchone():
+                    raise HTTPException(400, "Unknown user.")
+            else:
+                raise HTTPException(400, "principal_type must be user or role.")
+        cur.execute("DELETE FROM connection_grants WHERE connection_id::text = %s", (conn_id,))
+        for kind, principal in sorted(wanted):
+            cur.execute(
+                "INSERT INTO connection_grants (connection_id, principal_type, principal, granted_by) "
+                "VALUES (%s, %s, %s, %s)",
+                (conn_id, kind, principal, actor.get("id")),
+            )
+        result = _grants(cur, conn_id)
+    try:
+        from .activity import record_activity
+        record_activity(action="connection_grants_set",
+                        detail={"connection": row[0], "grants": [f"{k}:{p}" for k, p in sorted(wanted)]})
+    except Exception:  # noqa: BLE001
+        logger.warning("connection grants: activity record failed", exc_info=True)
+    return ConnectionGrantsResponse(connection_id=conn_id, engine=row[1], grants=result)
 
 
 # ── Test ─────────────────────────────────────────────────────────────
@@ -319,7 +417,7 @@ async def test_connection(
             ),
         }
 
-    cfg = row["config"] if isinstance(row["config"], dict) else json.loads(row["config"])
+    cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
     conn_type = row["type"]
 
     try:
@@ -397,7 +495,7 @@ async def run_health_check(
     if not row:
         raise HTTPException(404, "Connection not found")
 
-    cfg = row["config"] if isinstance(row["config"], dict) else json.loads(row["config"])
+    cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
     conn_type = row["type"]
     history = row["health_history"] if isinstance(row["health_history"], list) else json.loads(row["health_history"] or "[]")
 
@@ -521,7 +619,7 @@ async def mysql_init_default(
     if not row:
         raise HTTPException(404, "No default MySQL connection. Create one first.")
 
-    cfg = row["config"] if isinstance(row["config"], dict) else json.loads(row["config"])
+    cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
 
     try:
         import pymysql
@@ -541,7 +639,7 @@ async def mysql_init_default(
         with get_pg_conn() as conn:
             cur3 = conn.cursor()
             cur3.execute("UPDATE connections SET config = %s::jsonb, updated_at = now() WHERE id = %s",
-                         (json.dumps(cfg), row["id"]))
+                         (json.dumps(seal_config(cfg)), row["id"]))
 
         return {"ok": True, "detail": "Created database 'nousviz' and set as default"}
     except ImportError:

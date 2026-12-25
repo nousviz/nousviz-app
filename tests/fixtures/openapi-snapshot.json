@@ -9502,8 +9502,8 @@
         "tags": [
           "settings"
         ],
-        "summary": "List active API keys (no raw keys, ever)",
-        "description": "List all active API keys (prefix + metadata only \u2014 never the raw key).",
+        "summary": "List your API keys, and shared keys for admins (no raw keys, ever)",
+        "description": "Your own API keys (for AI apps) and, if you may change settings, the\nshared keys (X-API-Key). Prefix and metadata only, never the raw key.",
         "operationId": "settings.api_keys.list",
         "responses": {
           "200": {
@@ -9531,7 +9531,7 @@
             }
           },
           "403": {
-            "description": "Caller lacks the settings.read permission.",
+            "description": "Caller lacks the users.read_self permission.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9547,7 +9547,7 @@
           "settings"
         ],
         "summary": "Generate a new API key (raw key returned exactly once)",
-        "description": "Generate a new API key. The raw key is returned once and never stored.",
+        "description": "Generate a new API key. The raw key is returned once and never stored.\nA personal key (the default) belongs to you and works for AI apps; a\nshared key (admins only) works with the X-API-Key header. Keys don't\nexpire: revoke one to stop it.",
         "operationId": "settings.api_keys.create",
         "requestBody": {
           "content": {
@@ -9591,7 +9591,7 @@
             }
           },
           "403": {
-            "description": "Caller lacks the settings.write permission.",
+            "description": "Only admins create shared keys.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9619,7 +9619,7 @@
           "settings"
         ],
         "summary": "Revoke an API key",
-        "description": "Revoke an API key by ID.",
+        "description": "Revoke one of your keys, or a shared key if you may change settings.",
         "operationId": "settings.api_keys.revoke",
         "parameters": [
           {
@@ -9654,7 +9654,7 @@
             }
           },
           "403": {
-            "description": "Caller lacks the settings.write permission.",
+            "description": "Caller lacks the users.read_self permission.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10870,6 +10870,170 @@
         }
       }
     },
+    "/api/connections/{conn_id}/grants": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Who besides admins may query this connection",
+        "description": "Users and roles granted this connection. Admins can always query it.",
+        "operationId": "connections.grants_list",
+        "parameters": [
+          {
+            "name": "conn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conn Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionGrantsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the plugins.configure permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Connection not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Set who besides admins may query this connection",
+        "description": "Replaces the list. A role grant covers every user with that role.",
+        "operationId": "connections.grants_set",
+        "parameters": [
+          {
+            "name": "conn_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Conn Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionGrantsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionGrantsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown user or role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the plugins.configure permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Connection not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/connections/{conn_id}/test": {
       "post": {
         "tags": [
@@ -11790,6 +11954,16 @@
               }
             }
           },
+          "409": {
+            "description": "Saved by someone else since base_updated_at.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -12504,7 +12678,7 @@
           "system"
         ],
         "summary": "System + Postgres + per-plugin resource snapshot (B271)",
-        "description": "Return server (CPU, memory, swap, disk, load) + Postgres\n(db size, cache hit %, connections, pg_stat_statements installed)\n+ per-table + per-plugin + per-sync metrics in one call.\n\nCached in-process for 30 seconds; pass `?fresh=true` to bypass the\ncache and force a fresh collection.",
+        "description": "Return server (CPU, memory, swap, disk, load) + Postgres\n(db size, cache hit %, connections, pg_stat_statements installed)\n+ per-table + per-plugin + per-sync metrics in one call.\n\nCached in-process for 30 seconds; pass `?fresh=true` to bypass the\ncache and force a fresh collection (at most once every 5 seconds).",
         "operationId": "system.resources",
         "parameters": [
           {
@@ -14076,6 +14250,471 @@
           }
         }
       }
+    },
+    "/api/ai/connect": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "What Settings \u2192 AI integrations needs: MCP URL, reachability, what AI may see",
+        "description": "The MCP server URL, whether AI apps can reach it, and what an AI app\nconnected by this user would see.",
+        "operationId": "ai.connect.get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/apps": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "My connected AI apps",
+        "description": "AI apps signed in to the current user's account.",
+        "operationId": "ai.apps.list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAppsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/apps/{grant_id}": {
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Disconnect an AI app",
+        "description": "Disconnect one of the user's AI apps (any user's, with mcp.manage).\nIts tokens stop working immediately.",
+        "operationId": "ai.apps.revoke",
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Grant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRevokeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/oauth/authorize": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Check an AI app's sign-in request for the consent screen",
+        "description": "Validates the OAuth request the app sent (query string as received)\nand says what the consent screen should show.",
+        "operationId": "ai.oauth.authorize_check",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConsentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Allow or deny an AI app's sign-in request",
+        "description": "Records the user's decision and returns where to send the browser:\nback to the app with a one-time code, or with access_denied.",
+        "operationId": "ai.oauth.authorize_decide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConsentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/users/{user_id}": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "A person's AI access: on or off, and which plugins and connections AI may use",
+        "description": "What the AI access dialog in System \u2192 Users shows for one person.",
+        "operationId": "ai.users.get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUserSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Turn a person's AI access on or off and pick what AI may use",
+        "description": "Plugins and connections are picked from those the person may use.\n\"All\" includes ones added later. Turning access off disconnects their\nAI apps; their API keys stop working for AI at once.",
+        "operationId": "ai.users.set",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiUserSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUserSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks the required permission or AI access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACErrorDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not available to this person.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/query/connections": {
+      "get": {
+        "tags": [
+          "query"
+        ],
+        "summary": "List Query Connections",
+        "description": "The ClickHouse and MySQL connections the caller may run SQL on.\n\nAdmins see every active connection; everyone else sees the ones granted\nto them or their role. Connections of an engine whose utility plugin\nisn't installed are left out, because /api/query would refuse them.",
+        "operationId": "query.connections",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryConnectionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -14486,6 +15125,496 @@
         "type": "object",
         "title": "ActivityLogResponse",
         "description": "POST /api/activity \u2014 event recorded."
+      },
+      "AiApp": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "client_kind": {
+            "type": "string",
+            "title": "Client Kind"
+          },
+          "verified_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Host"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "client_kind",
+          "scopes",
+          "created_at"
+        ],
+        "title": "AiApp"
+      },
+      "AiAppsResponse": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/AiApp"
+            },
+            "type": "array",
+            "title": "Apps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "apps"
+        ],
+        "title": "AiAppsResponse"
+      },
+      "AiChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "picked": {
+            "type": "boolean",
+            "title": "Picked"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "picked"
+        ],
+        "title": "AiChoice"
+      },
+      "AiConnectResponse": {
+        "properties": {
+          "mcp_url": {
+            "type": "string",
+            "title": "Mcp Url"
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "reachability": {
+            "$ref": "#/components/schemas/AiReachability"
+          },
+          "mcp_enabled": {
+            "type": "boolean",
+            "title": "Mcp Enabled"
+          },
+          "ai_access": {
+            "type": "boolean",
+            "title": "Ai Access"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "title": "Can Manage"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/AiPluginRef"
+            },
+            "type": "array",
+            "title": "Plugins"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/AiConnectionRef"
+            },
+            "type": "array",
+            "title": "Connections"
+          },
+          "api_keys": {
+            "type": "integer",
+            "title": "Api Keys"
+          },
+          "server_version": {
+            "type": "string",
+            "title": "Server Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mcp_url",
+          "base_url",
+          "reachability",
+          "mcp_enabled",
+          "ai_access",
+          "can_manage",
+          "plugins",
+          "connections",
+          "api_keys",
+          "server_version"
+        ],
+        "title": "AiConnectResponse"
+      },
+      "AiConnectionRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "engine"
+        ],
+        "title": "AiConnectionRef"
+      },
+      "AiConsentRequest": {
+        "properties": {
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "params",
+          "decision"
+        ],
+        "title": "AiConsentRequest"
+      },
+      "AiConsentResponse": {
+        "properties": {
+          "client": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Client"
+          },
+          "redirect_host": {
+            "type": "string",
+            "title": "Redirect Host"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "user": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "User"
+          },
+          "ai_access": {
+            "type": "boolean",
+            "title": "Ai Access"
+          },
+          "plugins": {
+            "items": {
+              "$ref": "#/components/schemas/AiPluginRef"
+            },
+            "type": "array",
+            "title": "Plugins"
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/AiConnectionRef"
+            },
+            "type": "array",
+            "title": "Connections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client",
+          "redirect_host",
+          "scopes",
+          "user",
+          "ai_access",
+          "plugins",
+          "connections"
+        ],
+        "title": "AiConsentResponse"
+      },
+      "AiConsentResult": {
+        "properties": {
+          "redirect_to": {
+            "type": "string",
+            "title": "Redirect To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "redirect_to"
+        ],
+        "title": "AiConsentResult"
+      },
+      "AiPick": {
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "title": "All"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ids",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "all"
+        ],
+        "title": "AiPick",
+        "description": "Which plugins / connections a person's AI may use."
+      },
+      "AiPluginRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AiPluginRef"
+      },
+      "AiReachability": {
+        "properties": {
+          "https": {
+            "type": "boolean",
+            "title": "Https"
+          },
+          "host_kind": {
+            "type": "string",
+            "title": "Host Kind"
+          },
+          "cloud_apps": {
+            "type": "boolean",
+            "title": "Cloud Apps"
+          },
+          "oauth": {
+            "type": "boolean",
+            "title": "Oauth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "https",
+          "host_kind",
+          "cloud_apps",
+          "oauth"
+        ],
+        "title": "AiReachability"
+      },
+      "AiRevokeResponse": {
+        "properties": {
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revoked"
+        ],
+        "title": "AiRevokeResponse"
+      },
+      "AiUserSettings": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "ai_access": {
+            "type": "boolean",
+            "title": "Ai Access"
+          },
+          "by_role": {
+            "type": "boolean",
+            "title": "By Role"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/AiPick"
+          },
+          "connections": {
+            "$ref": "#/components/schemas/AiPick"
+          },
+          "plugin_choices": {
+            "items": {
+              "$ref": "#/components/schemas/AiChoice"
+            },
+            "type": "array",
+            "title": "Plugin Choices"
+          },
+          "connection_choices": {
+            "items": {
+              "$ref": "#/components/schemas/AiChoice"
+            },
+            "type": "array",
+            "title": "Connection Choices"
+          },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/AiApp"
+            },
+            "type": "array",
+            "title": "Apps"
+          },
+          "api_keys": {
+            "type": "integer",
+            "title": "Api Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "role",
+          "is_active",
+          "ai_access",
+          "by_role",
+          "plugins",
+          "connections",
+          "plugin_choices",
+          "connection_choices",
+          "apps",
+          "api_keys"
+        ],
+        "title": "AiUserSettings"
+      },
+      "AiUserSettingsRequest": {
+        "properties": {
+          "ai_access": {
+            "type": "boolean",
+            "title": "Ai Access"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/AiPick"
+          },
+          "connections": {
+            "$ref": "#/components/schemas/AiPick"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ai_access",
+          "plugins",
+          "connections"
+        ],
+        "title": "AiUserSettingsRequest"
       },
       "AlertColumn": {
         "properties": {
@@ -17502,6 +18631,29 @@
               }
             ],
             "title": "Last Used At"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "description": "B358: a shared key (no owner) for scripts using the X-API-Key header. Personal keys (shared=false) belong to the caller and work only for AI apps (MCP).",
+            "default": false
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the key stops working: its own expiry or the server's NOUSVIZ_API_KEY_MAX_DAYS, whichever is first. Absent: it doesn't expire."
+          },
+          "expired": {
+            "type": "boolean",
+            "title": "Expired",
+            "default": false
           }
         },
         "type": "object",
@@ -17542,6 +18694,23 @@
               }
             ],
             "title": "Created At"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "default": false
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Absent: the key doesn't expire."
           },
           "message": {
             "type": "string",
@@ -18839,6 +20008,77 @@
         "title": "ConnectionField",
         "description": "Single field declaration from a plugin's connections.fields list.\n\nextra='allow' covers manifest-author-defined keys (placeholder, help\ntext, validation hints). Stored in plugin.yaml verbatim."
       },
+      "ConnectionGrant": {
+        "properties": {
+          "principal_type": {
+            "type": "string",
+            "title": "Principal Type"
+          },
+          "principal": {
+            "type": "string",
+            "title": "Principal"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "principal_type",
+          "principal"
+        ],
+        "title": "ConnectionGrant"
+      },
+      "ConnectionGrantsRequest": {
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionGrant"
+            },
+            "type": "array",
+            "title": "Grants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grants"
+        ],
+        "title": "ConnectionGrantsRequest"
+      },
+      "ConnectionGrantsResponse": {
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "title": "Connection Id"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionGrant"
+            },
+            "type": "array",
+            "title": "Grants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connection_id",
+          "engine",
+          "grants"
+        ],
+        "title": "ConnectionGrantsResponse"
+      },
       "ConnectionHealthCheckResponse": {
         "properties": {
           "status": {
@@ -19262,6 +20502,23 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared",
+            "default": false
+          },
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Days",
+            "description": "30, 90 or 365; absent for a key that doesn't expire. NOUSVIZ_API_KEY_MAX_DAYS, when set, caps it."
           }
         },
         "type": "object",
@@ -19470,6 +20727,18 @@
             "type": "array",
             "title": "Sources",
             "default": []
+          },
+          "base_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Updated At",
+            "description": "On update: the updated_at the editor loaded. If the dashboard was saved since (by someone else or an AI app), the update is refused with 409."
           }
         },
         "type": "object",
@@ -19652,6 +20921,18 @@
             "type": "integer",
             "title": "Widget Count",
             "default": 0
+          },
+          "made_by_ai": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By Ai",
+            "description": "The AI app that made the dashboard, if one did."
           }
         },
         "type": "object",
@@ -25470,6 +26751,17 @@
               }
             ],
             "title": "Max Rows"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
           }
         },
         "type": "object",
@@ -28930,6 +30222,45 @@
           "file"
         ],
         "title": "Body_datasets.upload"
+      },
+      "QueryConnection": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "engine"
+        ],
+        "title": "QueryConnection"
+      },
+      "QueryConnectionsResponse": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/QueryConnection"
+            },
+            "type": "array",
+            "title": "Connections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connections"
+        ],
+        "title": "QueryConnectionsResponse"
       }
     },
     "securitySchemes": {
@@ -29035,6 +30366,10 @@
     {
       "name": "docs",
       "description": "Internal documentation routes."
+    },
+    {
+      "name": "ai",
+      "description": "AI integrations: connect AI apps over MCP, sign-in, each person's AI access."
     }
   ],
   "security": [

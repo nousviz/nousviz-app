@@ -59,105 +59,85 @@ def _registered_capabilities_cache() -> set[str]:
     return caps
 
 
-def _clickhouse_request(cfg: dict, sql: str):
-    """Build the ClickHouse HTTP request for a read-only query.
+def _pick_connection(cur, engine: str, connection_id: str | None):
+    """(config, id) of the connection to run on: the one asked for, or the
+    engine's default, or, with no default, its oldest active connection
+    (as alerts and the query drivers choose)."""
+    if connection_id:
+        cur.execute("SELECT config, id::text, is_active FROM connections WHERE id::text = %s AND type = %s",
+                    (str(connection_id), engine))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(404, f"No such {engine} connection.")
+        if row[2] is False:
+            raise HTTPException(409, "That connection is turned off. Turn it on on the Connections page.")
+        return row[0], row[1]
+    cur.execute(
+        "SELECT config, id::text FROM connections WHERE type = %s AND is_active IS NOT FALSE "
+        "ORDER BY is_default DESC, created_at LIMIT 1",
+        (engine,),
+    )
+    row = cur.fetchone()
+    if not row:
+        raise HTTPException(503, f"No {engine} connection configured. Add one on the Connections page.")
+    return row[0], row[1]
 
-    B338: GET, because ClickHouse runs every GET request read-only
-    (readonly=2) whatever the account's grants. We don't add a readonly
-    setting ourselves: an account already set to readonly=1 rejects any
-    setting change. Credentials go in headers, never the URL, so they stay
-    out of proxy logs and system.query_log.
-    """
-    import urllib.parse
-    import urllib.request
-    host = cfg.get("host", "localhost")
-    port = cfg.get("port", 8123)
-    params = {"query": sql + " FORMAT JSON"}
-    if cfg.get("database"):
-        params["database"] = cfg["database"]
-    headers = {}
-    if cfg.get("user"):
-        headers["X-ClickHouse-User"] = cfg["user"]
-    if cfg.get("password"):
-        headers["X-ClickHouse-Key"] = cfg["password"]
-    url = f"http://{host}:{port}/?{urllib.parse.urlencode(params)}"
-    return urllib.request.Request(url, headers=headers, method="GET")
 
-
-async def _query_external(engine: str, sql: str, max_rows: int) -> "QueryResponse":
+async def _query_external(engine: str, sql: str, max_rows: int, user: dict | None = None,
+                          connection_id: str | None = None) -> "QueryResponse":
     """Route query to an external database (ClickHouse, MySQL) via named connections.
 
-    Callers must have applied the auth gate and guardrails first (B338)."""
-    import json as _json
+    Callers must have applied the auth gate and guardrails first (B338).
+    B358: non-admins need a grant for the connection (connection_grants).
+    `connection_id` picks one of several connections of the engine; without
+    it the engine's default (or oldest) connection is used."""
     with get_pg_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT config FROM connections WHERE type = %s AND is_default = true", (engine,))
-        row = cur.fetchone()
-    if not row:
-        raise HTTPException(503, f"No default {engine} connection configured. Add one on the Connections page.")
+        row = _pick_connection(conn.cursor(), engine, connection_id)
+    from ..ai.policy import can_query_connection
+    if not can_query_connection(user, row[1]):
+        raise HTTPException(403, f"You don't have access to the {engine} connection. Ask an admin to grant it "
+                                 "on the Connections page.")
 
-    cfg = row[0] if isinstance(row[0], dict) else _json.loads(row[0])
+    if engine not in ("clickhouse", "mysql"):
+        raise HTTPException(400, f"Engine {engine} not implemented")
+    import asyncio
 
-    if engine == "clickhouse":
-        import urllib.error
-        import urllib.request
-        try:
-            start = time.time()
-            res = urllib.request.urlopen(_clickhouse_request(cfg, sql), timeout=QUERY_TIMEOUT_SEC)
-            data = _json.loads(res.read())
-            elapsed = (time.time() - start) * 1000
-            rows = data.get("data", [])[:max_rows]
-            columns = [m["name"] for m in data.get("meta", [])]
-            types = [m["type"] for m in data.get("meta", [])]
-            return QueryResponse(
-                columns=columns, types=types, rows=rows,
-                row_count=len(rows), truncated=len(rows) >= max_rows,
-                elapsed_ms=round(elapsed, 2), db_engine=engine,
-            )
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode()[:500]
-            raise HTTPException(400, f"ClickHouse error: {detail}")
+    from .. import external_sql
+    from ..query_drivers import ConnectionMissing, QueryError, get_driver
 
-    elif engine == "mysql":
-        try:
-            import pymysql
-        except ImportError:
-            raise HTTPException(503, "pymysql not installed. Run: pip install pymysql")
-        start = time.time()
-        c = pymysql.connect(
-            host=cfg.get("host", "localhost"),
-            port=int(cfg.get("port", 3306)),
-            user=cfg.get("user", ""),
-            password=cfg.get("password", ""),
-            database=cfg.get("database", ""),
-            connect_timeout=5,
-            read_timeout=QUERY_TIMEOUT_SEC,
-            cursorclass=pymysql.cursors.DictCursor,
-        )
-        try:
-            cur = c.cursor()
-            # B338: the server, not our regex, refuses writes.
-            cur.execute("START TRANSACTION READ ONLY")
-            cur.execute(sql)
-            rows = cur.fetchmany(max_rows)
-            columns = [d[0] for d in cur.description] if cur.description else []
-            types = [str(d[1]) for d in cur.description] if cur.description else []
-            c.rollback()
-        finally:
-            c.close()
-        elapsed = (time.time() - start) * 1000
-        return QueryResponse(
-            columns=columns, types=types, rows=list(rows),
-            row_count=len(rows), truncated=len(rows) >= max_rows,
-            elapsed_ms=round(elapsed, 2), db_engine=engine,
-        )
+    def work():
+        driver = get_driver(engine, connection_id=row[1])
+        stmt = external_sql.check(engine, sql, explain_ast=getattr(driver, "explain_ast", None))
+        return driver.run_query(stmt, None, timeout_s=QUERY_TIMEOUT_SEC, max_rows=max_rows + 1)
 
-    raise HTTPException(400, f"Engine {engine} not implemented")
+    start = time.time()
+    try:
+        # In a thread: the drivers block, and the event loop serves every
+        # other request of this worker meanwhile.
+        columns, types, rows = await asyncio.to_thread(work)
+    except external_sql.SqlRefused as e:
+        raise HTTPException(403, str(e))
+    except ConnectionMissing as e:
+        raise HTTPException(503, str(e))
+    except QueryError as e:
+        logger.warning("%s query failed: %s", engine, e)
+        raise HTTPException(400, str(e) if _DEBUG_QUERY_ERRORS else
+                            f"Query failed on {engine}. See server logs for details.")
+    elapsed = (time.time() - start) * 1000
+    truncated = len(rows) > max_rows
+    rows = rows[:max_rows]
+    return QueryResponse(
+        columns=columns, types=types, rows=rows,
+        row_count=len(rows), truncated=truncated,
+        elapsed_ms=round(elapsed, 2), db_engine=engine,
+    )
+
 
 router = APIRouter(tags=["query"])
 
 # B228: register the query endpoint (silent-leak fix).
 register_route("POST", "/api/query", "query.run")
+register_route("GET", "/api/query/connections", "query.run")
 
 # ── Guardrails ────────────────────────────────────────────────────────
 
@@ -174,18 +154,25 @@ BLOCKED_PATTERNS = re.compile(
 )
 
 # Postgres-only: block access to internal application tables regardless of operation
+# Tables that hold secrets (connection passwords, encrypted credentials, deploy
+# keys, invite / reset / OAuth tokens, admin sessions) are blocked too: /api/query
+# is open to the lowest role, so any of these would be readable by a viewer.
+SENSITIVE_PG_TABLES = (
+    "users", "user_sessions", "user_activity", "api_keys", "alert_rules",
+    "connections", "credentials", "credential_audit_log", "credential_usage_daily",
+    "deploy_keys", "oauth_flows", "user_invites", "password_reset_tokens",
+    "plugin_admin_sessions",
+)
 PG_BLOCKED_TABLES = re.compile(
-    r"\b(users|user_sessions|user_activity|api_keys|alert_rules)\b",
+    r"\b(" + "|".join(SENSITIVE_PG_TABLES) + r")\b",
     re.IGNORECASE,
 )
 
 # B338: ClickHouse / MySQL internals (accounts, grants, query history, server
 # state). Schema browsing (tables, columns, databases) stays allowed.
-EXTERNAL_BLOCKED_TABLES = re.compile(
-    r"\b(?:system\s*\.\s*(?!(?:tables|columns|databases)\b)\w+"
-    r"|mysql\s*\.\s*\w+|performance_schema\s*\.\s*\w+|sys\s*\.\s*\w+)",
-    re.IGNORECASE,
-)
+# Quoted names ("system"."query_log", `mysql`.`user`) too; external_sql.check
+# also asks ClickHouse for its parse of the query.
+from ..external_sql import SYSTEM_TABLES as EXTERNAL_BLOCKED_TABLES  # noqa: E402
 
 # Detect if query already has a LIMIT
 LIMIT_PATTERN = re.compile(r"\bLIMIT\s+\d+", re.IGNORECASE)
@@ -196,6 +183,9 @@ class QueryRequest(BaseModel):
     database: str | None = None
     db_engine: str | None = None  # "postgres" (default), "clickhouse", "mysql"
     max_rows: int | None = None  # Client can request a specific limit (up to MAX_ROWS)
+    # B358: which ClickHouse / MySQL connection to run on, when an engine has
+    # several. Omitted: the engine's default, else its oldest connection.
+    connection_id: str | None = None
 
 
 class QueryResponse(BaseModel):
@@ -208,6 +198,16 @@ class QueryResponse(BaseModel):
     elapsed_ms: float
     db_engine: str = "postgres"
     guardrails: dict | None = None
+
+
+class QueryConnection(BaseModel):
+    id: str
+    name: str
+    engine: str  # "mysql" or "clickhouse"
+
+
+class QueryConnectionsResponse(BaseModel):
+    connections: list[QueryConnection]
 
 
 def _enforce_limit(sql: str, max_rows: int) -> str:
@@ -274,126 +274,108 @@ async def execute_query(
         requested_max = min(max(req.max_rows or MAX_ROWS, 1), MAX_ROWS)
         # Route to the appropriate connection
         try:
-            return await _query_external(engine, _enforce_limit(sql, requested_max), requested_max)
+            return await _query_external(engine, _enforce_limit(sql, requested_max), requested_max,
+                                         user=_query_user(request), connection_id=req.connection_id)
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"{engine} query failed: {e}")
             raise HTTPException(400, f"Query failed on {engine}. Check server logs.")
 
-    # B305.1 (v0.10.0.6.1): authenticated viewers / analysts with a
-    # per-user plugin allowlist must not be able to query tables owned
-    # by plugins they cannot see. Admins/superadmins bypass; users with
-    # no ACL rows pass through.
-    if is_authenticated:
-        from .auth import get_me
-        from .. import catalog as _catalog
-        from ..rbac import user_can_access_plugin
-
-        try:
-            current_user = get_me(request)
-        except HTTPException:
-            current_user = None
-        if current_user and current_user.get("role") not in ("admin", "superadmin"):
-            sql_lower = sql.lower()
-            from_tables = re.findall(
-                r'\bfrom\s+(?:public\.)?([\w]+)|\bjoin\s+(?:public\.)?([\w]+)',
-                sql_lower,
-            )
-            referenced = {t for pair in from_tables for t in pair if t}
-            if referenced:
-                try:
-                    ownership = _catalog._build_plugin_ownership_map()
-                except Exception:
-                    ownership = {}
-                disallowed_plugins: set[str] = set()
-                for tbl in referenced:
-                    owner = ownership.get(tbl)
-                    if not owner:
-                        continue  # core / information_schema / pg_catalog
-                    if not user_can_access_plugin(
-                        current_user.get("id"), current_user.get("role"), owner
-                    ):
-                        disallowed_plugins.add(owner)
-                if disallowed_plugins:
-                    raise HTTPException(
-                        status_code=403,
-                        detail=(
-                            "Query references plugin tables you do not have "
-                            f"access to: {', '.join(sorted(disallowed_plugins))}"
-                        ),
-                    )
-
-    # Determine row limit
+    # Postgres: user_sql checks the statement, runs it read-only as
+    # nousviz_query on its own connection, and checks the tables the plan
+    # reads (core tables refused for everyone; plugin tables per the
+    # caller's B305 plugin access). Replaces the FROM/JOIN regex, which
+    # quoted names and comma joins got past, and the role-less path for
+    # signed-in callers, which ran as the app role.
     requested_max = min(max(req.max_rows or MAX_ROWS, 1), MAX_ROWS)
-
-    # Enforce LIMIT on the query
     safe_sql = _enforce_limit(sql, requested_max)
-
     guardrails_applied = {}
     if safe_sql != sql:
         guardrails_applied["limit_enforced"] = requested_max
 
-    # ── Postgres query ─────────────────────────────────────────────────
     if PG_BLOCKED_TABLES.search(sql):
         raise HTTPException(
             status_code=403,
             detail="Access to internal application tables is not permitted through the query API",
         )
+
+    from .. import user_sql
+    caller = sql_caller(request)
+    start_time = time.time()
     try:
-        start_time = time.time()
-        with get_pg_conn() as conn:
-            cur = conn.cursor()
-            cur.execute(f"SET statement_timeout = '{QUERY_TIMEOUT_SEC}s'")
-            cur.execute("SET search_path = public")
-
-            # Unauthenticated queries run under the nousviz_query role which
-            # has SELECT-only grants on plugin tables. Startup check in main.py
-            # (S104) guarantees the role exists — if this SET fails, fail the
-            # request rather than silently falling back to regex-only guards
-            # (bypassable via CTEs / information_schema / UNION).
-            use_readonly = not is_authenticated
-            role_set = False
-            if use_readonly:
-                cur.execute("SET LOCAL ROLE nousviz_query")
-                role_set = True
-
-            cur.execute(safe_sql)
-
-            elapsed = (time.time() - start_time) * 1000
-
-            columns = [d[0] for d in cur.description]
-            types = [str(d[1]) for d in cur.description]
-
-            rows = []
-            for row_data in cur.fetchall():
-                row = {}
-                for i, col in enumerate(columns):
-                    val = row_data[i]
-                    if hasattr(val, "isoformat"):
-                        val = val.isoformat()
-                    elif isinstance(val, (bytes, memoryview)):
-                        val = str(val)
-                    from decimal import Decimal
-                    if isinstance(val, Decimal):
-                        val = float(val)
-                    row[col] = val
-                rows.append(row)
-
-            truncated = len(rows) >= requested_max
-            if elapsed > 5000:
-                guardrails_applied["slow_query_ms"] = round(elapsed, 1)
-
-            return QueryResponse(
-                columns=columns,
-                types=types,
-                rows=rows,
-                row_count=len(rows),
-                truncated=truncated,
-                elapsed_ms=round(elapsed, 2),
-                guardrails=guardrails_applied if guardrails_applied else None,
-            )
+        result = user_sql.run_postgres(safe_sql, caller, max_rows=requested_max,
+                                       timeout_s=QUERY_TIMEOUT_SEC)
+    except user_sql.SqlRejected as e:
+        if e.from_db:
+            logger.info(f"Postgres query refused by the database: {e}")
+            detail = str(e) if _DEBUG_QUERY_ERRORS else "Query failed. See server logs for details."
+            raise HTTPException(status_code=e.status, detail=detail)
+        raise HTTPException(status_code=e.status, detail=str(e))
     except Exception as e:
         logger.error(f"Postgres query failed: {e}", exc_info=True)
         detail = str(e) if _DEBUG_QUERY_ERRORS else "Query failed. See server logs for details."
         raise HTTPException(status_code=400, detail=detail)
+
+    elapsed = (time.time() - start_time) * 1000
+    if elapsed > 5000:
+        guardrails_applied["slow_query_ms"] = round(elapsed, 1)
+    return QueryResponse(
+        columns=result.columns,
+        types=result.types,
+        rows=result.rows,
+        row_count=len(result.rows),
+        truncated=result.truncated or len(result.rows) >= requested_max,
+        elapsed_ms=round(elapsed, 2),
+        guardrails=guardrails_applied or None,
+    )
+
+
+@router.get("/query/connections", response_model=QueryConnectionsResponse,
+            operation_id="query.connections")
+async def list_query_connections(
+    request: Request,
+    _: None = Depends(requires("query.run")),
+):
+    """The ClickHouse and MySQL connections the caller may run SQL on.
+
+    Admins see every active connection; everyone else sees the ones granted
+    to them or their role. Connections of an engine whose utility plugin
+    isn't installed are left out, because /api/query would refuse them."""
+    user = _query_user(request)
+    if not user:
+        return {"connections": []}
+    from ..ai.policy import queryable_connections
+    installed = _registered_capabilities_cache()
+    return {"connections": [c for c in queryable_connections(user) if c["engine"] in installed]}
+
+
+def _query_user(request: Request) -> dict | None:
+    """The signed-in user, or a stand-in admin when AUTH_REQUIRED is off
+    (local development, where every route is open)."""
+    from .auth import get_me
+    try:
+        return get_me(request)
+    except HTTPException:
+        import os
+        if os.environ.get("AUTH_REQUIRED", "false").lower() in ("true", "1", "yes"):
+            return None
+        return {"id": None, "role": "superadmin"}
+
+
+def sql_caller(request: Request):
+    """The user a query runs for, with their B305 plugin allowlist.
+
+    No signed-in user (AUTH_REQUIRED=false in local development) means no
+    plugin restriction; core tables stay refused either way."""
+    from .. import user_sql
+    from .auth import get_me
+    from ..rbac import allowed_plugin_slugs_for_user, is_per_user_filter_enabled
+    try:
+        user = get_me(request)
+    except HTTPException:
+        return user_sql.Caller()
+    allowed = None
+    if is_per_user_filter_enabled():
+        allowed = allowed_plugin_slugs_for_user(str(user.get("id") or ""), user.get("role") or "")
+    return user_sql.Caller(user_id=user.get("id"), role=user.get("role"), allowed_plugins=allowed)

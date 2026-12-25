@@ -50,6 +50,9 @@ logger = logging.getLogger("nousviz.query_drivers")
 
 DEFAULT_TIMEOUT_S = 30
 DEFAULT_MAX_ROWS = 10_000
+# Most bytes read from one ClickHouse answer: past it the query fails
+# instead of filling the API's memory.
+RESULT_MAX_BYTES = 64 * 1024 * 1024
 ENGINES = ("postgres", "clickhouse", "mysql")
 
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
@@ -372,6 +375,31 @@ class QueryDriver:
             return []
 
 
+# ClickHouse's JSON output quotes 64-bit (and wider) integers, so a count()
+# or sum() arrives as text and charts get strings. Those columns are turned
+# back into numbers when they fit in a JavaScript number exactly (2^53);
+# larger ones (hashes, ids) stay text so they aren't rounded.
+_CH_WIDE_INT = re.compile(r"^(?:(?:nullable|lowcardinality)\()*u?int(?:64|128|256)\b", re.IGNORECASE)
+_JS_SAFE_INT = 2 ** 53
+
+
+def clickhouse_rows(data: dict) -> list[dict]:
+    """The rows of a ClickHouse FORMAT JSON answer, wide integers as numbers."""
+    rows = data.get("data", []) or []
+    wide = [m.get("name") for m in data.get("meta", []) or [] if _CH_WIDE_INT.match(str(m.get("type", "")))]
+    for row in rows if wide else ():
+        for col in wide:
+            v = row.get(col)
+            if isinstance(v, str):
+                try:
+                    n = int(v)
+                except ValueError:
+                    continue
+                if -_JS_SAFE_INT <= n <= _JS_SAFE_INT:
+                    row[col] = n
+    return rows
+
+
 def _jsonable(v: Any) -> Any:
     if isinstance(v, (datetime, date)):
         return v.isoformat()
@@ -507,23 +535,36 @@ class ClickHouseDriver(QueryDriver):
 
     def run(self, sql, params=None, *, timeout_s=DEFAULT_TIMEOUT_S, max_rows=DEFAULT_MAX_ROWS,
             sandbox_role=False):
+        return self.run_query(sql, params, timeout_s=timeout_s, max_rows=max_rows)[2]
+
+    def run_query(self, sql, params=None, *, timeout_s=DEFAULT_TIMEOUT_S, max_rows=DEFAULT_MAX_ROWS):
+        """(columns, types, rows) of a read query, at most `max_rows` rows."""
         settings = {"max_execution_time": int(timeout_s), "max_result_rows": int(max_rows) + 1,
-                    "result_overflow_mode": "break"}
+                    "max_result_bytes": RESULT_MAX_BYTES // 4, "result_overflow_mode": "break",
+                    # Stop the query when NousViz stops reading (a timeout).
+                    "cancel_http_readonly_queries_on_client_close": 1}
         try:
             data = self._send(sql, params or {}, settings, timeout_s)
         except QueryError as e:
             # A user set to readonly=1 may not change any setting: retry once
-            # without them; the socket timeout and the row slice still apply.
+            # without them; the socket timeout, the byte cap on the answer and
+            # the row slice still apply.
             if "readonly" in str(e).lower() and "setting" in str(e).lower():
                 data = self._send(sql, params or {}, {}, timeout_s)
             else:
                 raise
-        return [{k: _jsonable(v) for k, v in row.items()} for row in data.get("data", [])[:max_rows]]
+        meta = data.get("meta", []) or []
+        rows = [{k: _jsonable(v) for k, v in row.items()} for row in clickhouse_rows(data)[:max_rows]]
+        return [m.get("name") for m in meta], [str(m.get("type")) for m in meta], rows
 
     def _send(self, sql, params, settings, timeout_s) -> dict:
         try:
             with urllib.request.urlopen(self._request(sql, params, settings), timeout=timeout_s + 5) as res:
-                return json.loads(res.read())
+                raw = res.read(RESULT_MAX_BYTES + 1)
+                if len(raw) > RESULT_MAX_BYTES:
+                    raise QueryError(f"ClickHouse: the result is over {RESULT_MAX_BYTES // _MB} MB. Aggregate "
+                                     "in SQL (GROUP BY) or add a LIMIT.")
+                return json.loads(raw)
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", "replace")[:400]
             raise QueryError(f"ClickHouse: {_first_line(detail)}") from None
@@ -531,6 +572,21 @@ class ClickHouseDriver(QueryDriver):
             raise ConnectionMissing(f"ClickHouse is not reachable ({getattr(e, 'reason', e)}).") from None
         except TimeoutError:
             raise QueryError(f"ClickHouse query took longer than {timeout_s}s.") from None
+
+    def explain_ast(self, sql: str, params: Optional[dict] = None) -> str:
+        """ClickHouse's parse of `sql` (EXPLAIN AST runs nothing), as text."""
+        req = self._request("EXPLAIN AST " + sql.rstrip().rstrip(";"), params or {}, {})
+        req = urllib.request.Request(req.full_url.replace(urllib.parse.quote_plus("\nFORMAT JSON"),
+                                                          urllib.parse.quote_plus("\nFORMAT TSVRaw")),
+                                     headers=dict(req.header_items()), method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as res:
+                return res.read(1_000_001).decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:400]
+            raise QueryError(f"ClickHouse: {_first_line(detail)}") from None
+        except urllib.error.URLError as e:
+            raise ConnectionMissing(f"ClickHouse is not reachable ({getattr(e, 'reason', e)}).") from None
 
     def locate(self, name, database=None):
         if database:
@@ -630,14 +686,23 @@ class MySQLDriver(QueryDriver):
 
     def run(self, sql, params=None, *, timeout_s=DEFAULT_TIMEOUT_S, max_rows=DEFAULT_MAX_ROWS,
             sandbox_role=False):
+        return self.run_query(sql, params, timeout_s=timeout_s, max_rows=max_rows)[2]
+
+    def run_query(self, sql, params=None, *, timeout_s=DEFAULT_TIMEOUT_S, max_rows=DEFAULT_MAX_ROWS):
+        """(columns, types, rows) of a read query, at most `max_rows` rows."""
         try:
             conn = self._connect(timeout_s)
         except ConnectionMissing:
             raise
         except Exception as e:  # noqa: BLE001
             raise ConnectionMissing(f"MySQL is not reachable ({_first_line(e)}).") from None
+        import pymysql
+        unfinished = False
         try:
-            cur = conn.cursor()
+            # Unbuffered: rows are read as they are fetched. The default
+            # cursor reads the whole result into memory first, so one
+            # SELECT * of a big table could exhaust the API's memory.
+            cur = conn.cursor(pymysql.cursors.SSDictCursor)
             try:
                 cur.execute(f"SET SESSION max_execution_time = {int(timeout_s) * 1000}")
             except Exception:  # noqa: BLE001 — MariaDB spells it max_statement_time
@@ -652,12 +717,25 @@ class MySQLDriver(QueryDriver):
             except Exception as e:  # noqa: BLE001
                 raise QueryError(f"MySQL: {_first_line(e)}") from None
             rows = cur.fetchmany(max_rows)
-            return [{k: _jsonable(v) for k, v in r.items()} for r in rows]
+            unfinished = len(rows) == max_rows
+            columns = [d[0] for d in cur.description] if cur.description else []
+            types = [str(d[1]) for d in cur.description] if cur.description else []
+            return columns, types, [{k: _jsonable(v) for k, v in r.items()} for r in rows]
         finally:
-            try:
-                conn.rollback()
-            finally:
+            if unfinished:
+                # Rows may be left: closing the cursor or rolling back would
+                # read them all first. Closing the connection doesn't, and the
+                # server rolls the read-only transaction back.
+                result = getattr(cur, "_result", None)
+                if result is not None:
+                    result.unbuffered_active = False   # no draining when it's collected
+                cur.connection = None
                 conn.close()
+            else:
+                try:
+                    conn.rollback()
+                finally:
+                    conn.close()
 
     def locate(self, name, database=None):
         rows = self.run("SELECT table_schema, table_name, engine FROM information_schema.tables "
@@ -769,7 +847,8 @@ def get_driver(engine: str, *, connection_id: Optional[str] = None, pg_cursor=No
         raise ConnectionMissing(f"The connection '{name}' is {typ}, not {engine}.")
     if isinstance(cfg, str):
         cfg = json.loads(cfg or "{}")
-    return DRIVERS[engine](cfg or {}, label=name)
+    from .connection_secrets import reveal_config
+    return DRIVERS[engine](reveal_config(cfg), label=name)
 
 
 def engine_available(engine: str, pg_cursor) -> tuple[bool, str]:

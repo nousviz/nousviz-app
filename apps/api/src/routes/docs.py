@@ -23,6 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 DOCS_INDEX = [
     ("glossary",               "Glossary",               "docs/glossary.md",                    "platform"),
     ("getting-started",        "Getting Started",        "docs/startup.md",                    "platform"),
+    ("ai-integrations",        "AI Integrations (MCP)",  "docs/ai-integrations.md",             "platform"),
     ("plugin-architecture",    "Plugin Architecture",    "docs/plugin-architecture.md",         "plugins"),
     ("plugin-ux-standards",    "Plugin UX Standards",    "docs/plugin-ux-standards.md",         "plugins"),
     ("contributing-a-plugin",  "Contributing a Plugin",  "docs/contributing-a-plugin.md",       "plugins"),

@@ -21,8 +21,14 @@ NousViz is multi-user only. Each user has their own email, bcrypt-hashed passwor
 
 - Generated via Settings → Security
 - SHA-256 hashed before storage; raw key shown once
-- No expiry; revocable from the UI
-- Scoped to instance-wide access (per-key permissions planned for a later release)
+- Expire after 30, 90 or 365 days, or never, as chosen when created; a
+  warning shows 7 days before. `NOUSVIZ_API_KEY_MAX_DAYS` caps every key's
+  age, counted from when it was made, including keys made before the cap
+  was set. Revocable from the UI
+- A **personal key** belongs to one person and works only for AI apps at
+  `/mcp`, only while that person has AI access (see [AI apps](#ai-apps-mcp)).
+- A **shared key** (no owner) is created by an admin for integrations and
+  works on the API (`X-API-Key`) but not at `/mcp`.
 
 ---
 
@@ -64,7 +70,45 @@ The `/api/query` endpoint accepts SQL for dashboard rendering. It requires a sig
 
 ### What authenticated users can access
 
-Authenticated queries (with session token or API key) do NOT use the restricted role. They can access core tables for admin tools and dashboards. Write operations are always blocked by regex guards.
+SQL typed in NousViz (dashboard widgets, the query page, AI apps) is checked
+and run the same way:
+
+- Exactly one statement, starting with SELECT, WITH, VALUES or TABLE, and
+  calling none of the functions that switch role or run SQL from a string.
+- A READ ONLY transaction as the `nousviz_query` role (`nousviz_ai` for AI
+  apps), on its own short-lived connection, with a statement timeout.
+- The tables Postgres will actually read are taken from the query plan
+  (`EXPLAIN`). Only plugin tables the person may access, data schemas and
+  the system catalogs are allowed. Core tables (users, sessions, keys,
+  settings) are refused for every role, admins included. So are the
+  planner's statistics (`pg_stats`), which hold sample values of every
+  table.
+
+### MySQL and ClickHouse connections
+
+SQL for a MySQL or ClickHouse connection (the query page, dashboards, AI
+apps) is checked before it runs:
+
+- One statement, starting with SELECT, WITH, VALUES, TABLE, DESCRIBE or
+  EXPLAIN, without write keywords and without system tables
+  (`system.*` except tables, columns and databases; `mysql.*`,
+  `performance_schema.*`, `sys.*`), quoted or not.
+- ClickHouse parses the query first (`EXPLAIN AST`, which runs nothing).
+  The parse must be a SELECT. Its table functions may only be ones that
+  read nothing outside the query (`numbers`, `zeros`, `values`,
+  `generate_series`, `view`). `url()`, `file()`, `remote()`, `s3()`,
+  `mysql()`, `postgresql()` and the rest are refused: they would let SQL
+  reach other servers or files, and send data out inside a URL. A
+  SETTINGS clause is refused too, since it could lift the limits below.
+- MySQL: optimizer hints (`/*+ … */`), versioned comments (`/*! … */`),
+  `LOAD_FILE`, `INTO OUTFILE` / `DUMPFILE` / variables, locking reads
+  (`FOR UPDATE`, `FOR SHARE`, `LOCK IN SHARE MODE`) and `GET_LOCK` are
+  refused. A locking read would hold row locks on the source database.
+- Runs in a read-only transaction (MySQL) or a read-only GET request
+  (ClickHouse), with a 30-second limit. ClickHouse stops at the row limit
+  itself, and an answer over 64 MB fails instead of filling the API's
+  memory. MySQL results are streamed, and reading stops at the row limit.
+- Database errors shown to AI apps have server file paths removed.
 
 ---
 
@@ -132,9 +176,121 @@ If `NOUSVIZ_ENCRYPTION_KEY` is compromised:
 
 ---
 
+## AI apps (MCP)
+
+AI apps connect to the MCP server at `/mcp` and act as one NousViz person.
+See [AI Integrations](ai-integrations.md) for setup and use.
+
+**Signing in**
+
+- OAuth 2.1, with NousViz as its own authorization server. Apps are public
+  clients: client metadata documents or dynamic registration, capped at
+  500 registrations a day.
+- PKCE with S256 is required, and redirect URIs must match a registered one
+  exactly.
+- Authorization codes last 5 minutes and work once. A code used twice
+  revokes what the first use created.
+- Access tokens (`nva_…`) last 1 hour. Refresh tokens (`nvr_…`) rotate on
+  every use; a refresh token used twice revokes the whole connection. A
+  connection lasts until it is disconnected, unless
+  `NOUSVIZ_AI_CONNECTION_MAX_DAYS` caps its age. Only SHA-256 hashes of tokens are stored.
+- The consent screen needs a NousViz sign-in. Sessions use a header, not
+  cookies, so another site can't approve an app for someone.
+- Personal API keys are the alternative for apps that can't sign in.
+
+**What an app may do**
+
+- AI access is off for everyone but superadmins until a superadmin turns
+  it on for a person (`mcp.use`, `mcp.manage`). The superadmin also picks
+  which plugins and connections that person's AI may use.
+- Every request re-reads the person's row: access taken away, a
+  deactivated account or a disconnected app stops working on the next call.
+- Scopes: `read` (data tools) and `dashboards` (create dashboards, and
+  change the ones the person may edit). Writes also need the person's role
+  to allow dashboards, and edits the same rights on that dashboard as the
+  builder's save (`dashboards.write` on it). Removing widgets and deleting
+  dashboards through AI is for superadmins only; the web app's rules are
+  unchanged. A change is applied only if nobody saved the dashboard since
+  the AI read it.
+- Before an AI app deletes a dashboard or changes or removes its widgets,
+  a copy of the dashboard as it was goes to the Activity log (category
+  `ai`). Deleting also removes the dashboard's grants, which are keyed by
+  slug, so a later dashboard with the same slug doesn't inherit them.
+- A dashboard's widgets are checked for at most 2 minutes in all, AI tool
+  calls run on their own threads (`NOUSVIZ_MCP_THREADS`), requests to
+  `/mcp` are capped at 2 MB, and one person's AI apps may create 50
+  dashboards a day (`NOUSVIZ_MCP_DASHBOARDS_PER_DAY`).
+
+**Data**
+
+- Plugin SQL runs as the `nousviz_ai` role. It is granted only the tables
+  and columns each plugin's `ai:` block allows, so hidden data is refused by
+  Postgres itself. The rules of [the query API](#what-authenticated-users-can-access)
+  apply too, and AI SQL can't read the system catalogs or data schemas.
+- MySQL / ClickHouse SQL goes through the checks described in
+  [the query API](#mysql-and-clickhouse-connections). The connection grant
+  is checked again on every call. The connection's database user should
+  be read-only.
+- 30-second statement timeout, 1,000 rows at most, about 60,000 characters
+  per result.
+
+**Charts and dashboards in chat**
+
+- `nousviz_show_chart` runs its SQL like `nousviz_query`, under the same
+  rules. So do the widgets of a dashboard the AI saves; the chat draws
+  the rows they returned. That data goes to the app, not into the AI's
+  text.
+- The chart page that apps draw in the chat (`ui://nousviz/chart`) is one
+  self-contained file. It loads no outside scripts, styles or fonts, and
+  writes data into the page only as text, never as HTML. The app runs it in
+  its own sandbox.
+- A chart in chat is not saved and has no link. Its **Save to a
+  dashboard** button calls the same dashboard tools, under the same rules,
+  and lists only dashboards the person may edit.
+
+**Abuse and audit**
+
+- 60 tool calls a minute per connected app (`NOUSVIZ_MCP_CALLS_PER_MINUTE`)
+  and 3 queries at once per person (`NOUSVIZ_MCP_CONCURRENT_QUERIES`),
+  counted in Postgres so every worker and server shares them.
+- 30 failed sign-ins a minute per address, then 429, checked before any
+  token lookup. Registrations: 20 a day per address, 500 in all. The nginx
+  configs also limit requests per address to `/mcp` and the OAuth
+  endpoints. The address is the one nginx saw (X-Real-IP), not the first
+  X-Forwarded-For entry, which the client can write.
+- Refresh tokens and sign-in codes are claimed in one database step, so
+  two requests using one at the same moment can't both succeed.
+- The app metadata fetch (client ID metadata documents) connects to the
+  public address it checked, so a second DNS answer can't point it at
+  the server's own network.
+- Expired tokens and old limit counters are deleted daily
+  by the retention worker.
+- Browser requests whose `Origin` is neither NousViz's own address nor in
+  `CORS_ORIGINS` are refused (DNS rebinding).
+- Every tool call, connect, disconnect and change to AI access is in System
+  → Logs (source `ai`), with the SQL.
+
+**Known limits**
+
+- Over plain http, tokens and API keys cross the network unencrypted. Use
+  https.
+- AI connections don't expire unless the server caps them
+  (`NOUSVIZ_AI_CONNECTION_MAX_DAYS`), and an API key made with "Never"
+  doesn't either. Disconnect apps and revoke keys that are no longer used.
+- Text in synced data, such as emails or CRM notes, can carry instructions
+  aimed at the AI (prompt injection). Inside NousViz, the most such text can
+  do is make the AI read what the person may already read, or create and
+  change dashboards they may edit. Dashboards made by an AI app say
+  "Made by <app>", and a copy is kept before an AI app changes one. What the AI app does with its other tools is outside
+  NousViz's control. Hide such columns with the plugin's `ai:` block.
+
+---
+
 ## Network Security
 
 - HTTPS via Let's Encrypt (configured with `scripts/ssl-setup.sh`)
 - Nginx reverse proxy with security headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy)
+- Content Security Policy on every page: scripts, styles, fonts and API calls from NousViz itself only, `object-src 'none'`, `base-uri` and `form-action` 'self', images also from https. Pages can be framed by NousViz only; `/embed/` pages by any site
+- Rate limits key on the client address nginx saw (X-Real-IP, or the last X-Forwarded-For entry), trusted only when the request comes from nginx on the same machine. The first X-Forwarded-For entry, which a client can write, is never used
 - API responses include no-cache headers to prevent stale data
 - CORS restricted to configured origins

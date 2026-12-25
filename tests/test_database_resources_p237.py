@@ -153,3 +153,21 @@ def test_config_as_text_and_unreadable_connections(monkeypatch):
 def test_response_model_carries_every_driver_field():
     from apps.api.src.models.system import DatabaseFigures
     assert set(DatabaseFigures.model_fields) == set(qd.EngineResources.__dataclass_fields__)
+
+
+def test_encrypted_passwords_are_decrypted_before_connecting(monkeypatch):
+    # Connection passwords are stored as enc:v1:<...>; the driver must get
+    # the real password, or every database shows "denied".
+    from apps.api.src import connection_secrets
+    monkeypatch.setenv("NOUSVIZ_ENCRYPTION_KEY", "0" * 64)
+    sealed = connection_secrets.seal_config({"host": "db.example", "password": "hunter2"})
+    assert sealed["password"].startswith("enc:v1:")
+    seen = {}
+
+    class D(qd.QueryDriver):
+        def resources(self):
+            seen["password"] = self.config["password"]
+            return qd.EngineResources(version="1")
+
+    out = collect(monkeypatch, {"pg": D}, [("a", "a", "pg", sealed, True)])
+    assert out[0]["state"] == "ok" and seen["password"] == "hunter2"
