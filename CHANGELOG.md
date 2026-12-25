@@ -192,6 +192,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   existing ClickHouse"; the second downloads and starts nothing, and you
   enter the server in its Settings. Utilities declare these choices with
   `install_modes:` in plugin.yaml.
+- **A database utility's health is its saved connection.** With no saved
+  connection, MySQL and ClickHouse show "Not set up yet: open … → Settings"
+  instead of asking the utility's script, which could only see `.env`.
+  Other utilities' health scripts no longer get NousViz's own secrets.
+  The MySQL and ClickHouse scripts, for manual checks, read `.env` only when
+  the environment has no settings, no longer need the `mysql` client, keep
+  the password off the command line and name no host in errors.
 - **A plugin that needs a utility says which one.** Its page marks each
   needed utility as installed or "Not installed", with a link to install it,
   and the refusal names the utility ("This plugin needs ClickHouse…").

@@ -68,9 +68,10 @@ def utility_health(plugin_dir: Path, manifest: dict) -> dict | None:
     A database utility (MySQL, ClickHouse...) is checked through its
     saved connection, with the same driver queries and System → Resources
     use. Its own health script only knows the server's .env settings, so it
-    said "not configured" for a database set up on the Connections page.
-    The script still runs when no connection is saved. The error is a
-    plain reason: /api/health needs no sign-in, so no host or user names.
+    said "not configured" for a database set up on the Connections page;
+    with no saved connection the answer is "not set up yet", and the script
+    runs only for other utilities. The error is a plain reason: /api/health
+    needs no sign-in, so no host or user names.
     """
     from .. import query_drivers as qd
     engines = [e for e in (manifest.get("provides") or []) if e in qd.DRIVERS and e != "postgres"]
@@ -81,7 +82,11 @@ def utility_health(plugin_dir: Path, manifest: dict) -> dict | None:
                 cur.execute("SELECT 1 FROM connections WHERE type = %s AND name NOT LIKE 'plugin:%%' LIMIT 1", (engine,))
                 saved = cur.fetchone() is not None
                 if not saved:
-                    continue
+                    # Dashboards, alerts and AI apps all use the saved
+                    # connection, so without one the database isn't usable,
+                    # whatever .env says. The utility's script only sees .env.
+                    name = manifest.get("display_name") or engine
+                    return {"ok": False, "error": f"Not set up yet: open {name} → Settings and enter the server."}
                 driver = qd.get_driver(engine, pg_cursor=cur)
         except qd.ConnectionMissing as e:
             return {"ok": False, "error": str(e)}
@@ -101,7 +106,8 @@ def utility_health(plugin_dir: Path, manifest: dict) -> dict | None:
         return None
     import json as _json
     import subprocess as _sp
-    result = _sp.run(["bash", str(plugin_dir / hook)], capture_output=True, text=True, timeout=5, env=os.environ.copy())
+    from ..plugin_subprocess import plugin_hook_env  # S107: no core secrets in plugin scripts
+    result = _sp.run(["bash", str(plugin_dir / hook)], capture_output=True, text=True, timeout=5, env=plugin_hook_env())
     try:
         out = _json.loads(result.stdout.strip())
     except Exception:

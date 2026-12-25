@@ -82,10 +82,21 @@ def test_a_refused_password_is_reported_as_such(monkeypatch, plugin):
     assert "refused" in health.utility_health(plugin, MYSQL)["error"]
 
 
-def test_without_a_saved_connection_the_plugin_script_still_decides(monkeypatch, plugin):
+def test_without_a_saved_connection_it_is_not_set_up_and_the_env_script_is_not_asked(monkeypatch, plugin):
     _setup(monkeypatch, saved=False)
-    out = health.utility_health(plugin, MYSQL)
-    assert out["ok"] is False and "not configured" in out["error"]
+    out = health.utility_health(plugin, {**MYSQL, "display_name": "MySQL"})
+    assert out == {"ok": False, "error": "Not set up yet: open MySQL → Settings and enter the server."}
+
+
+def test_another_utility_script_runs_without_core_secrets(monkeypatch, tmp_path):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "health.sh").write_text(
+        'if [ -n "$NOUSVIZ_SECRET_KEY" ]; then echo \'{"ok": false, "error": "leak"}\'; exit 1; fi\n'
+        'echo \'{"ok": true, "version": "1"}\'\n')
+    monkeypatch.setenv("NOUSVIZ_SECRET_KEY", "x")
+    _setup(monkeypatch, saved=False)
+    hooks = {"type": "utility", "provides": ["webhooks"], "health_check": "scripts/health.sh"}
+    assert health.utility_health(tmp_path, hooks) == {"ok": True, "version": "1"}
 
 
 def test_a_utility_that_is_not_a_database_and_has_no_script_has_nothing_to_check(monkeypatch, plugin):
