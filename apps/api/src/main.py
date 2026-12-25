@@ -150,6 +150,23 @@ except ImportError as _sdk_err:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # B354: signed-in /api/query runs as nousviz_query; let it read data
+    # schemas created since migration 085. Runs when the server starts,
+    # not on import, so tests and tooling don't change grants.
+    try:
+        from .services.plugin_grants import ensure_data_schema_grants
+        import asyncio
+        await asyncio.to_thread(ensure_data_schema_grants)
+    except Exception as e:  # noqa: BLE001 — never block startup
+        logger.warning(f"Data schema grants skipped: {e}")
+    # B359: AI apps' SQL runs as nousviz_ai; match its grants to each
+    # plugin's `ai:` block (hidden tables and columns get no grant).
+    try:
+        import asyncio
+        from .services.plugin_grants import ensure_all_ai_grants
+        await asyncio.to_thread(ensure_all_ai_grants)
+    except Exception as e:  # noqa: BLE001 — never block startup
+        logger.warning(f"AI grants skipped: {e}")
     yield
 
 
@@ -181,6 +198,7 @@ OPENAPI_TAGS = [
     {"name": "admin", "description": "Admin CLI, /system/logs, recovery commands."},
     {"name": "settings", "description": "Platform settings, deploy keys, theme."},
     {"name": "docs", "description": "Internal documentation routes."},
+    {"name": "ai", "description": "AI integrations: connect AI apps over MCP, sign-in, each person's AI access."},
 ]
 
 OPENAPI_DESCRIPTION = """\
@@ -361,6 +379,15 @@ app.include_router(resource_acls_routes.router)  # /api/resource-acls prefix bui
 app.include_router(maintenance.router)  # /api/maintenance prefix built-in (B279)
 app.include_router(oauth_routes.router)  # /api/oauth prefix built-in (B312)
 
+# B358: AI integrations. /api/ai (Settings → AI integrations, consent, each
+# person's AI access), the MCP server at /mcp, and the OAuth discovery
+# documents under /.well-known.
+from .routes import ai as ai_routes  # noqa: E402
+from .mcp import server as mcp_server  # noqa: E402
+app.include_router(ai_routes.router, prefix="/api")
+app.include_router(ai_routes.wellknown_router)
+app.include_router(mcp_server.router)  # /mcp: the address AI apps are given
+
 # B330: serve avatar images on installs without nginx (dev, vite). nginx
 # serves /uploads/ itself in production and never reaches this. Read-only;
 # public only for <user uuid>.<ext> (PUBLIC_GET_PATTERNS in middleware/auth.py).
@@ -411,6 +438,9 @@ def _check_auth_contract() -> None:
         "/api/webhooks/in/",
         "/api/oauth/callback/",  # B312 (v0.10.3): plugin OAuth callback
         "/openapi.json", "/openapi.yaml",
+        # B358: the OAuth discovery documents for AI apps are public by
+        # design. /mcp and the OAuth endpoints are exact paths (PUBLIC_EXACT).
+        "/.well-known/oauth-",
     ]
 
     unexpected = [p for p in PUBLIC_PREFIXES if p not in CANONICAL_PUBLIC_PREFIXES]
@@ -508,6 +538,7 @@ def _check_query_role_exists() -> None:
 
 
 _check_query_role_exists()
+
 
 
 if __name__ == "__main__":

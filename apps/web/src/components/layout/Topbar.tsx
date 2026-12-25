@@ -132,7 +132,12 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     };
     checkHealth();
     const interval = setInterval(checkHealth, 30_000);
-    return () => clearInterval(interval);
+    // A saved database connection: re-check now, not on the next tick.
+    window.addEventListener("nousviz:connections-changed", checkHealth);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("nousviz:connections-changed", checkHealth);
+    };
   }, []);
 
   // B230 (v0.9.8.3): currentUser comes from useCurrentUser() context

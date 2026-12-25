@@ -37,7 +37,7 @@ class _Cursor:
         pass
 
     def fetchone(self):
-        return (self._cfg,)
+        return (self._cfg, "conn-1", True)   # config, connection id, active (B358)
 
 
 class _Conn:
@@ -66,8 +66,26 @@ def env(monkeypatch: pytest.MonkeyPatch):
     )
     monkeypatch.setattr(query_mod, "_registered_capabilities_cache", lambda: {"clickhouse", "mysql"})
     monkeypatch.setattr(query_mod, "get_pg_conn", lambda: _Conn(CH_CFG))
+    # B358: the caller, and whether they may query the connection.
+    state["user"] = {"id": "u1", "role": "admin"}
+    monkeypatch.setattr(query_mod, "_query_user", lambda request: state["user"])
+    import apps.api.src.ai.policy as ai_policy
+    monkeypatch.setattr(ai_policy, "can_query_connection",
+                        lambda user, cid: cid == "conn-1" and user.get("role") == "admin")
+
+    # The query runs through the connection's driver, which ClickHouse
+    # first asks for its parse of the query (EXPLAIN AST, which runs
+    # nothing). `sent` holds the queries that ran.
+    import apps.api.src.query_drivers as qd
+    monkeypatch.setattr(qd, "get_driver", lambda engine, connection_id=None, **k: qd.ClickHouseDriver(CH_CFG))
+    state["explained"] = []
 
     def fake_urlopen(req, timeout=None):
+        import urllib.parse
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query)["query"][0]
+        if query.startswith("EXPLAIN AST"):
+            state["explained"].append(query)
+            return io.BytesIO(b"SelectWithUnionQuery (children 1)\n ExpressionList (children 1)\n")
         sent.append(req)
         body = {"meta": [{"name": "x", "type": "UInt8"}], "data": [{"x": 1}]}
         return io.BytesIO(json.dumps(body).encode())
@@ -101,9 +119,34 @@ def test_anonymous_rejected_before_any_other_check(env):
 def test_authenticated_clickhouse_query_runs(env):
     env["authenticated"] = True
     res = _run("SELECT 1")
-    assert res.rows == [{"x": 1}]
+    assert res.rows == [{"x": 1}] and res.columns == ["x"] and res.types == ["UInt8"]
     assert res.db_engine == "clickhouse"
-    assert len(env["sent"]) == 1
+    assert len(env["sent"]) == 1 and env["explained"][0].startswith("EXPLAIN AST SELECT 1")
+
+
+def test_clickhouse_table_functions_are_refused_before_the_query_runs(env, monkeypatch):
+    env["authenticated"] = True
+    import io as _io
+    import urllib.request
+    ast = (b"SelectWithUnionQuery (children 1)\n ExpressionList (children 1)\n  SelectQuery (children 2)\n"
+           b"   TablesInSelectQuery (children 1)\n    TablesInSelectQueryElement (children 1)\n"
+           b"     TableExpression (children 1)\n      Function url (children 1)\n")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=None: env["sent"].append(req) or _io.BytesIO(ast))
+    with pytest.raises(HTTPException) as exc:
+        _run("SELECT * FROM url('http://169.254.169.254/latest/meta-data', 'RawBLOB')")
+    assert exc.value.status_code == 403 and "url()" in exc.value.detail
+    assert len(env["sent"]) == 1      # the EXPLAIN only
+
+
+@pytest.mark.parametrize("engine", ["clickhouse", "mysql"])
+def test_signed_in_without_a_connection_grant_is_refused(env, engine):
+    # B358: external connections are admin-only until granted.
+    env["authenticated"] = True
+    env["user"] = {"id": "u2", "role": "analyst"}
+    with pytest.raises(HTTPException) as exc:
+        _run("SELECT 1", engine=engine)
+    assert exc.value.status_code == 403 and "access to the" in exc.value.detail
+    assert env["sent"] == []
 
 
 @pytest.mark.parametrize("sql", [
