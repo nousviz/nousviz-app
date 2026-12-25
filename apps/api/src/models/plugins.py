@@ -328,7 +328,12 @@ class PluginConnectionsSaveResponse(BaseModel):
     ok: bool = True
     health: Optional[SaveConnectionsHealthBlock] = Field(
         default=None,
-        description="Result of the plugin's health_check hook, or null if none declared.",
+        description="Result of the plugin's health_check hook, or null if none declared. "
+                    "For a database utility, the test of its default connection.",
+    )
+    connection_id: Optional[str] = Field(
+        default=None,
+        description="A database utility's default connection, created or updated by this save.",
     )
 
 

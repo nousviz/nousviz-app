@@ -66,6 +66,28 @@
         }
       }
     },
+    "/api/query/connections": {
+      "get": {
+        "tags": [
+          "query"
+        ],
+        "summary": "List Query Connections",
+        "description": "The ClickHouse and MySQL connections the caller may run SQL on.\n\nAdmins see every active connection; everyone else sees the ones granted\nto them or their role. Connections of an engine whose utility plugin\nisn't installed are left out, because /api/query would refuse them.",
+        "operationId": "query.connections",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryConnectionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/plugins": {
       "get": {
         "tags": [
@@ -9547,7 +9569,7 @@
           "settings"
         ],
         "summary": "Generate a new API key (raw key returned exactly once)",
-        "description": "Generate a new API key. The raw key is returned once and never stored.\nA personal key (the default) belongs to you and works for AI apps; a\nshared key (admins only) works with the X-API-Key header. Keys don't\nexpire: revoke one to stop it.",
+        "description": "Generate a new API key. The raw key is returned once and never stored.\nA personal key (the default) belongs to you and works for AI apps; a\nshared key (admins only) works with the X-API-Key header. A key expires\nafter the days chosen, or never, within the server's cap\n(NOUSVIZ_API_KEY_MAX_DAYS).",
         "operationId": "settings.api_keys.create",
         "requestBody": {
           "content": {
@@ -14693,28 +14715,6 @@
           }
         }
       }
-    },
-    "/api/query/connections": {
-      "get": {
-        "tags": [
-          "query"
-        ],
-        "summary": "List Query Connections",
-        "description": "The ClickHouse and MySQL connections the caller may run SQL on.\n\nAdmins see every active connection; everyone else sees the ones granted\nto them or their role. Connections of an engine whose utility plugin\nisn't installed are left out, because /api/query would refuse them.",
-        "operationId": "query.connections",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QueryConnectionsResponse"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -15401,6 +15401,11 @@
             },
             "type": "array",
             "title": "Connections"
+          },
+          "dashboards": {
+            "type": "boolean",
+            "title": "Dashboards",
+            "default": false
           }
         },
         "type": "object",
@@ -25751,7 +25756,19 @@
                 "type": "null"
               }
             ],
-            "description": "Result of the plugin's health_check hook, or null if none declared."
+            "description": "Result of the plugin's health_check hook, or null if none declared. For a database utility, the test of its default connection."
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id",
+            "description": "A database utility's default connection, created or updated by this save."
           }
         },
         "type": "object",
@@ -26712,6 +26729,45 @@
         },
         "type": "object",
         "title": "ProfileUpdate"
+      },
+      "QueryConnection": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "engine"
+        ],
+        "title": "QueryConnection"
+      },
+      "QueryConnectionsResponse": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/QueryConnection"
+            },
+            "type": "array",
+            "title": "Connections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connections"
+        ],
+        "title": "QueryConnectionsResponse"
       },
       "QueryRequest": {
         "properties": {
@@ -30169,6 +30225,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           },
@@ -30222,45 +30279,6 @@
           "file"
         ],
         "title": "Body_datasets.upload"
-      },
-      "QueryConnection": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "engine": {
-            "type": "string",
-            "title": "Engine"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "engine"
-        ],
-        "title": "QueryConnection"
-      },
-      "QueryConnectionsResponse": {
-        "properties": {
-          "connections": {
-            "items": {
-              "$ref": "#/components/schemas/QueryConnection"
-            },
-            "type": "array",
-            "title": "Connections"
-          }
-        },
-        "type": "object",
-        "required": [
-          "connections"
-        ],
-        "title": "QueryConnectionsResponse"
       }
     },
     "securitySchemes": {

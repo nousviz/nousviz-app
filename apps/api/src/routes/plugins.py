@@ -20,7 +20,7 @@ import yaml
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import hooks
+from .. import default_connections, hooks
 from .auth import get_me
 from ..db import get_pg_conn
 from ..rbac import requires, register_route
@@ -1945,31 +1945,16 @@ async def install_plugin(
     # Refresh capability registry after utility plugin install
     refresh_capabilities()
 
-    # Auto-create default connection for utility plugins with provides
-    is_utility = meta.get("type") == "utility"
-    if is_utility and meta.get("provides"):
+    # Database utilities (MySQL, ClickHouse) provide the engine's default
+    # connection. It is created here only when the manifest's defaults fill
+    # every required field; otherwise saving the utility's form creates it
+    # (default_connections.plan_from_form), so no connection without a
+    # username or password is left behind.
+    if default_connections.engines_of(meta):
         try:
-            import json as _j
-            for capability in meta["provides"]:
-                conn_type = capability  # mysql, clickhouse, etc.
-                if conn_type not in ("mysql", "clickhouse", "postgres"):
-                    continue
-                with get_pg_conn() as conn:
-                    cur = conn.cursor()
-                    cur.execute("SELECT id FROM connections WHERE type = %s AND is_default = true", (conn_type,))
-                    if not cur.fetchone():
-                        # Read default config from connections field in manifest
-                        defaults = {}
-                        for c in (meta.get("connections") or []):
-                            for field in (c.get("fields") or []):
-                                if field.get("default"):
-                                    defaults[field["name"]] = str(field["default"])
-                        display = meta.get("display_name", conn_type.title())
-                        cur.execute(
-                            "INSERT INTO connections (name, type, config, is_default) VALUES (%s, %s, %s, true)",
-                            (f"{display} (Default)", conn_type, _j.dumps(defaults)),
-                        )
-                        logger.info(f"Auto-created default {conn_type} connection")
+            with get_pg_conn() as conn:
+                for engine in default_connections.create_on_install(conn.cursor(), meta):
+                    logger.info(f"Auto-created default {engine} connection")
         except Exception as e:
             logger.warning(f"Could not auto-create connection: {e}")
             # B203
@@ -3780,12 +3765,22 @@ async def get_plugin_connections(
     from ..plugin_credentials import get_plugin_credential
     from ..plugin_config import get_config_field
 
+    # A database utility's form edits the default connection in use, so it
+    # shows that connection's values rather than a separate settings copy.
+    in_use = None
+    if default_connections.engines_of(plugin):
+        with get_pg_conn() as conn:
+            in_use = default_connections.form_values(conn.cursor(), plugin)
+
     result = []
-    for conn_spec in connections:
+    for i, conn_spec in enumerate(connections):
         prefix = conn_spec.get("env_prefix", "").upper()
         fields = conn_spec.get("fields", [])
         values = {}
         for f in fields:
+            if i == 0 and in_use is not None:
+                values[f["name"]] = in_use.get(f["name"], "")
+                continue
             if _field_is_secret(f):
                 val = get_plugin_credential(plugin_id, f["name"], env_prefix=prefix, performed_by="settings_read")
                 values[f["name"]] = "••••••••" if val else ""
@@ -3847,6 +3842,32 @@ async def save_plugin_connections(
     prefix = conn_spec.get("env_prefix", "").upper()
     fields = conn_spec.get("fields", [])
 
+    # A database utility's form sets up its engine's default connection.
+    # Test what would be written before writing anything, so a typo is
+    # reported and never breaks the connection dashboards use.
+    health_result = None
+    plan = None
+    if default_connections.engines_of(plugin):
+        import asyncio
+        from ..connection_secrets import reveal_config
+        from ..plugin_credentials import get_plugin_credential
+        from .connections import probe
+        values = {f["name"]: body.get(f["name"], f.get("default", "")) for f in fields}
+        with get_pg_conn() as conn:
+            plan = default_connections.plan_from_form(
+                conn.cursor(), plugin, values,
+                stored_secret=lambda: get_plugin_credential(plugin_id, "password", env_prefix=prefix,
+                                                            performed_by="default_connection"))
+        if plan["missing"]:
+            labels = {f["name"]: f.get("label") or f["name"] for f in fields}
+            raise HTTPException(400, "Fill in " + ", ".join(labels[m] for m in plan["missing"])
+                                + ". Nothing was saved.")
+        tested = await asyncio.to_thread(  # blocks for up to 5 s
+            probe, plan["type"], reveal_config(plan["config"]))
+        if not tested.get("ok"):
+            raise HTTPException(400, f"Couldn't connect, so nothing was saved: {tested.get('error')}")
+        health_result = {"ok": True, "version": tested.get("detail")}
+
     for f in fields:
         field_name = f["name"]
         val = body.get(field_name, f.get("default", ""))
@@ -3877,10 +3898,14 @@ async def save_plugin_connections(
     except Exception as _hook_err:
         logger.warning(f"Plugin {plugin_id}: on_credentials_saved hook enqueue failed: {_hook_err}")
 
-    # Run health check if available
-    health_result = None
+    connection_id = None
+    if plan:
+        with get_pg_conn() as conn:
+            connection_id = default_connections.apply_plan(conn.cursor(), plugin, plan,
+                                                           actor_id=get_me(request).get("id"))
+
     health_hook = plugin.get("health_check")
-    if health_hook:
+    if health_hook and health_result is None:
         installed_dir = _find_plugin_dir(plugin_id, installed_only=True)
         hook_path = installed_dir / health_hook if installed_dir else UTILITIES_DIR / plugin_id / health_hook
         if hook_path and hook_path.exists():
@@ -3898,7 +3923,7 @@ async def save_plugin_connections(
             except Exception as e:
                 health_result = {"ok": False, "error": str(e)}
 
-    return {"ok": True, "health": health_result}
+    return {"ok": True, "health": health_result, "connection_id": connection_id}
 
 
 # ── Plugin sync ──────────────────────────────────────────────────────

@@ -167,6 +167,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **Installing the MySQL utility no longer leaves a connection that can't
+  sign in.** Install used to create "MySQL (Default)" for localhost:3306 with
+  no username or password. Now a utility's default connection is created at
+  install only when its own defaults fill every required field (ClickHouse
+  still is); otherwise saving the utility's settings form creates it.
+  - The form edits the default connection in use: it shows that
+    connection's host, port, user and database, and saving updates it, so
+    an older install's broken default is corrected on the next save.
+  - Saving tests the connection first. If it can't connect, or a required
+    field is empty, nothing is saved and the form says why, so a typo
+    never breaks the connection dashboards use.
+  - The password is stored encrypted, like every other connection's, and
+    the form's password field is masked while typing.
+  - Testing a ClickHouse connection now sends its username and password.
 - **Deleting a dashboard in the web app removes its grants.** Grants are
   keyed by slug, so they were left behind and a later dashboard with the
   same slug inherited them.

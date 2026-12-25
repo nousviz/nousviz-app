@@ -1181,6 +1181,12 @@ Non-Postgres datasets are read through core's **default connection** for that
 database (the same one dashboards use). ClickHouse ReplacingMergeTree tables are
 read with `FINAL` automatically.
 
+The default connection comes from the database utility (`provides: [mysql]` or
+`[clickhouse]`). Installing the utility creates it only when the manifest's
+field defaults fill every required field; otherwise the admin's first save of
+the utility's settings form creates it. That form edits the default connection
+directly and tests it before saving, so a failed test changes nothing.
+
 Set `alertable: false` when core must not read a dataset directly: for
 example, if your plugin hides or aliases some rows (learning-only data,
 client names) or money needs converting before it means anything. Offer

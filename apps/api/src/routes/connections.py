@@ -418,8 +418,12 @@ async def test_connection(
         }
 
     cfg = reveal_config(row["config"] if isinstance(row["config"], dict) else json.loads(row["config"]))
-    conn_type = row["type"]
+    return probe(row["type"], cfg)
 
+
+def probe(conn_type: str, cfg: dict) -> dict:
+    """Connect with a revealed config and report the server version:
+    {"ok": True, "detail"} or {"ok": False, "error"}. Persists nothing."""
     try:
         if conn_type == "postgres":
             import psycopg2
@@ -459,7 +463,11 @@ async def test_connection(
         elif conn_type == "clickhouse":
             import urllib.request
             url = f"http://{cfg.get('host', 'localhost')}:{cfg.get('port', 8123)}/?query=SELECT+version()"
-            res = urllib.request.urlopen(url, timeout=5)
+            req = urllib.request.Request(url, headers={
+                "X-ClickHouse-User": cfg.get("user") or "default",
+                "X-ClickHouse-Key": cfg.get("password") or "",
+            })
+            res = urllib.request.urlopen(req, timeout=5)
             version = res.read().decode().strip()
             return {"ok": True, "detail": f"ClickHouse {version}"}
 
