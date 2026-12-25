@@ -191,6 +191,10 @@ Asking the AI ("add that to the Deposits dashboard") does the same.
   reads the dashboard again and retries.
 - Apps mark changing and deleting as destructive, and usually ask before
   doing it. Every change shows in **System → Logs**.
+- Before the AI deletes a dashboard, or changes or removes its widgets,
+  NousViz keeps a copy of the dashboard as it was in the Activity log
+  (category `ai`), so an admin can rebuild it. Deleting a dashboard also
+  removes its sharing grants.
 
 ### What an AI app can't do
 
@@ -227,6 +231,10 @@ Every tool call is written to **System → Logs**. Choose the source **ai**.
 | Query time | 30 seconds |
 | Result size | About 60,000 characters. Text over 500 characters in a cell is cut, with a note saying what was left out |
 | Widgets per dashboard, when the AI adds them | 24 |
+| Checking a dashboard's widgets before saving | 2 minutes in all; past that nothing is saved |
+| New dashboards per person per day | 50 (`NOUSVIZ_MCP_DASHBOARDS_PER_DAY`) |
+| Dashboards per list | The 200 most recently changed; the AI can search by name |
+| Request size | 2 MB |
 | Rows per chart in chat | 500 drawn; the AI reads the first 30 |
 
 ---
@@ -242,6 +250,8 @@ use it** until a superadmin turns AI on for them.
 | `NOUSVIZ_BASE_URL` | first non-localhost `CORS_ORIGINS` entry | The address AI apps use: `NOUSVIZ_BASE_URL/mcp`. Set it to the public https address if Claude or ChatGPT should connect. |
 | `NOUSVIZ_MCP_CALLS_PER_MINUTE` | `60` | Tool calls each connected app may make per minute. |
 | `NOUSVIZ_MCP_CONCURRENT_QUERIES` | `3` | AI queries one person's apps may run at the same time. |
+| `NOUSVIZ_MCP_DASHBOARDS_PER_DAY` | `50` | New dashboards one person's AI apps may create a day. |
+| `NOUSVIZ_MCP_THREADS` | `8` | Threads per API worker for AI tool calls. They are kept apart from the rest of the API, so slow AI queries never hold it up. |
 
 Migration `089_ai_limits.sql` (limits shared by all API workers) runs with
 the others (`scripts/update.sh`). Until it runs, each worker counts limits

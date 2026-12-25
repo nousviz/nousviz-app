@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
 from fastapi import APIRouter, Request
@@ -84,6 +85,22 @@ def _calls_per_minute() -> int:
 # Tool calls per connected app (OAuth grant or API key) per minute, counted
 # across every worker (ai/limits.py).
 CALLS_PER_MINUTE = _calls_per_minute()
+
+# A tool call's JSON: 24 widgets of 20,000-character SQL fit well inside.
+MAX_BODY = 2 * 1024 * 1024
+
+
+def _threads() -> int:
+    try:
+        return max(2, int(os.environ.get("NOUSVIZ_MCP_THREADS", "8")))
+    except ValueError:
+        return 8
+
+
+# Tool calls run on their own threads: slow AI queries and dashboard checks
+# wait for one of these instead of taking the threads the rest of the API
+# shares (asyncio.to_thread), so they can't stall it. Per API worker.
+_POOL = ThreadPoolExecutor(max_workers=_threads(), thread_name_prefix="mcp")
 
 # Requests with a missing or bad token, per address, before 429: checked
 # before the token lookup, so a flood of bad tokens costs no queries.
@@ -279,14 +296,21 @@ async def mcp_post(request: Request):
     request.state.ai_principal = principal
 
     try:
-        msg = json.loads(await request.body())
+        if int(request.headers.get("content-length") or 0) > MAX_BODY:
+            raise OverflowError
+        body = await request.body()
+        if len(body) > MAX_BODY:
+            raise OverflowError
+        msg = json.loads(body)
+    except OverflowError:
+        return JSONResponse(status_code=413, content=_rpc_error(None, -32600, "Request too large."))
     except ValueError:
         return JSONResponse(status_code=400, content=_rpc_error(None, -32700, "Parse error"))
     if isinstance(msg, list):
         return JSONResponse(status_code=400, content=_rpc_error(None, -32600, "Batches are not supported."))
     if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
         return JSONResponse(status_code=400, content=_rpc_error(None, -32600, "Invalid request"))
-    reply = await asyncio.to_thread(handle_message, request, msg)
+    reply = await asyncio.get_running_loop().run_in_executor(_POOL, handle_message, request, msg)
     if reply is None:
         return Response(status_code=202)
     return JSONResponse(content=reply)

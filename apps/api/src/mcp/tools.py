@@ -342,6 +342,7 @@ TOOLS: dict[str, Tool] = {
                          "edit each one, and which ones an AI made."),
             input_schema={"type": "object", "properties": {
                 "editable_only": {"type": "boolean", "description": "Only dashboards this person may edit."},
+                "search": {"type": "string", "maxLength": 100, "description": "Only names containing this."},
             }, "additionalProperties": False},
             handler=lambda r, a: _dash().list_dashboards(r, a),
         ),

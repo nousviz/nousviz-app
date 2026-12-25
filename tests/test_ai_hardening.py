@@ -347,4 +347,43 @@ def test_nginx_pages_carry_frame_protection_and_ai_endpoints_are_rate_limited(co
     assert '~^/embed/ "*";' in text           # embed pages stay frameable
     mcp = text[text.index("location = /mcp"):]
     assert "limit_req zone=nousviz_ai" in mcp[:mcp.index("}")]
+    assert "client_max_body_size 2m;" in mcp[:mcp.index("}")]
     assert "location /api/ai/oauth/" in text
+
+
+# ── /mcp: request size and its own threads ───────────────────────────────
+
+class _McpRequest:
+    def __init__(self, body: bytes, length=None):
+        self._body = body
+        self.headers = {"authorization": "Bearer nvk_x", "content-length": str(len(body) if length is None else length)}
+        self.client = SimpleNamespace(host="127.0.0.1")
+        self.state = SimpleNamespace()
+
+    async def body(self):
+        return self._body
+
+
+def _mcp(monkeypatch, req):
+    import asyncio
+    from apps.api.src.mcp import server
+    monkeypatch.setattr(server, "mcp_enabled", lambda: True)
+    monkeypatch.setattr(server, "verify_bearer", lambda raw: SimpleNamespace(user={"id": "u1"}))
+    return server, asyncio.run(server.mcp_post(req))
+
+
+def test_mcp_refuses_requests_over_2_mb(monkeypatch):
+    big = b'{"jsonrpc":"2.0","id":1,"method":"ping","pad":"' + b"x" * (2 * 1024 * 1024) + b'"}'
+    for req in (_McpRequest(big), _McpRequest(big, length=10)):        # by header, and by what arrived
+        _, res = _mcp(monkeypatch, req)
+        assert res.status_code == 413
+
+
+def test_tool_calls_run_on_the_mcp_threads(monkeypatch):
+    import threading
+    from apps.api.src.mcp import server
+    seen = []
+    monkeypatch.setattr(server, "handle_message", lambda r, m: seen.append(threading.current_thread().name) or {"ok": 1})
+    _, res = _mcp(monkeypatch, _McpRequest(b'{"jsonrpc":"2.0","id":1,"method":"ping"}'))
+    assert res.status_code == 200 and seen[0].startswith("mcp")
+    assert server._POOL._max_workers == server._threads()

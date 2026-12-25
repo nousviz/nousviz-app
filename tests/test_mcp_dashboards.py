@@ -114,16 +114,19 @@ def _stored(layout, owner="u1", widgets=None):
 
 
 class _Db:
-    """Records the UPDATE / DELETE; `found` is what RETURNING gives."""
+    """Records the statements; `sql` / `params` are the first one's, and
+    `found` is what RETURNING gives."""
     def __init__(self, found=("d1",)):
-        self.found, self.sql, self.params = found, None, None
+        self.found, self.sql, self.params, self.all = found, None, None, []
 
     def __enter__(self): return self
     def __exit__(self, *a): return False
     def cursor(self): return self
 
     def execute(self, sql, params):
-        self.sql, self.params = sql, params
+        self.all.append((sql, params))
+        if self.sql is None:
+            self.sql, self.params = sql, params
 
     def fetchone(self):
         return self.found
@@ -141,6 +144,9 @@ def stored(monkeypatch):
     monkeypatch.setattr(dash, "_can_edit", lambda user, slug: box["can_edit"])
     monkeypatch.setattr(dash, "_sources", lambda widgets: [])
     monkeypatch.setattr(db, "get_pg_conn", lambda: box["db"])
+    from apps.api.src.routes import activity
+    box["copies"] = []
+    monkeypatch.setattr(activity, "record_activity", lambda action, **k: box["copies"].append((action, k)))
     return box
 
 
@@ -327,3 +333,54 @@ def test_widgets_past_the_chat_budget_say_to_open_the_dashboard(monkeypatch):
     out = _create(monkeypatch, [{"type": "table", "title": "All", "sql": "SELECT day, orders, label FROM t"}])
     item = out["structuredContent"]["dashboard"]["items"][0]
     assert item["left_out"] and "rows" not in item
+
+
+# ── Safety nets ──────────────────────────────────────────────────────────
+
+def test_deleting_keeps_a_copy_and_drops_the_dashboards_grants(stored):
+    dash.delete_dashboard(_req(role="superadmin"), {"slug": "old"})
+    assert stored["db"].all[1] == ("DELETE FROM resource_acls WHERE resource_type = 'dashboard' AND resource_id = %s",
+                                   ("old",))
+    action, k = stored["copies"][0]
+    assert action == "ai_dashboard_deleted" and k["category"] == "ai"
+    assert k["detail"]["widgets"] == stored["d"]["widgets"] and k["detail"]["slug"] == "old"
+
+
+def test_changing_or_removing_widgets_keeps_a_copy_but_adding_does_not(stored):
+    dash.update_dashboard(_req(), {"slug": "old", "add_widgets": [{"type": "text", "text": "x"}]})
+    assert stored["copies"] == []
+    dash.update_dashboard(_req(), {"slug": "old", "edit_widgets": [{"number": 1, "type": "text", "text": "y"}]})
+    assert stored["copies"][-1][0] == "ai_dashboard_changed"
+    assert stored["copies"][-1][1]["detail"]["widgets"] == stored["d"]["widgets"]      # as it was before
+
+
+def test_checking_widgets_stops_after_its_time_budget(stored, monkeypatch):
+    monkeypatch.setattr(dash, "CHECK_BUDGET_S", -1)
+    with pytest.raises(data.ToolError, match="nothing was saved"):
+        dash.update_dashboard(_req(), {"slug": "old", "add_widgets": [{"type": "kpi", "title": "N", "sql": "SELECT 2 AS value"}]})
+    with pytest.raises(data.ToolError, match="nothing was saved"):
+        dash.create_dashboard(_req(), {"name": "X", "widgets": [{"type": "text", "text": "x"}]})
+    assert stored["db"].sql is None
+
+
+def test_the_list_can_be_searched_and_says_when_it_is_cut(monkeypatch):
+    from apps.api.src.rbac import resource_acls
+    seen = []
+    monkeypatch.setattr(resource_acls, "get_default_policy", lambda t: "allow")
+    monkeypatch.setattr(dash, "_rows", lambda sql, params: seen.append((sql, params)) or [])
+    dash.list_dashboards(_req(), {"search": "50%_off\\"})
+    sql, params = seen[-1]
+    assert "d.name ILIKE %s OR d.slug ILIKE %s" in sql and params == ("%50\\%\\_off\\\\%",) * 2
+    monkeypatch.setattr(dash, "LIST_LIMIT", 1)
+    monkeypatch.setattr(dash, "_rows", lambda sql, params: [("i1", "A", "a", None, 1, {}, "u1", None)])
+    assert "search" in dash.list_dashboards(_req(), {})["note"]
+
+
+def test_ai_apps_create_at_most_so_many_dashboards_a_day(stored, monkeypatch):
+    monkeypatch.setattr(dash, "DASHBOARDS_PER_DAY", 2)
+    from apps.api.src.routes import dashboards as routes
+    monkeypatch.setattr(routes, "_unique_slug", lambda cur, base: base)
+    for _ in range(2):
+        dash.create_dashboard(_req(), {"name": "X", "widgets": [{"type": "text", "text": "x"}]})
+    with pytest.raises(data.ToolError, match="2 dashboards today"):
+        dash.create_dashboard(_req(), {"name": "X", "widgets": [{"type": "text", "text": "x"}]})

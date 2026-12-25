@@ -378,7 +378,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   HTTPS config's HSTS header now reaches the pages too.
 - **AI dashboards:** people given a dashboard by an explicit grant now see
   it from AI apps too (the check used the dashboard's id where grants use
-  its slug). Listing dashboards is one query.
+  its slug). Listing dashboards is one query, and the AI can search it.
+- **Safety nets for AI dashboard changes.** Before an AI app deletes a
+  dashboard or changes or removes its widgets, a copy of the dashboard goes
+  to the Activity log. Deleting also removes its sharing grants, so a later
+  dashboard with the same slug doesn't inherit them. Checking widgets stops
+  after 2 minutes, one person's AI apps may create 50 dashboards a day
+  (`NOUSVIZ_MCP_DASHBOARDS_PER_DAY`), `/mcp` requests are capped at 2 MB,
+  and AI tool calls run on their own threads (`NOUSVIZ_MCP_THREADS`), so
+  slow AI queries can't hold up the rest of the API.
 - Old AI tokens and limit counters are deleted daily by the
   retention worker. `/mcp` and the OAuth endpoints are public at their
   exact paths only.

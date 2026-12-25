@@ -208,6 +208,14 @@ See [AI Integrations](ai-integrations.md) for setup and use.
   dashboards through AI is for superadmins only; the web app's rules are
   unchanged. A change is applied only if nobody saved the dashboard since
   the AI read it.
+- Before an AI app deletes a dashboard or changes or removes its widgets,
+  a copy of the dashboard as it was goes to the Activity log (category
+  `ai`). Deleting also removes the dashboard's grants, which are keyed by
+  slug, so a later dashboard with the same slug doesn't inherit them.
+- A dashboard's widgets are checked for at most 2 minutes in all, AI tool
+  calls run on their own threads (`NOUSVIZ_MCP_THREADS`), requests to
+  `/mcp` are capped at 2 MB, and one person's AI apps may create 50
+  dashboards a day (`NOUSVIZ_MCP_DASHBOARDS_PER_DAY`).
 
 **Data**
 

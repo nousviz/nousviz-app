@@ -24,6 +24,7 @@ db_engine}, position: {row, col, width}}`` on a 4-column grid.
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -49,6 +50,24 @@ AI_MARK = "ai"          # layout key on dashboards an AI made
 # NousViz" instead. None of it goes into the AI's context.
 PREVIEW_ROWS = 200
 PREVIEW_CHARS = 300_000
+# Widgets' SQL is checked one after another before a save. Past this many
+# seconds in all, nothing is saved: one call can't hold a worker for
+# minutes (24 widgets × the 30-second query timeout).
+CHECK_BUDGET_S = 120
+LIST_LIMIT = 200          # dashboards per list, most recently changed first
+
+
+def _per_day() -> int:
+    import os
+    try:
+        return max(1, int(os.environ.get("NOUSVIZ_MCP_DASHBOARDS_PER_DAY", "50")))
+    except ValueError:
+        return 50
+
+
+# New dashboards one person's AI apps may create a day: a looping or misled
+# agent can't fill everyone's Dashboards list.
+DASHBOARDS_PER_DAY = _per_day()
 
 
 # ── Permissions ──────────────────────────────────────────────────────────
@@ -176,9 +195,14 @@ def _editable_slugs(request: Request, user: dict, rows: list[tuple]) -> Optional
 def list_dashboards(request: Request, args: dict) -> dict:
     user = _principal(request).user
     where, params = _readable_filter(user)
+    search = args.get("search")
+    if isinstance(search, str) and search.strip():
+        like = "%" + search.strip()[:100].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        where = (where + " AND" if where else "WHERE") + " (d.name ILIKE %s OR d.slug ILIKE %s)"
+        params = params + (like, like)
     rows = _rows("SELECT d.id::text, d.name, d.slug, d.description, jsonb_array_length(d.widgets), d.layout, "
                  f"d.created_by::text, d.updated_at FROM user_dashboards d {where} "
-                 "ORDER BY d.updated_at DESC LIMIT 200", params)
+                 f"ORDER BY d.updated_at DESC LIMIT {LIST_LIMIT}", params)
     editable = _editable_slugs(request, user, rows)
     out = []
     for did, name, slug, desc, n, layout, owner, updated in rows:
@@ -195,7 +219,10 @@ def list_dashboards(request: Request, args: dict) -> dict:
         if updated:
             item["updated"] = updated.date().isoformat()
         out.append(item)
-    return {"dashboards": out}
+    result: dict[str, Any] = {"dashboards": out}
+    if len(rows) == LIST_LIMIT:
+        result["note"] = f"The {LIST_LIMIT} most recently changed; give search to find others by name."
+    return result
 
 
 def _load(user: dict, slug: str) -> dict:
@@ -356,13 +383,30 @@ def lay_out(widgets: list[tuple[dict, str]], start_row: int = 0) -> list[dict]:
     return out
 
 
+class Deadline:
+    """The time left to check widgets' SQL in one call (CHECK_BUDGET_S)."""
+    def __init__(self) -> None:
+        self.end = time.monotonic() + CHECK_BUDGET_S
+
+    def check(self, where: str) -> None:
+        if time.monotonic() > self.end:
+            raise ToolError(f"Checking the widgets' SQL took over {CHECK_BUDGET_S} seconds, so nothing was "
+                            f"saved ({where} wasn't checked). Save fewer widgets at once, or faster queries.")
+
+
 def _widgets(scope: data.Scope, raw: Any, *, existing: int = 0,
-             results: Optional[dict[int, data.Rows]] = None) -> list[tuple[dict, str]]:
+             results: Optional[dict[int, data.Rows]] = None,
+             deadline: Optional[Deadline] = None) -> list[tuple[dict, str]]:
     if not isinstance(raw, list) or not raw:
         raise ToolError("widgets must be a non-empty list.")
     if existing + len(raw) > MAX_WIDGETS:
         raise ToolError(f"A dashboard holds at most {MAX_WIDGETS} widgets.")
-    return [build_widget(scope, w, i, results) for i, w in enumerate(raw)]
+    deadline = deadline or Deadline()
+    out = []
+    for i, w in enumerate(raw):
+        deadline.check(f"widget {i + 1}")
+        out.append(build_widget(scope, w, i, results))
+    return out
 
 
 def preview(name: str, url: str, widgets: list[dict], results: dict[int, data.Rows], *,
@@ -428,6 +472,10 @@ def _sources(widgets: list) -> list[str]:
 def create_dashboard(request: Request, args: dict) -> data.ToolOutput:
     require_write(request)
     scope = data.scope_for(request)
+    from ..ai import limits
+    if limits.over_limit(f"dashboards:{scope.user.get('id')}", DASHBOARDS_PER_DAY, 86400):
+        raise ToolError(f"This person's AI apps have created {DASHBOARDS_PER_DAY} dashboards today, the most "
+                        "allowed. Add widgets to an existing dashboard instead, or try again tomorrow.")
     name = _text(args.get("name"), "name")
     description = _text(args.get("description"), "description", 500, required=False)
     results: dict[int, data.Rows] = {}
@@ -504,6 +552,7 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
 
     widgets = list(d["widgets"])
     count = len(widgets)
+    deadline = Deadline()
     changed: list[dict] = []                 # widgets whose SQL ran now, drawn in the chat
     shown: dict[int, data.Rows] = {}         # their rows, by place in `changed`
     done: dict[str, int] = {}
@@ -515,7 +564,7 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
 
     if replace is not None:
         results: dict[int, data.Rows] = {}
-        widgets = lay_out(_widgets(scope, replace, results=results))
+        widgets = lay_out(_widgets(scope, replace, results=results, deadline=deadline))
         for i, w in enumerate(widgets):
             show(w, results, i)
         done["replaced"] = len(widgets)
@@ -526,6 +575,7 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
         nums = _numbers([e.get("number") if isinstance(e, dict) else None for e in edit], "edit_widgets", count)
         for item, n in zip(edit, nums):
             raw = {k: v for k, v in item.items() if k != "number"}
+            deadline.check(f"widget {n}")
             results = {}
             built, width = build_widget(scope, raw, n - 1, results)
             old = widgets[n - 1] if isinstance(widgets[n - 1], dict) else {}
@@ -545,13 +595,15 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
         done["removed"] = len(nums)
     if add is not None:
         results = {}
-        added = lay_out(_widgets(scope, add, existing=len(widgets), results=results),
+        added = lay_out(_widgets(scope, add, existing=len(widgets), results=results, deadline=deadline),
                         start_row=_next_row(widgets))
         for i, w in enumerate(added):
             show(w, results, i)
         widgets = widgets + added
         done["added"] = len(added)
 
+    if replace is not None or edit is not None or remove is not None:
+        _keep_copy(request, "ai_dashboard_changed", d)
     layout = d["layout"]
     mark = layout.get(AI_MARK)
     if isinstance(mark, dict):               # made by an AI: note the latest change
@@ -589,4 +641,24 @@ def delete_dashboard(request: Request, args: dict) -> dict:
         cur.execute("DELETE FROM user_dashboards WHERE id = %s::uuid RETURNING slug", (d["id"],))
         if cur.fetchone() is None:
             raise ToolError(f"No dashboard {d['slug']!r}: it was deleted meanwhile.")
+        # Its grants go too: they are keyed by slug, and a later dashboard
+        # given the same slug must not inherit them.
+        cur.execute("DELETE FROM resource_acls WHERE resource_type = 'dashboard' AND resource_id = %s",
+                    (d["slug"],))
+    _keep_copy(request, "ai_dashboard_deleted", d)
     return {"deleted": d["slug"], "name": d["name"], "widgets": len(d["widgets"])}
+
+
+def _keep_copy(request: Request, action: str, d: dict) -> None:
+    """The dashboard as it was, in the Activity log (category "ai"), before
+    an AI app deleted it or changed or removed its widgets: an admin can
+    rebuild it from there. Never sent to the AI."""
+    from ..routes.activity import record_activity
+    principal = _principal(request)
+    try:
+        record_activity(action, category="ai", user_id=str(principal.user.get("id") or "") or None, detail={
+            "client": principal.client_name, "slug": d["slug"], "name": d["name"],
+            "description": d["description"], "owner": d["owner"], "widgets": d["widgets"], "layout": d["layout"]})
+    except Exception:  # noqa: BLE001 — never fail the change over the copy
+        import logging
+        logging.getLogger("nousviz.mcp.dashboards").warning("mcp: dashboard copy not kept", exc_info=True)
