@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/api";
  */
 
 import { useEffect, useState } from "react";
+import InstallModePicker, { type InstallMode } from "@/components/plugins/InstallModePicker";
 import { useParams, useNavigate, Navigate, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
+import { MANAGE_PLUGINS_HINT, pluginActionError, useCanManagePlugins } from "@/hooks/useCanManagePlugins";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -56,6 +58,8 @@ interface PluginDetail {
   publisher?: { slug: string; name: string; verified?: boolean; website?: string; contact_email?: string };
   dashboards?: { name: string; label: string }[];
   requires?: Record<string, boolean | string>;
+  provides?: string[];
+  install_modes?: InstallMode[];
   connections?: { name: string; type: string; required?: boolean; label?: string; description?: string }[];
   databases?: {
     postgres?: { tables: string[] };
@@ -68,27 +72,56 @@ interface PluginDetail {
   screenshots?: string[];
 }
 
+// Requirements checked by the server or the install script, not provided by
+// a utility plugin.
+const SERVER_REQUIREMENTS = new Set(["postgres", "postgres_version", "min_ram_mb", "min_disk_mb", "os"]);
+
 // ── Install button ─────────────────────────────────────────────────────────────
 
-function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalled: () => void }) {
+function InstallButton({ pluginId, pluginName, installModes, onInstalled }: {
+  pluginId: string;
+  pluginName: string;
+  installModes?: InstallMode[];
+  onInstalled: () => void;
+}) {
+  const canManage = useCanManagePlugins();
   const [state, setState] = useState<"idle" | "installing" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [refused, setRefused] = useState(false);
 
-  async function install() {
+  const [picking, setPicking] = useState(false);
+
+  async function install(mode?: string) {
+    setPicking(false);
     setState("installing");
     setErrorMsg("");
+    setRefused(false);
     try {
-      const res = await apiFetch(`/api/plugins/${pluginId}/install`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Install failed");
+      const res = await apiFetch(`/api/plugins/${pluginId}/install`, mode
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ install_mode: mode }) }
+        : { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setRefused(res.status === 403);
+        throw new Error(pluginActionError(res.status, data, "Install failed"));
+      }
       setState("done");
       onInstalled();
       window.dispatchEvent(new CustomEvent("nousviz:plugins-changed"));
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "Install failed");
       setState("error");
-      setTimeout(() => { setState("idle"); setErrorMsg(""); }, 4000);
+      setTimeout(() => { setState("idle"); setErrorMsg(""); setRefused(false); }, 4000);
     }
+  }
+
+  if (!canManage) {
+    return (
+      <button disabled title={MANAGE_PLUGINS_HINT}
+        className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-secondary text-muted-foreground text-sm cursor-not-allowed">
+        <Lock className="w-4 h-4" /> Admins install plugins
+      </button>
+    );
   }
 
   if (state === "done") {
@@ -100,15 +133,22 @@ function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalle
   }
 
   return (
+    <div className="flex flex-col items-end gap-1.5">
+    {picking && installModes && (
+      <InstallModePicker pluginName={pluginName} modes={installModes}
+        onConfirm={mode => install(mode)} onCancel={() => setPicking(false)} />
+    )}
     <button
-      onClick={install}
+      onClick={() => (installModes && installModes.length > 1 ? setPicking(true) : install())}
       disabled={state === "installing"}
       className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
       title={state === "error" ? errorMsg : undefined}
     >
       <Download className="w-4 h-4" />
-      {state === "installing" ? "Installing…" : state === "error" ? "Failed — retry" : "Install plugin"}
+      {state === "installing" ? "Installing…" : state === "error" ? (refused ? "Not allowed" : "Failed — retry") : "Install plugin"}
     </button>
+    {state === "error" && errorMsg && <p role="alert" className="text-xs text-danger-foreground max-w-xs text-right">{errorMsg}</p>}
+    </div>
   );
 }
 
@@ -127,8 +167,10 @@ function SectionHeading({ icon: Icon, label }: { icon: React.ElementType; label:
 
 export default function PluginDetailPage() {
   const { pluginId } = useParams<{ pluginId: string }>();
+  const canManage = useCanManagePlugins();
   const navigate = useNavigate();
   const [plugin, setPlugin] = useState<PluginDetail | null>(null);
+  const [catalog, setCatalog] = useState<PluginDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [uninstalling, setUninstalling] = useState(false);
 
@@ -138,6 +180,7 @@ export default function PluginDetailPage() {
     apiFetch("/api/plugins/catalog")
       .then(r => r.json())
       .then(data => {
+        setCatalog(data.plugins ?? []);
         const found = (data.plugins ?? []).find((p: PluginDetail) => p.id === pluginId);
         if (found) {
           setPlugin(found);
@@ -272,19 +315,20 @@ export default function PluginDetailPage() {
                 >
                   Open <ArrowUpRight className="w-4 h-4" />
                 </Link>
-                <button
+                {canManage && <button
                   onClick={() => setUninstalling(true)}
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Uninstall
-                </button>
+                </button>}
               </>
             ) : isPremium ? (
               <button disabled className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-orange-500/10 text-warning-foreground text-sm cursor-not-allowed">
                 <Lock className="w-4 h-4" /> Premium only
               </button>
             ) : (
-              <InstallButton pluginId={plugin.id} onInstalled={load} />
+              <InstallButton pluginId={plugin.id} pluginName={plugin.display_name}
+                installModes={plugin.install_modes} onInstalled={load} />
             )}
           </div>
         </div>
@@ -308,17 +352,35 @@ export default function PluginDetailPage() {
           <div className="bg-card rounded-lg border border-border p-6">
             <SectionHeading icon={ShieldCheck} label="Requirements" />
             <div className="space-y-2">
-              {Object.entries(plugin.requires).map(([key, val]) => (
-                <div key={key} className="flex items-center justify-between text-sm">
-                  <span className="font-mono-deck text-foreground capitalize">{key}</span>
-                  <span className={cn(
-                    "text-xs px-2 py-0.5 rounded-full font-mono-deck",
-                    val === true ? "bg-green-500/10 text-success-foreground" : "bg-secondary text-muted-foreground"
-                  )}>
-                    {String(val)}
-                  </span>
-                </div>
-              ))}
+              {Object.entries(plugin.requires).map(([key, val]) => {
+                // A capability such as clickhouse comes from a utility plugin:
+                // show whether it is installed, with a way to install it.
+                const provider = val === true && !SERVER_REQUIREMENTS.has(key)
+                  ? catalog.find(p => p.type === "utility" && p.provides?.includes(key))
+                  : undefined;
+                return (
+                  <div key={key} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="font-mono-deck text-foreground capitalize">{provider ? provider.display_name : key}</span>
+                    {provider ? (
+                      provider.installed ? (
+                        <span className="text-xs px-2 py-0.5 rounded-full font-mono-deck bg-green-500/10 text-success-foreground">installed</span>
+                      ) : (
+                        <Link to={`/marketplace/${provider.id}`}
+                          className="text-xs px-2 py-0.5 rounded-full font-body bg-orange-500/10 text-warning-foreground hover:bg-orange-500/20 inline-flex items-center gap-1">
+                          Not installed: install {provider.display_name} <ArrowUpRight className="w-3 h-3" />
+                        </Link>
+                      )
+                    ) : (
+                      <span className={cn(
+                        "text-xs px-2 py-0.5 rounded-full font-mono-deck",
+                        val === true ? "bg-green-500/10 text-success-foreground" : "bg-secondary text-muted-foreground"
+                      )}>
+                        {String(val)}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

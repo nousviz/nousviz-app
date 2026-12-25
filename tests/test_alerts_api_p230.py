@@ -113,6 +113,9 @@ class _Conn:
 
 
 def test_test_endpoint_matches_scheduled_verdict(monkeypatch):
+    # Called with no signed-in user: local development (AUTH_REQUIRED off),
+    # where B355's source-access check lets everything through.
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     row = {"id": "a1", "label": "Drop", "dataset": "facts", "metric": "net_rev", "aggregation": "sum",
            "condition_type": "threshold_drop", "threshold": -30, "compare_to": "7d_avg", "check_period": "yesterday",
            "group_by_columns": ["program"], "db_engine": "postgres", "date_column": "date"}

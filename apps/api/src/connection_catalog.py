@@ -110,7 +110,8 @@ def _open_external(conn_row: dict):
             status_code=501,
         )
 
-    cfg = conn_row["config"]
+    from .connection_secrets import reveal_config
+    cfg = reveal_config(conn_row["config"])
     try:
         return psycopg2.connect(
             host=cfg.get("host", "localhost"),

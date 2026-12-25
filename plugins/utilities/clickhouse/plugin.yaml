@@ -10,9 +10,9 @@ display_name: ClickHouse
 version: 1.0.0
 description: >
   ClickHouse column-oriented database for analytics plugins that need
-  high-performance aggregation over large datasets. Installs and configures
-  ClickHouse (v24.3+) as a platform service. Required by plugins that
-  declare requires.clickhouse: true.
+  high-performance aggregation over large datasets. Either installs
+  ClickHouse 26.8 LTS on this server, or connects to a ClickHouse you
+  already run. Required by plugins that declare requires.clickhouse: true.
 license: Apache-2.0
 icon: Database
 category: utility
@@ -48,6 +48,23 @@ type: utility
 provides:
   - clickhouse
 
+# ── Install options ──────────────────────────────────────────────────────────
+# Asked when the utility is installed. The first is the default. A mode with
+# run_install_hook: false skips scripts/install.sh and creates no connection:
+# the admin enters the server in Settings, and saving tests and creates it.
+install_modes:
+  - value: bundled
+    label: Install ClickHouse on this server
+    description: >
+      Downloads ClickHouse 26.8 LTS (about 240 MB, checksum verified), runs it
+      on 127.0.0.1:8123 and sets up the connection. Linux only; needs 4 GB RAM.
+  - value: external
+    label: Connect to an existing ClickHouse
+    description: >
+      Nothing is downloaded or started. After install, enter your server's
+      address and sign-in in this utility's Settings.
+    run_install_hook: false
+
 # Install/uninstall hooks — run by the platform during plugin lifecycle
 install_hook: scripts/install.sh
 uninstall_hook: scripts/uninstall.sh
@@ -62,9 +79,9 @@ connections:
     env_prefix: CLICKHOUSE_
     label: ClickHouse Configuration
     description: >
-      Connection settings for the local ClickHouse instance managed by this utility.
-      These are automatically configured during install. Edit only if you need to
-      connect to an external ClickHouse instance instead.
+      The ClickHouse server NousViz uses. Installed on this server, it is set up
+      for you; for an existing server, enter its address and sign-in here.
+      Saving tests the connection first.
     fields:
       - { name: host,     label: "Host",     type: text,     required: true,  default: "localhost" }
       - { name: port,     label: "HTTP Port", type: number,  required: false, default: 8123 }

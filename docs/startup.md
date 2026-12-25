@@ -77,6 +77,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 | `API_PORT` | `8000` | Change if port is already in use |
 | `WEB_PORT` | `5173` | Change if port is already in use |
 | `CORS_ORIGINS` | `http://localhost:5173,...` | Add your production domain |
+| `NOUSVIZ_BASE_URL` | first `CORS_ORIGINS` entry | Public web URL used in invite and password-reset e-mails (never taken from request headers) |
 
 ### ClickHouse — not needed for core
 

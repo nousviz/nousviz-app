@@ -204,6 +204,13 @@ class ApiKeyEntry(BaseModel):
     key_prefix: str
     created_at: Optional[str] = None
     last_used_at: Optional[str] = None
+    shared: bool = Field(default=False, description=(
+        "B358: a shared key (no owner) for scripts using the X-API-Key header. Personal keys "
+        "(shared=false) belong to the caller and work only for AI apps (MCP)."))
+    expires_at: Optional[str] = Field(default=None, description=(
+        "When the key stops working: its own expiry or the server's NOUSVIZ_API_KEY_MAX_DAYS, "
+        "whichever is first. Absent: it doesn't expire."))
+    expired: bool = False
 
 
 class ApiKeySettingsCreateResponse(BaseModel):
@@ -213,6 +220,8 @@ class ApiKeySettingsCreateResponse(BaseModel):
     key_prefix: str
     key: str = Field(..., description="Raw API key — shown exactly once at creation.")
     created_at: Optional[str] = None
+    shared: bool = False
+    expires_at: Optional[str] = Field(default=None, description="Absent: the key doesn't expire.")
     message: str
 
 

@@ -319,6 +319,9 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
   async function save() {
     setSaving(true);
     setResult(null);
+    // The connection test's message, kept over the generic one below
+    // (`result` here is this render's state, always null at this point).
+    let tested: { ok: boolean; message: string } | null = null;
     try {
       // Split values into settings vs connection fields
       const connValues: Record<string, unknown> = {};
@@ -349,11 +352,14 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
           const err = await connRes.json().catch(() => ({ detail: connRes.statusText }));
           throw new Error(err.detail || "Failed to save credentials.");
         }
-        const data = await connRes.json().catch(() => ({} as { health?: { ok: boolean; version?: string; error?: string } }));
+        const data = await connRes.json().catch(() => ({} as { health?: { ok: boolean; version?: string; error?: string }; connection_id?: string }));
+        // A database utility's save changes its default connection: let the
+        // health warning bar re-check now rather than on its next 30 s tick.
+        if (data.connection_id) window.dispatchEvent(new CustomEvent("nousviz:connections-changed"));
         if (data.health?.ok) {
-          setResult({ ok: true, message: `Saved · ${data.health.version || "connected"}` });
+          tested = { ok: true, message: `Saved · ${data.health.version || "connected"}` };
         } else if (data.health) {
-          setResult({ ok: false, message: `Saved, but health check failed: ${data.health.error || "unknown"}` });
+          tested = { ok: false, message: `Saved, but health check failed: ${data.health.error || "unknown"}` };
         }
       }
 
@@ -370,7 +376,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
         }
       }
 
-      if (!result) setResult({ ok: true, message: "Settings saved." });
+      setResult(tested ?? { ok: true, message: "Settings saved." });
     } catch (e) {
       setResult({ ok: false, message: e instanceof Error ? e.message : "Failed to save." });
     } finally {
@@ -450,7 +456,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 // (host, port, db_name) with actual secrets (password,
                 // api_key); rendering everything as password hid the
                 // values operators need to verify they entered correctly.
-                <input type={field.secret ? "password" : "text"} value={strVal}
+                <input type={field.secret || field.type === "password" ? "password" : "text"} value={strVal}
                   onChange={e => setVal(e.target.value)}
                   placeholder={field.required ? "Required" : "Optional"}
                   className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56" />

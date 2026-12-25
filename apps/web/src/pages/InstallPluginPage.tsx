@@ -4,10 +4,12 @@ import { cn } from "@/lib/utils";
 import { Download, Key, Check, Copy, AlertTriangle, CheckCircle2, ArrowLeft, Globe, Lock, RefreshCw, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import RestrictedUsersGrantBanner from "@/components/plugins/RestrictedUsersGrantBanner";
+import { MANAGE_PLUGINS_HINT, useCanManagePlugins } from "@/hooks/useCanManagePlugins";
 
 type Method = "public" | "private-ssh" | "private-https";
 
 export default function InstallPluginPage() {
+  const canManage = useCanManagePlugins();
   const [method, setMethod] = useState<Method | null>(null);
   const [repoUrl, setRepoUrl] = useState("");
   const [pluginId, setPluginId] = useState("");
@@ -150,6 +152,18 @@ export default function InstallPluginPage() {
   // Determine SSH key state for display
   const keyIsRepoScoped = keyStatus?.has_key && keyStatus.match === "repo";
   const keyIsHostOnly = keyStatus?.has_key && keyStatus.match === "host";
+
+  if (!canManage) {
+    return (
+      <div className="max-w-[700px] rounded-lg border border-border bg-card p-6 space-y-3">
+        <div className="flex items-center gap-2 text-sm text-foreground">
+          <Lock className="w-4 h-4 text-muted-foreground" /> {MANAGE_PLUGINS_HINT}
+        </div>
+        <p className="text-sm text-muted-foreground">Ask an admin to install the plugin you need. You can browse what's available in the marketplace.</p>
+        <Link to="/marketplace" className="inline-flex text-sm text-primary hover:text-primary/80">Browse the Marketplace</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[700px] space-y-6">

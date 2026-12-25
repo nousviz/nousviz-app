@@ -241,17 +241,29 @@ export class QueryError extends Error {
   constructor(msg: string, status: number) { super(msg); this.name = "QueryError"; this.status = status; }
 }
 
-export async function query(sql: string, database?: string, db_engine?: string): Promise<QueryResult> {
+/** `connection_id` picks one ClickHouse / MySQL connection of `db_engine`;
+ *  without it the server uses that engine's default connection. */
+export async function query(sql: string, database?: string, db_engine?: string, connection_id?: string): Promise<QueryResult> {
   const res = await apiFetch(`${API_BASE}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sql, database, db_engine }),
+    body: JSON.stringify({ sql, database, db_engine, connection_id }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new QueryError(err.detail || "Query failed", res.status);
   }
   return res.json();
+}
+
+export interface QueryConnection { id: string; name: string; engine: "mysql" | "clickhouse" | string }
+
+/** The ClickHouse / MySQL connections the signed-in person may run SQL on. */
+export async function listQueryConnections(): Promise<QueryConnection[]> {
+  const res = await apiFetch(`${API_BASE}/query/connections`);
+  if (!res.ok) return [];
+  const body = await res.json();
+  return body.connections ?? [];
 }
 
 // ── Plugins ──────────────────────────────────────────────────────────

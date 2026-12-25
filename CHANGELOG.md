@@ -8,6 +8,119 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Added
 
+- **AI integrations: use NousViz data from AI apps.** Claude, ChatGPT,
+  Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf, n8n, Zapier and
+  any other MCP client can connect to the NousViz MCP server at `/mcp`.
+  Settings → AI integrations shows each app's logo and its own way in:
+  Add to Cursor / Add to VS Code buttons that open the app and add NousViz,
+  buttons that open Claude's and ChatGPT's connector settings, and commands
+  for Claude Code and Codex. A Custom tab covers your own agents: a config
+  for any MCP client, and ready-to-run Python and TypeScript (official MCP
+  SDKs) and curl examples. It lists the apps you have signed in to, with
+  Disconnect.
+  - Apps sign in with your NousViz account and you approve them on a consent
+    screen. NousViz is its own OAuth 2.1 server: PKCE, client metadata
+    documents and dynamic registration. Access tokens last an hour and
+    refresh on their own; an app stays connected until it is disconnected.
+    Only hashes of tokens are stored.
+  - The consent screen shows the app's logo joined to NousViz's. Only an
+    app whose metadata is served from its maker's own site gets the maker's
+    logo; one that only gives a name gets the generic MCP logo.
+  - Apps that can't sign in, and servers without https, use one of your API
+    keys from Settings → Security. The same key works in every AI app.
+  - The page tells you what can reach your server: Claude and ChatGPT
+    connect from the internet and need public https. On a LAN server over
+    http, coding tools on your network connect with an API key. Opening the
+    server URL in a browser shows this page.
+  - An AI app never sees more than you can see yourself, and it is never an
+    admin. Besides reading, it can only create dashboards for you.
+  - Tools: `nousviz_whoami`, and the data and dashboard tools below.
+- **AI access per person** (superadmin). In System → Users, the AI button on
+  each person's row turns AI on for them and picks which of their plugins and
+  MySQL / ClickHouse connections their AI may use: specific ones, or all,
+  including ones added later. It also lists their connected apps. Nobody's
+  AI can use a plugin nobody picked, so a plugin installed later stays away
+  from AI. A plugin's author can rule it out, or hide tables and columns,
+  with an `ai:` block in `plugin.yaml`. Utility plugins are never offered.
+  New permissions: `mcp.use` (the superadmin role; anyone else is turned on
+  per person) and `mcp.manage`. Turning AI off disconnects their apps and
+  their API keys stop working for AI at once; deactivating them also
+  revokes their keys.
+- **Everyone has their own API keys** in Settings → Security, for AI apps.
+  A personal key works only for AI apps (`/mcp`), with its owner's AI
+  access; the `X-API-Key` header refuses it. Shared keys for scripts
+  (`X-API-Key`) are still admin-only, listed for admins only.
+- **Dashboard widgets can run on a ClickHouse or MySQL connection.** In the
+  dashboard builder, a widget's new "Run on" choice picks NousViz data or any
+  ClickHouse / MySQL connection you may query; the widget then takes SQL
+  written for that database. It shows only when you have such a connection.
+  People who view the dashboard need access to that connection too.
+  `GET /api/query/connections` lists the connections the caller may query.
+- **AI apps can read and compare NousViz data.** Four new MCP tools, all
+  read-only:
+  - `nousviz_list_tables`: the plugin tables the person's AI may read, with
+    each dataset's label, grain and row count, or a connection's tables.
+  - `nousviz_describe_table`: columns and types, the plugin's notes on how
+    to read the table (which rows to leave out, freshness) and sample rows.
+  - `nousviz_query`: one SELECT on plugin data or on a picked MySQL /
+    ClickHouse connection; 100 rows by default, at most 1000.
+  - `nousviz_compare`: metrics between two date ranges, in total or per
+    group, with the change and % change, in one query on any engine.
+  - Results are compact for the AI's context: one column list, rows as
+    lists, text over 500 characters cut, about 15k tokens at most, with a
+    note saying what was left out.
+  - Plugin data is read as a new Postgres role, `nousviz_ai`. NousViz
+    grants it each plugin's tables when the server starts and on every
+    plugin install or update, leaving out what the plugin's `ai:` block
+    hides: a hidden column gets no grant, so Postgres refuses any query
+    that touches it, however it is written. AI SQL can't read system
+    catalogs or data schemas either.
+  - Each connected app may make 60 tool calls a minute
+    (`NOUSVIZ_MCP_CALLS_PER_MINUTE`). Every call is in System → Logs
+    (source `ai`): the app, the tool, its SQL, the rows returned and any
+    error. So are AI apps connecting and disconnecting, and changes to AI
+    access.
+  - Deploy: run migration `088_ai_query_role.sql` as the postgres
+    superuser (`scripts/update.sh` does), then restart the API.
+- **AI apps can build dashboards.** Five new MCP tools:
+  - `nousviz_create_dashboard`: a dashboard of KPIs, line / bar / stacked
+    bar charts, tables, headings and text, laid out on the dashboard grid.
+    Each widget can read plugin data or a picked MySQL / ClickHouse
+    connection. Every widget's SQL is run before anything is saved, and an
+    error names the widget, so the AI can fix it. It returns the link.
+  - `nousviz_update_dashboard`: renames a dashboard, adds widgets or
+    changes widgets by number, on any dashboard the person may edit in
+    NousViz, whoever made it. A change made while someone saves the same
+    dashboard in the builder is refused, so neither overwrites the other.
+  - Removing widgets, replacing all of them, and `nousviz_delete_dashboard`
+    are for superadmins only. The web app's own rules are unchanged.
+  - `nousviz_list_dashboards` and `nousviz_get_dashboard`: the dashboards
+    the person may open, which of them they may edit, and one dashboard's
+    numbered widgets with their SQL.
+  - The dashboard belongs to the person, as if they had built it, and their
+    role must be allowed to create dashboards. Others see it as they see
+    any dashboard.
+  - The consent screen says when the app will be able to create dashboards.
+    A new `dashboards` sign-in scope allows it, and API keys have it. Apps
+    connected before this change only read until they connect again.
+- **Charts in chat.** A new MCP tool, `nousviz_show_chart`, shows a KPI,
+  line, bar or stacked bar chart, or a table, from plugin data or a MySQL /
+  ClickHouse connection.
+  - Apps that support MCP Apps (Claude, ChatGPT, VS Code and others) draw it
+    in the conversation, in light or dark. It has a table view, a hover
+    readout, and Save to a dashboard, which asks for a new dashboard's name
+    or lists the existing dashboards the person may edit.
+  - In those apps the AI charts chart-shaped answers (trends, comparisons,
+    breakdowns, headline figures) without being asked, but not every reply.
+    Other apps, such as Claude Code, get answers in words only.
+  - Only dashboards have a page in NousViz, so the AI gives a link only
+    when it creates or changes one. A chart in chat is not saved and has no
+    link.
+  - Dashboards show in the chat too: when the AI creates a dashboard, or
+    replaces or adds widgets, apps that draw charts show its KPIs, charts
+    and tables at once, with Open in NousViz. The AI's own answer stays
+    short; the data goes only to the app.
+
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
   memory against its limit, data size, disk, running queries, how often it
@@ -20,7 +133,111 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - `GET /api/system/resources` has a new `databases` list. The other fields
     are unchanged.
 
+- **Date filters on dashboards.** A widget's SQL can use `{{date_from}}`
+  and `{{date_to}}`, e.g. `WHERE created_at >= {{date_from}} AND
+  created_at < {{date_to}}`. A dashboard with such widgets gets a period
+  picker: last 7, 30 or 90 days, last 12 months, or any two days, kept in
+  the page's address (`?period=7d`, `?from=…&to=…`). Each placeholder
+  becomes a `'YYYY-MM-DD'` literal, so it works on Postgres, MySQL and
+  ClickHouse; `{{date_to}}` is the day after the last day.
+  - AI apps use them when asked for a period: `nousviz_create_dashboard`
+    and `nousviz_update_dashboard` take `date_filter` (`7d`, `30d`, `90d`,
+    `1y`; `off` on updates), the period the picker opens on, saved as
+    `layout.date_filter`. Widgets' SQL is checked, and shown in the chat,
+    for that period. Every AI query accepts the placeholders.
+  - SQL written in the builder can use them too. The builder previews
+    such widgets for the last 30 days, and saving
+    in the builder keeps the dashboard's date filter, AI mark and engine.
+- **API keys can expire.** When you create a key in Settings → Security,
+  choose 30 days, 90 days, a year or never (90 days is preselected). The
+  list shows when each key expires and warns 7 days before. A server-wide
+  cap, off unless set, limits every key (`NOUSVIZ_API_KEY_MAX_DAYS`) and
+  every AI app connection (`NOUSVIZ_AI_CONNECTION_MAX_DAYS`), counted from
+  when it was made, so it applies to existing keys and connections too.
+  Settings → AI integrations shows when each connection expires. Migration
+  `090_api_key_expiry.sql` adds `api_keys.expires_at`.
+- **Dashboards made by an AI app say so.** The dashboard page and its card
+  on Dashboards show "Made by <app>". Saving the dashboard in the builder
+  keeps the mark.
+- **The builder checks for changes made since you opened it.** If someone,
+  or an AI app, saved the dashboard in the meantime, Save says so and offers
+  Reload or Save anyway, instead of replacing their changes without a word.
+  `PUT /api/dashboards/{slug}` takes an optional `base_updated_at` and
+  answers 409 when it no longer matches.
+
 ### Fixed
+
+- **ClickHouse installed on this server now has a working connection.** The
+  install script generates a password and writes it to `.env`, but the
+  default connection was created without it, so it couldn't sign in. NousViz
+  now reads the script's settings back and stores them, password encrypted,
+  in the default connection. An existing passwordless default for the same
+  server is repaired on reinstall, or by saving the ClickHouse settings form.
+  A reinstall keeps the existing password.
+- **ClickHouse is installed from a pinned, verified release.** The script
+  downloaded the newest development build each time, unchecked. It now
+  installs ClickHouse 26.8.76.5 LTS and checks the download against the
+  SHA-512 recorded in the script; a mismatch installs nothing. An existing
+  binary is kept, so a reinstall never changes the version under existing
+  data. Installing on macOS is no longer offered: run ClickHouse yourself
+  and connect to it.
+- **ClickHouse installed on this server answers queries.** Recent versions
+  measure memory from the cgroup, and a server started from a user session
+  (PM2, a shell) shares it with the API, vite and the workers: ClickHouse
+  counted their memory against its own limit and refused every query with
+  MEMORY_LIMIT_EXCEEDED right after startup. The config now sets
+  `memory_worker_use_cgroup` to false, so it counts only its own memory.
+- **The ClickHouse utility can connect to a server you already run.**
+  Installing it asks "Install ClickHouse on this server" or "Connect to an
+  existing ClickHouse"; the second downloads and starts nothing, and you
+  enter the server in its Settings. Utilities declare these choices with
+  `install_modes:` in plugin.yaml.
+- **A database utility's health is its saved connection.** With no saved
+  connection, MySQL and ClickHouse show "Not set up yet: open … → Settings"
+  instead of asking the utility's script, which could only see `.env`.
+  Other utilities' health scripts no longer get NousViz's own secrets.
+  The MySQL and ClickHouse scripts, for manual checks, read `.env` only when
+  the environment has no settings, no longer need the `mysql` client, keep
+  the password off the command line and name no host in errors.
+- **A plugin that needs a utility says which one.** Its page marks each
+  needed utility as installed or "Not installed", with a link to install it,
+  and the refusal names the utility ("This plugin needs ClickHouse…").
+- **Installing the MySQL utility no longer leaves a connection that can't
+  sign in.** Install used to create "MySQL (Default)" for localhost:3306 with
+  no username or password. Now a utility's default connection is created at
+  install only when its own defaults fill every required field (ClickHouse
+  still is); otherwise saving the utility's settings form creates it.
+  - The form edits the default connection in use: it shows that
+    connection's host, port, user and database, and saving updates it, so
+    an older install's broken default is corrected on the next save.
+  - Saving tests the connection first. If it can't connect, or a required
+    field is empty, nothing is saved and the form says why, so a typo
+    never breaks the connection dashboards use.
+  - The password is stored encrypted, like every other connection's, and
+    the form's password field is masked while typing.
+  - Testing a ClickHouse connection now sends its username and password.
+- **Deleting a dashboard in the web app removes its grants.** Grants are
+  keyed by slug, so they were left behind and a later dashboard with the
+  same slug inherited them.
+- **The dashboard list does one permission lookup, not one per dashboard,**
+  when the dashboard policy is "allow" (the default).
+- **Health shows a MySQL or ClickHouse database set up on the Connections
+  page as connected.** The check asked the utility plugin's script, which
+  only reads the server's `.env`, so MySQL said "not configured" while its
+  queries and its System → Resources figures worked. Now the saved
+  connection is checked, with the same driver queries use; a database that
+  is down or refuses the password says so. The plugin's script still runs
+  when no connection is saved.
+- **Big numbers from ClickHouse and decimals from MySQL arrive as numbers.**
+  ClickHouse sends 64-bit integers (`count()`, `sum()` of integers) as text
+  and MySQL decimals were turned into text, so a KPI or chart on them got
+  strings. They are now numbers in `/api/query` and in AI results. A
+  ClickHouse integer too big for JavaScript stays text.
+- **ClickHouse and MySQL queries no longer fail when no connection is
+  marked default.** `/api/query` runs on the connection it is asked for
+  (new optional `connection_id`), else the engine's default, else its oldest
+  active connection, as alerts already did. A connection that is turned off
+  is refused.
 
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
@@ -213,6 +430,182 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Security
 
+- **Rate limits use the address nginx saw.** The sign-in, step-up,
+  password reset, share link password and plugin install limits keyed on
+  the first X-Forwarded-For entry, which a client can write, so changing it
+  on each try got around them. They now use X-Real-IP or the last
+  X-Forwarded-For entry, and only when the request came through nginx on
+  the same machine; otherwise the connecting address. Sessions and the
+  activity log record the same address.
+- **Pages carry a full Content Security Policy.** The nginx configs sent
+  only `frame-ancestors`. Pages now allow scripts, styles, fonts and API
+  calls from NousViz itself only, no plugins (`object-src 'none'`), and no
+  forms or `<base>` pointing elsewhere. Images may come from https (plugin
+  logos). Embed pages stay frameable by any site.
+- **ClickHouse SQL can no longer reach other servers or files.** Table
+  functions such as `url()`, `file()`, `remote()` and `s3()` let a query
+  fetch any address from the ClickHouse server, with table data inside
+  the address, so data could be sent out. ClickHouse now parses each query
+  first (`EXPLAIN AST`, which runs nothing), and only plain SELECTs with
+  harmless table functions (`numbers`, `values`, …) run. Quoted system
+  tables (`"system"."query_log"`) and SETTINGS clauses, which could lift
+  NousViz's limits, are refused too. Applies to the query page,
+  dashboards and AI apps.
+- **MySQL SQL can't hold locks or change its own limits.** Locking reads
+  (`FOR UPDATE`), `GET_LOCK`, optimizer hints, `/*! */` comments, file
+  access and `INTO` variables are refused.
+- **One query can't fill the API's memory.** MySQL results are streamed
+  and stop at the row limit; ClickHouse answers over 64 MB fail with a
+  message to aggregate. `/api/query` now runs MySQL and ClickHouse queries
+  in a worker thread, so a slow one no longer holds up the API's other
+  requests.
+- **AI limits are shared by every API worker.** Tool calls per app are
+  counted in Postgres, and one person's apps may run at most 3 queries at
+  once (`NOUSVIZ_MCP_CONCURRENT_QUERIES`). Failed sign-ins are limited per
+  address, app registrations to 20 a day per address, and the nginx
+  configs limit requests per address to `/mcp` and the OAuth endpoints.
+  Deploy: migration `089_ai_limits.sql`, and copy the nginx config again.
+- **Sign-in tokens can't be used twice at once.** A refresh token or
+  sign-in code used by two requests at the same moment now succeeds once.
+- **The app metadata fetch can't be pointed at the server's network** by
+  a DNS name that answers differently the second time.
+- **Web-app pages can't be framed by other sites** (clickjacking). nginx
+  dropped the X-Frame-Options and CSP headers on every page, because the
+  index.html block set its own headers. Embed pages stay frameable. The
+  HTTPS config's HSTS header now reaches the pages too.
+- **AI dashboards:** people given a dashboard by an explicit grant now see
+  it from AI apps too (the check used the dashboard's id where grants use
+  its slug). Listing dashboards is one query, and the AI can search it.
+- **Safety nets for AI dashboard changes.** Before an AI app deletes a
+  dashboard or changes or removes its widgets, a copy of the dashboard goes
+  to the Activity log. Deleting also removes its sharing grants, so a later
+  dashboard with the same slug doesn't inherit them. Checking widgets stops
+  after 2 minutes, one person's AI apps may create 50 dashboards a day
+  (`NOUSVIZ_MCP_DASHBOARDS_PER_DAY`), `/mcp` requests are capped at 2 MB,
+  and AI tool calls run on their own threads (`NOUSVIZ_MCP_THREADS`), so
+  slow AI queries can't hold up the rest of the API.
+- Old AI tokens and limit counters are deleted daily by the
+  retention worker. `/mcp` and the OAuth endpoints are public at their
+  exact paths only.
+- **SQL typed in NousViz can no longer read the database's statistics.**
+  The `pg_stats` views keep sample values of every column (most common
+  values, histograms), so a person limited to some plugins could read
+  values from the others' tables through them. `/api/query` and saved
+  dashboards now refuse them.
+- **MySQL and ClickHouse connections are admin-only until granted.** Each
+  connection page has a "Who can query" card where an admin grants a role
+  or a person. `/api/query` answers 403 for anyone else. Existing
+  connections get no grants on upgrade, so non-admins who queried them
+  before need one now.
+  - Deploy: run migrations `086_ai_access.sql` and
+    `087_connection_grants.sql`, and add the `location = /mcp` and
+    `location /.well-known/oauth-` blocks from `infra/nginx.conf` to your
+    nginx config. AI apps connect to `/mcp` and find the sign-in server under
+    `/.well-known`.
+  - `NOUSVIZ_BASE_URL` must be the URL people open NousViz on. AI apps are
+    sent there to sign in.
+
+- **SQL written in NousViz runs read-only and can't leave its sandbox (B354).**
+  Signed-in `/api/query` calls ran as the app's own database role, guarded
+  by a regex. Even the `nousviz_query` sandbox used for other SQL could be
+  undone from inside the query: `SELECT 1; RESET ROLE; …` or
+  `SELECT set_config('role', session_user, true), query_to_xml('…', …)`
+  switched back to the app role and read any table, including stored
+  connection passwords and session tokens. A table name built at run time
+  (`'conn' || 'ections'`) also got past the regex.
+  - Every Postgres query (`apps/api/src/user_sql.py`) must be exactly one
+    statement, starting with SELECT, WITH, VALUES or TABLE. A lexer that
+    understands quotes, dollar quoting and comments finds the semicolons.
+  - Functions that change the role or session, or run SQL given as a
+    string, are refused: `set_config`, the `*_to_xml` family, `ts_stat`,
+    `dblink`, file and large-object functions, advisory locks.
+  - The query runs in a READ ONLY transaction as `nousviz_query`, on its
+    own connection, so nothing it sets reaches the connection pool. (The
+    old code set `statement_timeout` for the whole session on pooled
+    connections.)
+  - The tables Postgres will read are taken from the query plan, so views,
+    quoting and comma joins are all seen. Core tables in `public` are
+    refused for every role, admins included. Plugin tables follow the
+    user's plugin access; this replaces the FROM/JOIN regex.
+  - Migration 085 lets `nousviz_query` read data schemas the app role owns
+    outside `public` (a demo or ETL schema), so saved dashboards that read
+    them keep working. The API repeats this at startup for schemas created
+    later (`NOUSVIZ_QUERY_DATA_SCHEMAS=off` turns that off). The migration
+    also removes the role's old `app_logs` grant.
+  - Admins can no longer read core tables through `/api/query`.
+  - Tests: `tests/test_user_sql_b354.py`.
+- **Per-user plugin access applies to every surface that shows plugin data
+  (B355).** A viewer or analyst limited to some plugins (B305) was limited
+  only in the plugin list, the catalog and Postgres `/api/query`.
+  - Every `/api/plugins/<slug>/…` route, core or shipped by the plugin,
+    answers 404 for a plugin outside the user's list. Utility plugins and
+    admins pass. A core action the role can't do at all (install, update,
+    settings, …) still answers 403 with the missing permission, so the
+    marketplace says "Permission denied" rather than "Not found".
+  - Plugin screens offer install, update, uninstall and trust only to
+    users with `plugins.install`, the permission the API checks. Others
+    see "Admin only" on install buttons and no uninstall, update or trust
+    buttons; the Install Plugin page and its sidebar link say an admin
+    installs plugins. The uninstall dialog shows a refusal or failure
+    instead of crashing on a 403 from `/uninstall-check` or closing
+    without a word on a refused uninstall.
+    (`apps/web/src/hooks/useCanManagePlugins.ts`,
+    `UninstallPluginModal.test.tsx`)
+  - Alerts:
+    - list, sources, column and value lookups, preview, create, update,
+      delete, test and sparkline check the source's plugin;
+    - tables no plugin owns (`auth_audit`, `activity_events`, …) are offered
+      only to admins;
+    - registered connections need `plugins.configure`, as in the connection
+      explorer.
+  - Insights and annotations show only plugins the user may see.
+  - If the plugin list can't be read, a restricted user now sees no plugin
+    data. Before, the lookup failed open and showed every plugin.
+  - Tests: `tests/test_access_hardening_b355_b357.py`.
+- **User management can't bypass the admin rules, and deactivated users
+  lose their API keys (B356).**
+  - `PATCH /api/auth/users/{id}` now needs `users.manage_admins` to change
+    anything on another admin or superadmin (role, status or name), as
+    promote and demote do. Before, any admin could demote, deactivate or
+    rename another admin there.
+  - Nobody changes their own role or deactivates themselves through PATCH.
+    A new role must exist (custom roles are accepted now) and can't
+    outrank the person granting it.
+  - Role and status changes are written to the activity log.
+  - Deactivating a user ends their sessions and revokes their API key.
+    Separately, a per-user key now stops working as soon as its user is
+    inactive.
+  - Listing API keys needs `settings.write`. Before, `settings.read` was
+    enough, and every viewer has it. The GitHub token preview shows only
+    the last 4 characters (it showed 12).
+- **Dashboards record who created them, and the list respects dashboard
+  access (B357).**
+  - `request.state.user_id` was never set, so every dashboard was saved
+    without an owner, and the owner rule of dashboard access never applied.
+    The auth middleware now sets it (the effective user while
+    impersonating), and creating a dashboard falls back to the signed-in
+    user.
+  - `GET /api/dashboards` lists only dashboards the user may open.
+- **Stored connection passwords are encrypted and can't be read through
+  `/api/query`; e-mailed links no longer come from request headers.**
+  `SELECT config FROM connections` returned every stored database password
+  to any signed-in user (viewers hold `query.run`).
+  - `/api/query` and `pg:` alert sources also refuse these tables:
+    `connections`, `credentials`, `credential_audit_log`,
+    `credential_usage_daily`, `deploy_keys`, `oauth_flows`,
+    `user_invites`, `password_reset_tokens` and `plugin_admin_sessions`.
+  - `connections.config.password` is stored AES-256-GCM encrypted
+    (`enc:v1:…`, the same `NOUSVIZ_ENCRYPTION_KEY` as `credentials`). It is
+    decrypted only right before connecting, including for System →
+    Resources (P237).
+  - Existing plaintext rows keep working until they are saved again;
+    `scripts/encrypt_connection_secrets.py` encrypts them all in one pass.
+  - Invite and password-reset links were built from the Host / Origin /
+    Referer headers when `NOUSVIZ_BASE_URL` was unset, so a forged Host
+    poisoned the link. They now use `NOUSVIZ_BASE_URL`, else the first
+    non-localhost `CORS_ORIGINS` entry, else `http://localhost:$WEB_PORT`.
+  - Tests: `tests/test_connection_secrets_and_base_url.py`,
+    `tests/test_database_resources_p237.py`.
 - **`/api/query` needs a sign-in for every database (B351).** Anyone
   could send SQL to `/api/query` without signing in and read every table
   that an installed plugin declares (B338 closed this for ClickHouse and

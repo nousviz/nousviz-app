@@ -128,6 +128,16 @@ def main() -> int:
         source="retention",
     )
 
+    # AI tables: always cleaned, whatever the policies (ai/housekeeping.py).
+    from apps.api.src.ai.housekeeping import cleanup as ai_cleanup
+    ai_summary = ai_cleanup()
+    log_job_event(
+        "info" if not any(isinstance(v, str) and v.startswith("error") for v in ai_summary.values()) else "warning",
+        "retention_cleanup: AI tables cleaned",
+        {"summary": ai_summary},
+        source="retention",
+    )
+
     logger.info(
         f"retention_cleanup done: total_deleted={total_deleted} "
         f"active={active_count} paused={paused_count} errors={error_count}"

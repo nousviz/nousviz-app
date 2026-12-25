@@ -39,6 +39,7 @@ router = APIRouter(tags=["health"])
 # B228: register the non-public health routes. /health and /health/config
 # are in PUBLIC_ROUTES (load balancer needs them).
 from ..rbac import requires, register_route
+from ..request_ip import client_ip as _client_ip
 register_route("GET", "/api/health/connections", "system.logs")
 # B350: any signed-in user. The handler checks sign-in itself, because the
 # middleware treats every /api/health/* path as public.
@@ -54,6 +55,65 @@ register_route("POST", "/api/admin/ssl/setup", "system.admin")
 # cache because cert files only change when certbot writes a new one, which
 # bumps the mtime.
 _cert_expiry_cache: dict[tuple[str, float], str] = {}
+
+
+
+UTILITY_CHECK_TIMEOUT_S = 3
+
+
+def utility_health(plugin_dir: Path, manifest: dict) -> dict | None:
+    """Health of a utility plugin: {"ok", "version"?, "error"?}, or None
+    when it has nothing to check.
+
+    A database utility (MySQL, ClickHouse...) is checked through its
+    saved connection, with the same driver queries and System → Resources
+    use. Its own health script only knows the server's .env settings, so it
+    said "not configured" for a database set up on the Connections page;
+    with no saved connection the answer is "not set up yet", and the script
+    runs only for other utilities. The error is a plain reason: /api/health
+    needs no sign-in, so no host or user names.
+    """
+    from .. import query_drivers as qd
+    engines = [e for e in (manifest.get("provides") or []) if e in qd.DRIVERS and e != "postgres"]
+    for engine in engines:
+        try:
+            with get_pg_conn() as conn:
+                cur = conn.cursor()
+                cur.execute("SELECT 1 FROM connections WHERE type = %s AND name NOT LIKE 'plugin:%%' LIMIT 1", (engine,))
+                saved = cur.fetchone() is not None
+                if not saved:
+                    # Dashboards, alerts and AI apps all use the saved
+                    # connection, so without one the database isn't usable,
+                    # whatever .env says. The utility's script only sees .env.
+                    name = manifest.get("display_name") or engine
+                    return {"ok": False, "error": f"Not set up yet: open {name} → Settings and enter the server."}
+                driver = qd.get_driver(engine, pg_cursor=cur)
+        except qd.ConnectionMissing as e:
+            return {"ok": False, "error": str(e)}
+        except Exception as e:  # noqa: BLE001
+            logger.warning("utility health: %s connection not readable (%s)", engine, e.__class__.__name__)
+            return {"ok": False, "error": "The connection couldn't be read. See the API log."}
+        try:
+            rows = driver.run("SELECT version() AS v", {}, timeout_s=UTILITY_CHECK_TIMEOUT_S, max_rows=1)
+            version = str(rows[0].get("v")) if rows else None
+            return {"ok": True, "version": version}
+        except Exception as e:  # noqa: BLE001
+            from ..services import database_resources as dr
+            return {"ok": False, "error": dr.REASONS.get(dr._state_of(e), dr.REASONS[dr.ERROR])}
+
+    hook = manifest.get("health_check")
+    if not hook or not (plugin_dir / hook).exists():
+        return None
+    import json as _json
+    import subprocess as _sp
+    from ..plugin_subprocess import plugin_hook_env  # S107: no core secrets in plugin scripts
+    result = _sp.run(["bash", str(plugin_dir / hook)], capture_output=True, text=True, timeout=5, env=plugin_hook_env())
+    try:
+        out = _json.loads(result.stdout.strip())
+    except Exception:
+        out = {"error": "Disconnected"}
+    out["ok"] = bool(out.get("ok")) and result.returncode == 0
+    return out
 
 
 def _read_cert_expiry(cert_path: str) -> str | None:
@@ -283,10 +343,9 @@ async def health():
         pass
 
     # ── Utility plugin services ──────────────────────────────────────
-    # Check health of installed utility plugins that declare a health_check hook
+    # Installed utility plugins: a database utility through its saved
+    # connection, others through their health_check hook (utility_health).
     try:
-        import subprocess as _sp
-        import json as _json
         for util_dir in (PLUGINS_INSTALLED,):
             if not util_dir.exists():
                 continue
@@ -301,29 +360,18 @@ async def health():
                     data = _yaml.safe_load(manifest_path.read_text())
                     if data.get("type") != "utility":
                         continue
-                    health_hook = data.get("health_check")
-                    if not health_hook:
+                    h = utility_health(d, data)
+                    if h is None:
                         continue
-                    hook_path = d / health_hook
-                    if not hook_path.exists():
-                        continue
-                    result = _sp.run(
-                        ["bash", str(hook_path)],
-                        capture_output=True, text=True, timeout=5,
-                        env=os.environ.copy(),
-                    )
-                    if result.stdout.strip():
-                        h = _json.loads(result.stdout.strip())
-                        if h.get("ok"):
-                            status = "connected"
-                        elif "not configured" in (h.get("error") or "").lower():
-                            status = "not_configured"
-                        else:
-                            status = "disconnected"
-                        services[d.name] = {
-                            "status": status,
-                            "version": h.get("version"),
-                        }
+                    if h.get("ok"):
+                        status = "connected"
+                    elif "not configured" in (h.get("error") or "").lower():
+                        status = "not_configured"
+                    else:
+                        status = "disconnected"
+                    services[d.name] = {"status": status, "version": h.get("version")}
+                    if not h.get("ok") and h.get("error"):
+                        services[d.name]["error"] = h["error"]
                 except Exception:
                     pass
     except Exception:
@@ -705,10 +753,7 @@ async def record_health(
       an operator force a fresh check from the browser via the Refresh button
       on /health-overview. Rate-limited per-IP.
     """
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _client_ip(request)
     direct_ip = request.client.host if request.client else "unknown"
     is_localhost = direct_ip in ("127.0.0.1", "::1", "localhost") and not request.headers.get("X-Forwarded-For")
     is_authenticated = bool(getattr(request.state, "user_identity", None))
@@ -821,7 +866,6 @@ async def record_health(
 
             # Utility plugin checks (ClickHouse, MySQL, etc.)
             try:
-                import subprocess as _sp
                 for util_dir in (PLUGINS_INSTALLED,):
                     if not util_dir.exists():
                         continue
@@ -836,30 +880,15 @@ async def record_health(
                             mdata = _yaml.safe_load(mp.read_text())
                             if mdata.get("type") != "utility":
                                 continue
-                            hook = mdata.get("health_check")
-                            if not hook:
+                            hdata = utility_health(d, mdata)
+                            if hdata is None:
                                 continue
-                            hook_path = d / hook
-                            if not hook_path.exists():
-                                continue
-                            result = _sp.run(["bash", str(hook_path)], capture_output=True, text=True, timeout=5, env=os.environ.copy())
                             display = mdata.get("display_name", d.name).title()
-                            detail = "Connected"
-                            try:
-                                hdata = json.loads(result.stdout.strip())
-                                if hdata.get("version"):
-                                    detail = f"Connected · {hdata['version']}"
-                            except Exception:
-                                pass
-                            if result.returncode == 0:
+                            if hdata.get("ok"):
+                                detail = f"Connected · {hdata['version']}" if hdata.get("version") else "Connected"
                                 checks.append({"id": d.name, "status": "pass", "label": display, "detail": detail})
                             else:
-                                err_detail = "Not configured"
-                                try:
-                                    hdata = json.loads(result.stdout.strip())
-                                    err_detail = hdata.get("error", "Disconnected")
-                                except Exception:
-                                    pass
+                                err_detail = hdata.get("error") or "Disconnected"
                                 # "Not configured" is info-level, not warning — don't degrade overall health
                                 is_not_configured = "not configured" in err_detail.lower()
                                 checks.append({"id": d.name, "status": "info" if is_not_configured else "warn", "label": display, "detail": err_detail})
