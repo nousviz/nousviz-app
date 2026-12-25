@@ -183,7 +183,8 @@ def test_the_client_address_is_the_one_nginx_saw():
 def test_failed_sign_ins_block_an_address_for_a_while():
     f = limits.Failures(max_failures=2, window_s=60)
     assert not f.blocked("a")
-    f.record("a"); f.record("a")
+    f.record("a")
+    f.record("a")
     assert f.blocked("a") and not f.blocked("b")
 
 

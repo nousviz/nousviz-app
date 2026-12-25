@@ -103,7 +103,7 @@ def check(engine: str, sql: str, *, explain_ast: Optional[Callable[[str], str]] 
 
 def check_clickhouse_ast(ast: str) -> None:
     """Refuse a parse (EXPLAIN AST text) that isn't a plain read."""
-    lines = [l for l in ast.splitlines() if l.strip()]
+    lines = [line for line in ast.splitlines() if line.strip()]
     if not lines:
         raise SqlRefused("ClickHouse couldn't parse the query.")
     root = _AST_LINE.match(lines[0]).group(2)
