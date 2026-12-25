@@ -70,6 +70,7 @@ export default function DashboardViewPage() {
     widgets: dashboard.widgets,
     panels: [],
     filters: [],
+    date_filter: (dashboard.layout as { date_filter?: { default?: string } } | null)?.date_filter ?? null,
   };
 
   return (

@@ -41,7 +41,8 @@ INSTRUCTIONS = (
     "notes (grain, rows to leave out, freshness). Use "
     "nousviz_compare for period-over-period changes and nousviz_query for anything else; "
     "aggregate in SQL rather than reading raw rows. nousviz_create_dashboard saves a dashboard for "
-    "the person (test each widget's SQL with nousviz_query first). Give a NousViz link only after "
+    "the person (test each widget's SQL with nousviz_query first); filter dated widgets with "
+    "{{date_from}} and {{date_to}} so viewers can change the period. Give a NousViz link only after "
     "creating or changing a dashboard, never for a chart or a plain answer."
 )
 

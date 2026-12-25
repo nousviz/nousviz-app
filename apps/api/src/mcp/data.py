@@ -184,9 +184,13 @@ class Rows:
 
 
 def run_sql(scope: Scope, source: Source, sql: str, *, max_rows: int,
-            params: Optional[dict] = None) -> Rows:
-    """Run one read query for this AI on `source`, at most `max_rows` rows."""
+            params: Optional[dict] = None, period: Optional[str] = None) -> Rows:
+    """Run one read query for this AI on `source`, at most `max_rows` rows.
+    Dashboard date placeholders ({{date_from}}, {{date_to}}) are filled for
+    `period`, the default period when None (date_filter.py)."""
     from ..ai.limits import LimitReached, query_slot
+    from .. import date_filter
+    sql = date_filter.apply(sql, period)
     max_rows = max(1, min(int(max_rows), MAX_ROWS))
     try:
         with query_slot(str(scope.user.get("id") or "")):

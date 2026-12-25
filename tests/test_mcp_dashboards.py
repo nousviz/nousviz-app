@@ -384,3 +384,90 @@ def test_ai_apps_create_at_most_so_many_dashboards_a_day(stored, monkeypatch):
         dash.create_dashboard(_req(), {"name": "X", "widgets": [{"type": "text", "text": "x"}]})
     with pytest.raises(data.ToolError, match="2 dashboards today"):
         dash.create_dashboard(_req(), {"name": "X", "widgets": [{"type": "text", "text": "x"}]})
+
+
+# ── Date filters ─────────────────────────────────────────────────────────
+
+DATED = "SELECT day, orders FROM o WHERE day >= {{date_from}} AND day < {{date_to}}"
+
+
+def _create_saving(monkeypatch, args):
+    """Create a dashboard; returns (tool result, INSERT params, periods SQL ran for)."""
+    from apps.api.src import db
+    from apps.api.src.routes import dashboards as routes_dash
+    box: dict = {"periods": []}
+
+    class Conn:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def cursor(self): return self
+        def execute(self, sql, params=None):
+            if "INSERT INTO user_dashboards" in sql:
+                box["params"] = params
+
+    def run_sql(scope, source, sql, **k):
+        box["periods"].append(k.get("period"))
+        return data.Rows(["day", "orders"], [["2026-12-01", 3]], False)
+    monkeypatch.setattr(data, "run_sql", run_sql)
+    monkeypatch.setattr(db, "get_pg_conn", lambda: Conn())
+    monkeypatch.setattr(routes_dash, "_unique_slug", lambda cur, slug: slug)
+    monkeypatch.setattr(dash, "_sources", lambda widgets: [])
+    out = dash.create_dashboard(_req(), args)
+    return out, box.get("params"), box["periods"]
+
+
+def test_widgets_using_the_period_give_the_dashboard_a_date_filter(monkeypatch):
+    out, params, periods = _create_saving(monkeypatch, {"name": "Sales", "widgets": [
+        {"type": "line_chart", "title": "Orders", "sql": DATED}]})
+    widgets, layout = json.loads(params[3]), json.loads(params[4])
+    assert layout["date_filter"] == {"default": "30d"} and layout["ai"]["app"] == "Claude Code"
+    assert widgets[0]["config"]["custom_sql"] == DATED           # saved as written
+    assert periods == [None]                                    # checked for the default period
+    assert "last 30 days" in out.structured["date_filter"]
+
+
+def test_the_ai_picks_the_period_a_dashboard_opens_on(monkeypatch):
+    out, params, periods = _create_saving(monkeypatch, {"name": "Sales", "date_filter": "7d", "widgets": [
+        {"type": "line_chart", "title": "Orders", "sql": DATED}]})
+    assert json.loads(params[4])["date_filter"] == {"default": "7d"} and periods == ["7d"]
+    with pytest.raises(data.ToolError, match="date_filter must be one of"):
+        _create_saving(monkeypatch, {"name": "S", "date_filter": "off", "widgets": [
+            {"type": "kpi", "title": "N", "sql": "SELECT 1 AS value"}]})
+
+
+def test_a_date_filter_needs_widgets_that_use_the_period(monkeypatch):
+    with pytest.raises(data.ToolError, match="needs widgets whose SQL uses the period"):
+        _create_saving(monkeypatch, {"name": "S", "date_filter": "7d", "widgets": [
+            {"type": "line_chart", "title": "Orders", "sql": "SELECT day, orders FROM o"}]})
+    _, params, _ = _create_saving(monkeypatch, {"name": "S", "widgets": [
+        {"type": "line_chart", "title": "Orders", "sql": "SELECT day, orders FROM o"}]})
+    assert "date_filter" not in json.loads(params[4])
+
+
+def test_adding_a_dated_widget_to_a_builder_dashboard_adds_the_filter(stored):
+    out = dash.update_dashboard(_req(), {"slug": "old", "add_widgets": [
+        {"type": "line_chart", "title": "Orders", "sql": DATED}]})
+    _, layout = _saved(stored)
+    assert layout == {"db_engine": "clickhouse", "date_filter": {"default": "30d"}}
+    assert out.structured["date_filter"] == "30d" and "date_filter_note" in out.structured
+
+
+def test_the_period_can_be_changed_or_removed_only_when_the_widgets_allow(stored, _fakes):
+    dated = [{"type": "line_chart", "config": {"custom_sql": DATED}, "position": {"row": 0, "col": 0, "width": 2}}]
+    stored["d"] = _stored({"date_filter": {"default": "30d"}}, widgets=dated)
+    dash.update_dashboard(_req(), {"slug": "old", "date_filter": "90d"})
+    assert _saved(stored)[1]["date_filter"] == {"default": "90d"}
+    with pytest.raises(data.ToolError, match=r"Widgets 1 use \{\{date_from\}\}"):
+        dash.update_dashboard(_req(), {"slug": "old", "date_filter": "off"})
+    # Off together with an edit that drops the placeholders: allowed.
+    stored["db"] = type(stored["db"])()
+    out = dash.update_dashboard(_req(), {"slug": "old", "date_filter": "off", "edit_widgets": [
+        {"number": 1, "type": "line_chart", "title": "Orders", "sql": "SELECT day, orders FROM o"}]})
+    assert "date_filter" not in _saved(stored)[1] and out.structured["date_filter"] == "off"
+
+
+def test_reading_a_dashboard_says_its_period(stored):
+    stored["d"] = _stored({"date_filter": {"default": "7d"}})
+    assert dash.get_dashboard(_req(), {"slug": "old"})["date_filter"] == "7d"
+    stored["d"] = _stored({})
+    assert "date_filter" not in dash.get_dashboard(_req(), {"slug": "old"})

@@ -133,6 +133,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - `GET /api/system/resources` has a new `databases` list. The other fields
     are unchanged.
 
+- **Date filters on dashboards.** A widget's SQL can use `{{date_from}}`
+  and `{{date_to}}`, e.g. `WHERE created_at >= {{date_from}} AND
+  created_at < {{date_to}}`. A dashboard with such widgets gets a period
+  picker: last 7, 30 or 90 days, last 12 months, or any two days, kept in
+  the page's address (`?period=7d`, `?from=…&to=…`). Each placeholder
+  becomes a `'YYYY-MM-DD'` literal, so it works on Postgres, MySQL and
+  ClickHouse; `{{date_to}}` is the day after the last day.
+  - AI apps use them when asked for a period: `nousviz_create_dashboard`
+    and `nousviz_update_dashboard` take `date_filter` (`7d`, `30d`, `90d`,
+    `1y`; `off` on updates), the period the picker opens on, saved as
+    `layout.date_filter`. Widgets' SQL is checked, and shown in the chat,
+    for that period. Every AI query accepts the placeholders.
+  - SQL written in the builder can use them too. The builder previews
+    such widgets for the last 30 days, and saving
+    in the builder keeps the dashboard's date filter, AI mark and engine.
 - **API keys can expire.** When you create a key in Settings → Security,
   choose 30 days, 90 days, a year or never (90 days is preselected). The
   list shows when each key expires and warns 7 days before. A server-wide

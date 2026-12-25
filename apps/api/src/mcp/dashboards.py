@@ -32,6 +32,7 @@ from fastapi import Request
 
 from . import data
 from .data import ToolError
+from .. import date_filter
 
 DATA_TYPES = ("kpi", "line_chart", "bar_chart", "stacked_bar_chart", "table")
 LAYOUT_TYPES = ("heading", "text")
@@ -268,6 +269,8 @@ def get_dashboard(request: Request, args: dict) -> dict:
         out["description"] = d["description"]
     if isinstance(mark, dict):
         out["made_by"] = mark.get("app")
+    if date_filter.default_of(d["layout"]):
+        out["date_filter"] = date_filter.default_of(d["layout"])
     out["can_edit"] = _may_write(request) and _can_edit(scope.user, d["slug"])
     out["can_remove"] = out["can_edit"] and is_superadmin(scope.user)
     return out
@@ -293,7 +296,8 @@ def _is_number(v: Any) -> bool:
 
 
 def build_widget(scope: data.Scope, raw: Any, index: int,
-                 results: Optional[dict[int, data.Rows]] = None) -> tuple[dict, str]:
+                 results: Optional[dict[int, data.Rows]] = None,
+                 period: Optional[str] = None) -> tuple[dict, str]:
     """(saved widget without position, width name) or ToolError naming the
     widget. With `results`, a data widget's rows are kept there, by index,
     for the dashboard drawn in the chat."""
@@ -317,15 +321,18 @@ def build_widget(scope: data.Scope, raw: Any, index: int,
             config["level"] = level
         return {"type": typ, "config": config}, width
 
-    widget, result = data_widget(scope, raw, where, max_rows=PREVIEW_ROWS if results is not None else 5)
+    widget, result = data_widget(scope, raw, where, max_rows=PREVIEW_ROWS if results is not None else 5,
+                                 period=period)
     if results is not None:
         results[index] = result
     return widget, width
 
 
-def data_widget(scope: data.Scope, raw: dict, where: str, *, max_rows: int) -> tuple[dict, data.Rows]:
+def data_widget(scope: data.Scope, raw: dict, where: str, *, max_rows: int,
+                period: Optional[str] = None) -> tuple[dict, data.Rows]:
     """A KPI, chart or table widget (no position) and the first `max_rows`
-    rows of its SQL, which ran as this AI. Also used by nousviz_show_chart."""
+    rows of its SQL, which ran as this AI. Also used by nousviz_show_chart.
+    Date placeholders in the SQL run for `period` and are saved as written."""
     typ = raw.get("type")
     if typ not in DATA_TYPES:
         raise ToolError(f"{where}: type must be one of {', '.join(DATA_TYPES)}.")
@@ -333,7 +340,7 @@ def data_widget(scope: data.Scope, raw: dict, where: str, *, max_rows: int) -> t
     sql = _text(raw.get("sql"), f"{where}: sql", 20_000)
     source = data.resolve_source(scope, raw.get("source"))
     try:
-        result = data.run_sql(scope, source, sql, max_rows=max_rows)
+        result = data.run_sql(scope, source, sql, max_rows=max_rows, period=period)
     except ToolError as e:
         raise ToolError(f"{where} ({title}): its SQL failed: {e}") from None
     columns = result.columns
@@ -396,7 +403,8 @@ class Deadline:
 
 def _widgets(scope: data.Scope, raw: Any, *, existing: int = 0,
              results: Optional[dict[int, data.Rows]] = None,
-             deadline: Optional[Deadline] = None) -> list[tuple[dict, str]]:
+             deadline: Optional[Deadline] = None,
+             period: Optional[str] = None) -> list[tuple[dict, str]]:
     if not isinstance(raw, list) or not raw:
         raise ToolError("widgets must be a non-empty list.")
     if existing + len(raw) > MAX_WIDGETS:
@@ -405,7 +413,7 @@ def _widgets(scope: data.Scope, raw: Any, *, existing: int = 0,
     out = []
     for i, w in enumerate(raw):
         deadline.check(f"widget {i + 1}")
-        out.append(build_widget(scope, w, i, results))
+        out.append(build_widget(scope, w, i, results, period))
     return out
 
 
@@ -469,6 +477,48 @@ def _sources(widgets: list) -> list[str]:
     return sorted(found)
 
 
+def _period_arg(value: Any, *, allow_off: bool) -> Optional[str]:
+    """The date_filter argument: a preset, "off" (updates only) or None."""
+    if value is None:
+        return None
+    choices = list(date_filter.PRESETS) + (["off"] if allow_off else [])
+    if value not in choices:
+        raise ToolError(f"date_filter must be one of {', '.join(choices)}.")
+    return value
+
+
+def _dated(widgets: list) -> list[int]:
+    """Numbers of the widgets whose SQL uses the date placeholders."""
+    return [i for i, w in enumerate(widgets, start=1) if isinstance(w, dict)
+            and date_filter.uses_dates((w.get("config") or {}).get("custom_sql"))]
+
+
+def _date_layout(layout: dict, widgets: list, requested: Optional[str], current: Optional[str]) -> dict:
+    """The layout with the date filter the widgets need: a filter when any
+    widget uses the placeholders, none otherwise. Errors when the request
+    and the widgets disagree."""
+    dated = _dated(widgets)
+    if requested == "off" and dated:
+        raise ToolError(f"Widgets {', '.join(map(str, dated))} use {{{{date_from}}}} / {{{{date_to}}}}, which "
+                        "need the date filter. Change their SQL first, or keep the filter.")
+    if requested not in (None, "off") and not dated:
+        raise ToolError("A date filter needs widgets whose SQL uses the period, e.g. "
+                        "WHERE created_at >= {{date_from}} AND created_at < {{date_to}}.")
+    out = {k: v for k, v in layout.items() if k != date_filter.LAYOUT_KEY}
+    if dated:
+        out[date_filter.LAYOUT_KEY] = {"default": requested if requested not in (None, "off")
+                                       else current or date_filter.DEFAULT}
+    return out
+
+
+def _period_note(layout: dict) -> Optional[str]:
+    p = date_filter.default_of(layout)
+    if not p:
+        return None
+    return (f"Viewers pick the period above the dashboard; it opens on the last "
+            f"{date_filter.PRESETS[p]} days, and the widgets shown here are for that period.")
+
+
 def create_dashboard(request: Request, args: dict) -> data.ToolOutput:
     require_write(request)
     scope = data.scope_for(request)
@@ -478,8 +528,10 @@ def create_dashboard(request: Request, args: dict) -> data.ToolOutput:
                         "allowed. Add widgets to an existing dashboard instead, or try again tomorrow.")
     name = _text(args.get("name"), "name")
     description = _text(args.get("description"), "description", 500, required=False)
+    period = _period_arg(args.get("date_filter"), allow_off=False)
     results: dict[int, data.Rows] = {}
-    widgets = lay_out(_widgets(scope, args.get("widgets"), results=results))
+    widgets = lay_out(_widgets(scope, args.get("widgets"), results=results, period=period))
+    layout = _date_layout({AI_MARK: _mark(request)}, widgets, period, None)
     from ..db import get_pg_conn
     from ..routes.dashboards import _slugify, _unique_slug
     with get_pg_conn() as conn:
@@ -488,11 +540,13 @@ def create_dashboard(request: Request, args: dict) -> data.ToolOutput:
         cur.execute(
             "INSERT INTO user_dashboards (name, slug, description, widgets, layout, sources, created_by) "
             "VALUES (%s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s)",
-            (name, slug, description, json.dumps(widgets), json.dumps({AI_MARK: _mark(request)}),
+            (name, slug, description, json.dumps(widgets), json.dumps(layout),
              json.dumps(_sources(widgets)), scope.user.get("id")))
     out = {"slug": slug, "name": name, "url": dashboard_url(slug), "widgets": len(widgets),
            "note": "Created and owned by this person. Apps that draw charts show it in the chat; "
                    "give them the url to open it in NousViz too."}
+    if _period_note(layout):
+        out["date_filter"] = _period_note(layout)
     return _with_preview(out, preview(name, out["url"], widgets, results))
 
 
@@ -546,6 +600,10 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
     if remove is not None:
         require_superadmin(scope.user, "remove widgets")
     name = _text(args.get("name"), "name", required=False) or d["name"]
+    requested = _period_arg(args.get("date_filter"), allow_off=True)
+    current = date_filter.default_of(d["layout"])
+    # New and changed widgets' SQL runs for the period viewers will open on.
+    period = requested if requested not in (None, "off") else current
     description = d["description"]
     if "description" in args:
         description = _text(args.get("description"), "description", 500, required=False)
@@ -564,7 +622,7 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
 
     if replace is not None:
         results: dict[int, data.Rows] = {}
-        widgets = lay_out(_widgets(scope, replace, results=results, deadline=deadline))
+        widgets = lay_out(_widgets(scope, replace, results=results, deadline=deadline, period=period))
         for i, w in enumerate(widgets):
             show(w, results, i)
         done["replaced"] = len(widgets)
@@ -577,7 +635,7 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
             raw = {k: v for k, v in item.items() if k != "number"}
             deadline.check(f"widget {n}")
             results = {}
-            built, width = build_widget(scope, raw, n - 1, results)
+            built, width = build_widget(scope, raw, n - 1, results, period)
             old = widgets[n - 1] if isinstance(widgets[n - 1], dict) else {}
             pos = dict(old.get("position") or {"row": _next_row(widgets), "col": 0})
             if raw.get("width") or "width" not in pos:
@@ -595,8 +653,8 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
         done["removed"] = len(nums)
     if add is not None:
         results = {}
-        added = lay_out(_widgets(scope, add, existing=len(widgets), results=results, deadline=deadline),
-                        start_row=_next_row(widgets))
+        added = lay_out(_widgets(scope, add, existing=len(widgets), results=results, deadline=deadline,
+                                 period=period), start_row=_next_row(widgets))
         for i, w in enumerate(added):
             show(w, results, i)
         widgets = widgets + added
@@ -604,7 +662,9 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
 
     if replace is not None or edit is not None or remove is not None:
         _keep_copy(request, "ai_dashboard_changed", d)
-    layout = d["layout"]
+    layout = _date_layout(d["layout"], widgets, requested, current)
+    if layout.get(date_filter.LAYOUT_KEY) != d["layout"].get(date_filter.LAYOUT_KEY):
+        done["date_filter"] = date_filter.default_of(layout) or "off"
     mark = layout.get(AI_MARK)
     if isinstance(mark, dict):               # made by an AI: note the latest change
         layout = {**layout, AI_MARK: {**mark, **_mark(request)}}
@@ -624,6 +684,8 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
                             "nousviz_get_dashboard, then make the change.")
     out = {"slug": d["slug"], "name": name, "url": dashboard_url(d["slug"]), "widgets": len(widgets), **done,
            "next": "Give the person the url to open it in NousViz."}
+    if changed and _period_note(layout):
+        out["date_filter_note"] = _period_note(layout)
     if not changed:
         return out
     return _with_preview(out, preview(name, out["url"], changed, shown, total=len(widgets)))

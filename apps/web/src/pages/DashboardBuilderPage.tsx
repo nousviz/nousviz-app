@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useReducer, useRef, useSyncExternalSt
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, query, listQueryConnections, type QueryConnection } from "@/lib/api";
+import { DEFAULT_PRESET, applyDates, presetRange } from "@/lib/dateFilter";
 import {
   getRegisteredComponents,
   getPluginComponentsSnapshot,
@@ -919,7 +920,8 @@ function LiveWidgetPreview({ widget }: { widget: WidgetSpec }) {
     try {
       setLoading(true);
       setError(null);
-      const result = await query(sql, undefined, engine, connectionId);
+      // Date placeholders preview for the default period.
+      const result = await query(applyDates(sql, presetRange(DEFAULT_PRESET)), undefined, engine, connectionId);
       setData(result.rows);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Query failed");

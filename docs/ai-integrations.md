@@ -173,6 +173,14 @@ Asking the AI ("add that to the Deposits dashboard") does the same.
 - Every widget's SQL is run before the dashboard is saved. If one fails,
   nothing is saved and the AI is told which widget failed, so it can fix it.
 - It shows **Made by** and the app's name, on the dashboard and its card.
+- **Date filter.** Ask for a dashboard "for the last 7 days" or "where I
+  can change the period", and the AI filters dated widgets with
+  `{{date_from}}` and `{{date_to}}`. The dashboard then has a period picker
+  above its widgets: last 7, 30 or 90 days, last 12 months, or any two
+  days. The picked period is in the page's address, so a link opens on it.
+  The AI chooses which period it opens on (30 days unless asked), and can
+  change that or remove the picker later. Widgets without the placeholders
+  show what their SQL says, whatever period is picked.
 - The dashboard belongs to the person, exactly as if they had built it.
   Their role must be allowed to create dashboards, so a viewer's AI can't.
 - Who sees it: the same people as a dashboard made in the builder. While

@@ -218,12 +218,23 @@ def _show_chart(request: Request, args: dict):
     return charts.show_chart(request, args)
 
 
+# Date filters on dashboards (date_filter.py): widgets' SQL uses the
+# placeholders, and viewers pick the period above the dashboard.
+_DATES_HELP = ("To let viewers change the period, write each dated widget's filter as "
+               "WHERE <date column> >= {{date_from}} AND <date column> < {{date_to}} ({{date_to}} is "
+               "the day after the period's last day; both become 'YYYY-MM-DD'); the dashboard then gets "
+               "a period picker opening on date_filter (30d by default). Without the placeholders a "
+               "widget shows what its SQL says, whatever period is picked.")
+_DATE_FILTER = {"type": "string", "enum": ["7d", "30d", "90d", "1y"],
+                "description": "The period viewers' picker opens on (default 30d). Needs widgets whose SQL "
+                               "uses {{date_from}} / {{date_to}}."}
 _WIDGETS = {"type": "array", "minItems": 1, "maxItems": 24, "items": {
     "type": "object", "properties": {
         "type": {"type": "string", "enum": ["kpi", "line_chart", "bar_chart", "stacked_bar_chart", "table",
                                             "heading", "text"]},
         "title": {"type": "string", "description": "Not for heading / text."},
-        "sql": {"type": "string", "description": "One SELECT; not for heading / text."},
+        "sql": {"type": "string", "description": "One SELECT; not for heading / text. To follow the "
+                "dashboard's period picker, filter dates with {{date_from}} and {{date_to}}."},
         "source": _SOURCE,
         "x": {"type": "string", "description": "Charts: the x column (default: the first)."},
         "y": {"type": "array", "items": {"type": "string"},
@@ -361,12 +372,14 @@ TOOLS: dict[str, Tool] = {
             description=("Saves a new NousViz dashboard for this person and returns its link. Each "
                          "widget's SQL is run once first and must work. KPI SQL returns one row with a "
                          "column named value; chart SQL returns an x column and number columns. Widgets "
-                         "are placed left to right in the order given, 4 small = one row. Apps that "
+                         "are placed left to right in the order given, 4 small = one row. "
+                         + _DATES_HELP + " Apps that "
                          "draw charts show the new dashboard in the chat; give the person its link."),
             input_schema={"type": "object", "properties": {
                 "name": {"type": "string", "maxLength": 120},
                 "description": {"type": "string", "maxLength": 500},
                 "widgets": _WIDGETS,
+                "date_filter": _DATE_FILTER,
             }, "required": ["name", "widgets"], "additionalProperties": False},
             handler=lambda r, a: _dash().create_dashboard(r, a),
             read_only=False,
@@ -378,7 +391,8 @@ TOOLS: dict[str, Tool] = {
             description=("Changes a dashboard this person may edit in NousViz, whoever made it: rename it, "
                          "add widgets below the others, or change widgets by their number "
                          "(nousviz_get_dashboard). Removing widgets or replacing all of them is for "
-                         "superadmins only; do it only when they clearly ask. Each new or changed widget's "
+                         "superadmins only; do it only when they clearly ask. Widgets using "
+                         "{{date_from}} / {{date_to}} follow the dashboard's period picker. Each new or changed widget's "
                          "SQL runs once first. Apps that draw charts show those widgets in the chat; give "
                          "the person the dashboard's link."),
             input_schema={"type": "object", "properties": {
@@ -396,6 +410,9 @@ TOOLS: dict[str, Tool] = {
                 "remove_widgets": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1,
                                    "maxItems": 24, "description": "Superadmins only: widget numbers to remove."},
                 "widgets": {**_WIDGETS, "description": "Superadmins only: replaces every widget."},
+                "date_filter": {**_DATE_FILTER, "enum": [*_DATE_FILTER["enum"], "off"],
+                                "description": "The period viewers' picker opens on, or off to remove the "
+                                               "picker (no widget may use the placeholders then)."},
             }, "required": ["slug"], "additionalProperties": False},
             handler=lambda r, a: _dash().update_dashboard(r, a),
             read_only=False,
