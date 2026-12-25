@@ -46,6 +46,16 @@ export interface AiApp {
   scopes: string[];
   created_at: string;
   last_used_at?: string | null;
+  /** The server's NOUSVIZ_AI_CONNECTION_MAX_DAYS after sign-in; absent: never. */
+  expires_at?: string | null;
+}
+
+/** " · reconnect in 5 d" (warned within 7 days), " · expired", or nothing. */
+function connectionExpiry(iso?: string | null): { text: string; warn: boolean } | null {
+  if (!iso) return null;
+  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+  if (days <= 0) return { text: "expired: connect it again", warn: true };
+  return { text: `expires in ${days} d`, warn: days <= 7 };
 }
 
 export const API_KEYS_PATH = "/settings/security#api-keys";
@@ -456,7 +466,14 @@ export default function AiIntegrationsPanel() {
                     {a.name}
                     {a.verified_host && <span className="ml-1.5 text-[11px] text-success-foreground" title="The app proved it's served from this domain">✓ {a.verified_host}</span>}
                   </div>
-                  <div className="text-xs text-muted-foreground">Signed in {relTime(a.created_at)} · used {relTime(a.last_used_at)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    Signed in {relTime(a.created_at)} · used {relTime(a.last_used_at)}
+                    {connectionExpiry(a.expires_at) && (
+                      <span className={connectionExpiry(a.expires_at)!.warn ? "text-warning-foreground font-medium" : ""}>
+                        {" · "}{connectionExpiry(a.expires_at)!.text}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <button onClick={() => setRevoke(a)}
                         className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 flex items-center gap-1.5">

@@ -152,19 +152,23 @@ def issue_oauth_tokens(cur, grant_id: str, scopes: list[str]) -> dict:
 def rotate_refresh_token(cur, raw_refresh: str, client_id: str) -> Optional[dict]:
     """Exchange a refresh token for new tokens. A refresh token that was
     already used means it was copied: the whole grant is revoked."""
+    from ..credential_expiry import ai_connection_max_days, connection_alive
+    cap = ai_connection_max_days()
     cur.execute(
-        """
+        f"""
         SELECT t.grant_id::text, t.revoked_at, t.expires_at < now(), g.revoked_at, g.client_id, g.scopes,
-               u.is_active
+               u.is_active, {connection_alive("g")}
         FROM ai_oauth_tokens t JOIN ai_oauth_grants g ON g.id = t.grant_id JOIN users u ON u.id = g.user_id
         WHERE t.token_hash = %s AND t.kind = 'refresh'
         """,
-        (hash_token(raw_refresh),),
+        (cap, cap, hash_token(raw_refresh)),
     )
     row = cur.fetchone()
     if not row:
         return None
-    grant_id, token_revoked, expired, grant_revoked, grant_client, scopes, active = row
+    grant_id, token_revoked, expired, grant_revoked, grant_client, scopes, active, alive = row
+    # Past NOUSVIZ_AI_CONNECTION_MAX_DAYS: the app must be connected again.
+    expired = expired or not alive
     if grant_client != client_id:
         return None
     if token_revoked is not None:
@@ -250,10 +254,12 @@ def verify_bearer(raw: str) -> Optional[AiPrincipal]:
     Checks the credential, the person (active) and their AI access, live."""
     if not looks_like_ai_token(raw):
         return None
+    from ..credential_expiry import ai_connection_max_days, api_key_max_days, connection_alive, key_alive
     from ..db import dict_cursor, get_pg_conn
     with get_pg_conn() as conn:
         cur = dict_cursor(conn)
         if raw.startswith("nva_"):
+            cap = ai_connection_max_days()
             cur.execute(
                 f"""
                 SELECT g.id::text AS grant_id, g.client_id, c.name AS client_name, g.scopes, {USER_COLUMNS}
@@ -263,9 +269,9 @@ def verify_bearer(raw: str) -> Optional[AiPrincipal]:
                 JOIN users u ON u.id = g.user_id
                 WHERE t.token_hash = %s AND t.kind = 'access' AND t.revoked_at IS NULL
                   AND (t.expires_at IS NULL OR t.expires_at > now())
-                  AND g.revoked_at IS NULL AND u.is_active
+                  AND g.revoked_at IS NULL AND u.is_active AND {connection_alive("g")}
                 """,
-                (hash_token(raw),),
+                (hash_token(raw), cap, cap),
             )
             row = cur.fetchone()
             if not row:
@@ -276,13 +282,14 @@ def verify_bearer(raw: str) -> Optional[AiPrincipal]:
                                     client_id=row["client_id"], client_name=row["client_name"],
                                     scopes=frozenset(row["scopes"] or ()))
         else:
+            cap = api_key_max_days()
             cur.execute(
                 f"""
                 SELECT k.id::text AS key_id, k.name AS key_name, {USER_COLUMNS}
                 FROM api_keys k JOIN users u ON u.id = k.user_id
-                WHERE k.key_hash = %s AND k.revoked_at IS NULL AND u.is_active
+                WHERE k.key_hash = %s AND k.revoked_at IS NULL AND u.is_active AND {key_alive("k")}
                 """,
-                (hash_token(raw),),
+                (hash_token(raw), cap, cap),
             )
             row = cur.fetchone()
             if not row:

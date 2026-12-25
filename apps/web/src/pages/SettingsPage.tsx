@@ -133,6 +133,17 @@ interface ApiKey {
   last_used_at: string | null;
   /** B358: shared keys (X-API-Key, admins) vs your own keys (AI apps). */
   shared?: boolean;
+  /** Its own expiry or the server's cap, whichever is first; absent: never. */
+  expires_at?: string | null;
+  expired?: boolean;
+}
+
+/** "Expires in 5 days" / "Expired" / "Never expires", and whether to warn (7 days or less). */
+function keyExpiry(k: ApiKey): { text: string; warn: boolean } {
+  if (!k.expires_at) return { text: "Never expires", warn: false };
+  if (k.expired) return { text: "Expired", warn: true };
+  const days = Math.ceil((new Date(k.expires_at).getTime() - Date.now()) / 86_400_000);
+  return { text: days <= 1 ? "Expires within a day" : `Expires in ${days} days`, warn: days <= 7 };
 }
 
 function ApiKeysSection() {
@@ -148,7 +159,8 @@ function ApiKeysSection() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
-  const [revealed, setRevealed] = useState<{ id: string; key: string } | null>(null);
+  const [expiresIn, setExpiresIn] = useState("90");      // days; "" = never
+  const [revealed, setRevealed] = useState<{ id: string; key: string; expires_at: string | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -169,11 +181,14 @@ function ApiKeysSection() {
       const res = await apiFetch("/api/settings/api-keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newName.trim(), shared: canShared && shared }),
+        body: JSON.stringify({
+          name: newName.trim(), shared: canShared && shared,
+          ...(expiresIn ? { expires_in_days: Number(expiresIn) } : {}),
+        }),
       });
       const data = await res.json();
       if (data.key) {
-        setRevealed({ id: data.id, key: data.key });
+        setRevealed({ id: data.id, key: data.key, expires_at: data.expires_at ?? null });
         setNewName("");
         load();
       }
@@ -213,13 +228,16 @@ function ApiKeysSection() {
         Your API keys connect AI apps that can't sign in (n8n, Zapier, or any app when NousViz has no https).
         A key acts as you, read-only, with your AI access. The same key works in every AI app; set them up in{" "}
         <Link to="/settings/ai" className="text-primary hover:underline">Settings → AI integrations</Link>.
-        Keys don't expire. Treat them like passwords: they're stored hashed and shown once.
+        Choose how long a key lasts when you make it. Treat keys like passwords: they're stored hashed and shown once.
       </p>
 
       {/* Revealed key banner */}
       {revealed && (
         <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-3 space-y-2">
-          <p className="text-xs font-body text-success-foreground font-medium">Key created — copy it now. It won't be shown again.</p>
+          <p className="text-xs font-body text-success-foreground font-medium">
+            Key created — copy it now. It won't be shown again.
+            {revealed.expires_at ? ` It expires on ${fmtDate(revealed.expires_at)}.` : " It doesn't expire."}
+          </p>
           <div className="flex items-center gap-2">
             <code className="flex-1 text-xs font-mono-deck text-foreground bg-background rounded px-2 py-1.5 border border-border truncate">
               {revealed.key}
@@ -258,6 +276,10 @@ function ApiKeysSection() {
                   <span className="font-body ml-2 text-muted-foreground">
                     Created {fmtDate(k.created_at)}
                     {k.last_used_at ? ` · Last used ${fmtDate(k.last_used_at)}` : " · Never used"}
+                    {" · "}
+                    <span className={cn(keyExpiry(k).warn && "text-warning-foreground font-medium")}>
+                      {keyExpiry(k).text}
+                    </span>
                   </span>
                 </p>
               </div>
@@ -291,6 +313,17 @@ function ApiKeysSection() {
           placeholder={shared ? "Key name (e.g. Billing export script)" : "Key name (e.g. Cursor on my laptop)"}
           className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary flex-1 font-body"
         />
+        <select
+          value={expiresIn}
+          onChange={e => setExpiresIn(e.target.value)}
+          aria-label="Expires"
+          className="h-8 px-2 rounded-md bg-background border border-border text-xs text-foreground font-body shrink-0"
+        >
+          <option value="30">Expires in 30 days</option>
+          <option value="90">Expires in 90 days</option>
+          <option value="365">Expires in 1 year</option>
+          <option value="">Never expires</option>
+        </select>
         <button
           onClick={create}
           disabled={creating || !newName.trim()}

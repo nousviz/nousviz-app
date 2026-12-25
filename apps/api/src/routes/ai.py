@@ -95,10 +95,13 @@ def _apps(cur, user_id: str) -> list[AiApp]:
         """,
         (user_id,),
     )
+    from ..credential_expiry import ai_connection_max_days, effective
+    cap = ai_connection_max_days()
     return [
         AiApp(id=r["id"], name=r["name"], client_kind=r["client_kind"],
               verified_host=urllib.parse.urlsplit(r["client_id"]).hostname if r["client_kind"] == "cimd" else None,
-              scopes=list(r["scopes"] or []), created_at=_iso(r["created_at"]), last_used_at=_iso(r["last_used_at"]))
+              scopes=list(r["scopes"] or []), created_at=_iso(r["created_at"]), last_used_at=_iso(r["last_used_at"]),
+              expires_at=_iso(effective(None, r["created_at"], cap)))
         for r in cur.fetchall()
     ]
 

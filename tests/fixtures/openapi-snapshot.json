@@ -11954,6 +11954,16 @@
               }
             }
           },
+          "409": {
+            "description": "Saved by someone else since base_updated_at.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -15162,6 +15172,17 @@
               }
             ],
             "title": "Last Used At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
           }
         },
         "type": "object",
@@ -18616,6 +18637,23 @@
             "title": "Shared",
             "description": "B358: a shared key (no owner) for scripts using the X-API-Key header. Personal keys (shared=false) belong to the caller and work only for AI apps (MCP).",
             "default": false
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the key stops working: its own expiry or the server's NOUSVIZ_API_KEY_MAX_DAYS, whichever is first. Absent: it doesn't expire."
+          },
+          "expired": {
+            "type": "boolean",
+            "title": "Expired",
+            "default": false
           }
         },
         "type": "object",
@@ -18661,6 +18699,18 @@
             "type": "boolean",
             "title": "Shared",
             "default": false
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Absent: the key doesn't expire."
           },
           "message": {
             "type": "string",
@@ -20457,6 +20507,18 @@
             "type": "boolean",
             "title": "Shared",
             "default": false
+          },
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Days",
+            "description": "30, 90 or 365; absent for a key that doesn't expire. NOUSVIZ_API_KEY_MAX_DAYS, when set, caps it."
           }
         },
         "type": "object",
@@ -20665,6 +20727,18 @@
             "type": "array",
             "title": "Sources",
             "default": []
+          },
+          "base_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Updated At",
+            "description": "On update: the updated_at the editor loaded. If the dashboard was saved since (by someone else or an AI app), the update is refused with 409."
           }
         },
         "type": "object",
@@ -20847,6 +20921,18 @@
             "type": "integer",
             "title": "Widget Count",
             "default": 0
+          },
+          "made_by_ai": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By Ai",
+            "description": "The AI app that made the dashboard, if one did."
           }
         },
         "type": "object",

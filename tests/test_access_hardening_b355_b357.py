@@ -408,7 +408,13 @@ def test_dashboard_list_follows_dashboard_acls(monkeypatch):
     monkeypatch.setattr(mod, "_serialize", lambda d: d)
     monkeypatch.setattr(mod, "_current_user", lambda request: {"id": "u1", "role": "viewer"})
     monkeypatch.setattr(acls, "check_resource_access", lambda user, perm, rtype, rid: rid == "open")
+    monkeypatch.setattr(acls, "get_default_policy", lambda rtype: "deny")
     assert [d["slug"] for d in mod.list_dashboards(request=None)["dashboards"]] == ["open"]
+    # Open by default: the role's dashboards.read opens every one, with no
+    # per-dashboard lookups.
+    monkeypatch.setattr(acls, "get_default_policy", lambda rtype: "allow")
+    monkeypatch.setattr(acls, "check_resource_access", lambda *a: pytest.fail("looked up one by one"))
+    assert len(mod.list_dashboards(request=None)["dashboards"]) == 2
     # No signed-in user (development): unfiltered.
     monkeypatch.setattr(mod, "_current_user", lambda request: None)
     assert len(mod.list_dashboards(request=None)["dashboards"]) == 2

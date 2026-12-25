@@ -164,8 +164,10 @@ def is_public_route(path: str, method: str) -> bool:
 def _verify_api_key(raw_key: str) -> str | None:
     """Check the key against the api_keys table. Returns the key name if valid."""
     try:
+        from ..credential_expiry import api_key_max_days, key_alive
         from ..db import get_pg_conn
         hashed = hashlib.sha256(raw_key.encode()).hexdigest()
+        cap = api_key_max_days()
         with get_pg_conn() as conn:
             cur = conn.cursor()
             # B356: a per-user key (name "user:<id>") works only while its
@@ -178,9 +180,10 @@ def _verify_api_key(raw_key: str) -> str | None:
                   AND (k.name NOT LIKE 'user:%%'
                        OR EXISTS (SELECT 1 FROM users u
                                   WHERE 'user:' || u.id::text = k.name AND u.is_active))
+                  AND """ + key_alive("k") + """
                 RETURNING k.name
                 """,
-                (hashed,),
+                (hashed, cap, cap),
             )
             row = cur.fetchone()
         return row[0] if row else None

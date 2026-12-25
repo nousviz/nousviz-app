@@ -7,10 +7,11 @@ import hashlib
 import secrets
 import logging
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..db import reset_pg_pool, get_pg_conn
 from .._env import write_and_reload as _write_and_reload, ENV_FILE
@@ -435,6 +436,7 @@ def _ensure_api_keys_table():
             )
         """)
         cur.execute("ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE")
+        cur.execute("ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ")
 
 
 def _key_caller(request: Request) -> tuple[Optional[str], bool]:
@@ -474,7 +476,7 @@ async def list_api_keys(
         cur = conn.cursor()
         cur.execute(
             """
-            SELECT id, name, key_prefix, created_at, last_used_at, user_id IS NULL
+            SELECT id, name, key_prefix, created_at, last_used_at, user_id IS NULL, expires_at
             FROM api_keys
             WHERE revoked_at IS NULL AND name NOT LIKE 'user:%%'
               AND ((user_id IS NOT NULL AND user_id::text = %s) OR (user_id IS NULL AND %s))
@@ -483,22 +485,30 @@ async def list_api_keys(
             (user_id or "", can_shared),
         )
         rows = cur.fetchall()
-    return [
-        {
+    from ..credential_expiry import api_key_max_days, effective
+    cap, now = api_key_max_days(), datetime.now(timezone.utc)
+    out = []
+    for r in rows:
+        ends = effective(r[6], r[3], cap)
+        out.append({
             "id": str(r[0]),
             "name": r[1],
             "key_prefix": r[2],
             "created_at": r[3].isoformat() if r[3] else None,
             "last_used_at": r[4].isoformat() if r[4] else None,
             "shared": bool(r[5]),
-        }
-        for r in rows
-    ]
+            "expires_at": ends.isoformat() if ends else None,
+            "expired": bool(ends and ends <= now),
+        })
+    return out
 
 
 class CreateKeyRequest(BaseModel):
     name: str
     shared: bool = False
+    expires_in_days: Optional[int] = Field(default=None, description=(
+        "30, 90 or 365; absent for a key that doesn't expire. NOUSVIZ_API_KEY_MAX_DAYS, when set, "
+        "caps it."))
 
 
 @router.post(
@@ -520,8 +530,9 @@ async def create_api_key(
 ):
     """Generate a new API key. The raw key is returned once and never stored.
     A personal key (the default) belongs to you and works for AI apps; a
-    shared key (admins only) works with the X-API-Key header. Keys don't
-    expire: revoke one to stop it."""
+    shared key (admins only) works with the X-API-Key header. A key expires
+    after the days chosen, or never, within the server's cap
+    (NOUSVIZ_API_KEY_MAX_DAYS)."""
     user_id, can_shared = _key_caller(request)
     _ensure_api_keys_table()
     name = body.name.strip()[:80]
@@ -530,6 +541,10 @@ async def create_api_key(
     shared = body.shared or user_id is None
     if shared and not can_shared:
         raise HTTPException(403, "Only admins can create shared keys.")
+    from ..credential_expiry import KEY_CHOICES, key_expires_at
+    if body.expires_in_days is not None and body.expires_in_days not in KEY_CHOICES:
+        raise HTTPException(400, "expires_in_days must be 30, 90 or 365, or left out for no expiry.")
+    expires_at = key_expires_at(body.expires_in_days)
 
     raw = f"nv_{secrets.token_urlsafe(32)}"
     prefix = raw[:10]  # "nv_" + 7 chars
@@ -538,9 +553,9 @@ async def create_api_key(
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute(
-            "INSERT INTO api_keys (name, key_prefix, key_hash, user_id) VALUES (%s, %s, %s, %s) "
+            "INSERT INTO api_keys (name, key_prefix, key_hash, user_id, expires_at) VALUES (%s, %s, %s, %s, %s) "
             "RETURNING id, created_at",
-            (name, prefix, hashed, None if shared else user_id),
+            (name, prefix, hashed, None if shared else user_id, expires_at),
         )
         row = cur.fetchone()
 
@@ -552,6 +567,7 @@ async def create_api_key(
         "key": raw,
         "created_at": row[1].isoformat() if row[1] else None,
         "shared": shared,
+        "expires_at": expires_at.isoformat() if expires_at else None,
         "message": "Copy this key now — it won't be shown again.",
     }
 

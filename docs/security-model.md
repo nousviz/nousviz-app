@@ -21,7 +21,10 @@ NousViz is multi-user only. Each user has their own email, bcrypt-hashed passwor
 
 - Generated via Settings → Security
 - SHA-256 hashed before storage; raw key shown once
-- No expiry; revocable from the UI
+- Expire after 30, 90 or 365 days, or never, as chosen when created; a
+  warning shows 7 days before. `NOUSVIZ_API_KEY_MAX_DAYS` caps every key's
+  age, counted from when it was made, including keys made before the cap
+  was set. Revocable from the UI
 - A **personal key** belongs to one person and works only for AI apps at
   `/mcp`, only while that person has AI access (see [AI apps](#ai-apps-mcp)).
 - A **shared key** (no owner) is created by an admin for integrations and
@@ -188,8 +191,9 @@ See [AI Integrations](ai-integrations.md) for setup and use.
 - Authorization codes last 5 minutes and work once. A code used twice
   revokes what the first use created.
 - Access tokens (`nva_…`) last 1 hour. Refresh tokens (`nvr_…`) rotate on
-  every use and don't expire; a refresh token used twice revokes the whole
-  connection. Only SHA-256 hashes of tokens are stored.
+  every use; a refresh token used twice revokes the whole connection. A
+  connection lasts until it is disconnected, unless
+  `NOUSVIZ_AI_CONNECTION_MAX_DAYS` caps its age. Only SHA-256 hashes of tokens are stored.
 - The consent screen needs a NousViz sign-in. Sessions use a header, not
   cookies, so another site can't approve an app for someone.
 - Personal API keys are the alternative for apps that can't sign in.
@@ -270,12 +274,14 @@ See [AI Integrations](ai-integrations.md) for setup and use.
 
 - Over plain http, tokens and API keys cross the network unencrypted. Use
   https.
-- Refresh tokens and API keys don't expire. Disconnect apps and revoke keys
-  that are no longer used.
+- AI connections don't expire unless the server caps them
+  (`NOUSVIZ_AI_CONNECTION_MAX_DAYS`), and an API key made with "Never"
+  doesn't either. Disconnect apps and revoke keys that are no longer used.
 - Text in synced data, such as emails or CRM notes, can carry instructions
   aimed at the AI (prompt injection). Inside NousViz, the most such text can
-  do is make the AI read what the person may already read, or create
-  dashboards for them. What the AI app does with its other tools is outside
+  do is make the AI read what the person may already read, or create and
+  change dashboards they may edit. Dashboards made by an AI app say
+  "Made by <app>", and a copy is kept before an AI app changes one. What the AI app does with its other tools is outside
   NousViz's control. Hide such columns with the plugin's `ai:` block.
 
 ---

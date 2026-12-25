@@ -45,6 +45,7 @@ class AiApp(BaseModel):
     scopes: list[str]
     created_at: str
     last_used_at: Optional[str] = None
+    expires_at: Optional[str] = None    # NOUSVIZ_AI_CONNECTION_MAX_DAYS after it was approved
 
 
 class AiAppsResponse(BaseModel):

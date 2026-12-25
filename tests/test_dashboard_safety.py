@@ -1,8 +1,11 @@
-"""Dashboards in the web app: deleting drops the dashboard's grants, and
-every rate limit reads the address nginx saw. No database: connections
-are faked."""
+"""Dashboards in the web app: deleting drops the dashboard's grants, a save
+can't overwrite one made since the editor opened, the AI mark survives a
+builder save, and every rate limit reads the address nginx saw.
+Connections are faked; the layout clause also runs on Postgres when one
+is reachable."""
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -40,6 +43,71 @@ def test_deleting_a_dashboard_drops_its_grants(monkeypatch):
     assert mod.delete_dashboard("old", SimpleNamespace(), None) == {"deleted": True}
     assert db.all[1] == ("DELETE FROM resource_acls WHERE resource_type = 'dashboard' AND resource_id = %s", ("old",))
 
+
+def _row():
+    return tuple(None for _ in mod.COLS)
+
+
+def test_a_save_made_since_the_editor_opened_is_not_overwritten(monkeypatch):
+    monkeypatch.setattr(mod, "_serialize", lambda d: d)
+    req = mod.DashboardCreate(name="X", base_updated_at="2026-12-25T10:00:00+00:00")
+    db = _Db(None, (1,))                      # the guarded UPDATE misses; the dashboard exists
+    monkeypatch.setattr(mod, "get_pg_conn", lambda: db)
+    with pytest.raises(HTTPException) as e:
+        mod.update_dashboard("x", req, SimpleNamespace(), None)
+    assert e.value.status_code == 409 and "save anyway" in e.value.detail
+    sql, params = db.all[0]
+    assert "AND (%s::timestamptz IS NULL OR updated_at = %s::timestamptz)" in sql
+    assert params[-2:] == ("2026-12-25T10:00:00+00:00",) * 2
+    # Gone altogether: 404, as before.
+    monkeypatch.setattr(mod, "get_pg_conn", lambda: _Db(None, None))
+    with pytest.raises(HTTPException) as e:
+        mod.update_dashboard("x", req, SimpleNamespace(), None)
+    assert e.value.status_code == 404
+    # Save anyway (no base): unguarded.
+    db = _Db(_row())
+    monkeypatch.setattr(mod, "get_pg_conn", lambda: db)
+    mod.update_dashboard("x", mod.DashboardCreate(name="X"), SimpleNamespace(), None)
+    assert db.all[0][1][-2:] == (None, None)
+
+
+def _layout_expression(monkeypatch) -> str:
+    monkeypatch.setattr(mod, "_serialize", lambda d: d)
+    db = _Db(_row())
+    monkeypatch.setattr(mod, "get_pg_conn", lambda: db)
+    mod.update_dashboard("x", mod.DashboardCreate(name="X"), SimpleNamespace(), None)
+    sql, _ = db.all[0]
+    return re.search(r"layout = (.*?),\s*sources = ", sql, re.S).group(1)
+
+
+def test_a_builder_save_keeps_the_ai_mark_date_filter_and_engine(monkeypatch):
+    expr = _layout_expression(monkeypatch)
+    assert "WHERE k IN ('ai', 'date_filter', 'db_engine')" in expr
+    try:
+        from apps.api.src.query_drivers import PostgresDriver
+        conn = PostgresDriver()._connect()
+    except Exception:
+        pytest.skip("no Postgres")
+    old = {"ai": {"app": "Claude"}, "date_filter": {"default": "7d"}, "db_engine": "clickhouse", "other": 1}
+    cur = conn.cursor()
+    try:
+        def saved(new: dict) -> dict:
+            cur.execute(f"SELECT {expr} FROM (VALUES (%s::jsonb)) AS t(layout)",
+                        (json.dumps(new), json.dumps(old)))  # in the order they appear
+            return cur.fetchone()[0]
+        # The builder sends no layout: what it doesn't edit stays, the rest goes.
+        assert saved({}) == {"ai": {"app": "Claude"}, "date_filter": {"default": "7d"}, "db_engine": "clickhouse"}
+        # A layout in the request wins for the keys it has.
+        assert saved({"date_filter": {"default": "90d"}})["date_filter"] == {"default": "90d"}
+    finally:
+        conn.close()
+
+
+def test_the_list_says_which_ai_app_made_a_dashboard():
+    src = (REPO / "apps/api/src/routes/dashboards.py").read_text()
+    assert "layout::jsonb -> 'ai' ->> 'app' AS made_by_ai" in src
+    from apps.api.src.models.dashboards import DashboardSummary
+    assert DashboardSummary(id="1", name="n", slug="s", made_by_ai="Claude").made_by_ai == "Claude"
 
 
 def test_no_rate_limit_or_log_trusts_the_first_forwarded_address():

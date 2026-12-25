@@ -203,14 +203,14 @@ class _Cur:
 
 
 def test_a_refresh_token_used_twice_at_once_gives_new_tokens_only_once():
-    cur = _Cur({"FROM ai_oauth_tokens t JOIN": ("g1", None, False, None, "client-a", ["read"], True),
+    cur = _Cur({"FROM ai_oauth_tokens t JOIN": ("g1", None, False, None, "client-a", ["read"], True, True),
                 "UPDATE ai_oauth_tokens SET revoked_at = now(), used_at": None})   # the other request won
     assert tokens.rotate_refresh_token(cur, "nvr_x", "client-a") is None
     assert not any("UPDATE ai_oauth_grants SET revoked_at" in s for s in cur.ran)   # a race, not a copy
 
 
 def test_a_refresh_token_used_again_later_ends_the_connection():
-    cur = _Cur({"FROM ai_oauth_tokens t JOIN": ("g1", "2026-12-01", False, None, "client-a", ["read"], True),
+    cur = _Cur({"FROM ai_oauth_tokens t JOIN": ("g1", "2026-12-01", False, None, "client-a", ["read"], True, True),
                 "UPDATE ai_oauth_grants SET revoked_at": ("g1",)})
     assert tokens.rotate_refresh_token(cur, "nvr_x", "client-a") is None
     assert any("UPDATE ai_oauth_grants SET revoked_at" in s for s in cur.ran)

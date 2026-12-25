@@ -27,8 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     app whose metadata is served from its maker's own site gets the maker's
     logo; one that only gives a name gets the generic MCP logo.
   - Apps that can't sign in, and servers without https, use one of your API
-    keys from Settings → Security. The same key works in every AI app, and
-    keys don't expire.
+    keys from Settings → Security. The same key works in every AI app.
   - The page tells you what can reach your server: Claude and ChatGPT
     connect from the internet and need public https. On a LAN server over
     http, coding tools on your network connect with an API key. Opening the
@@ -134,11 +133,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - `GET /api/system/resources` has a new `databases` list. The other fields
     are unchanged.
 
+- **API keys can expire.** When you create a key in Settings → Security,
+  choose 30 days, 90 days, a year or never (90 days is preselected). The
+  list shows when each key expires and warns 7 days before. A server-wide
+  cap, off unless set, limits every key (`NOUSVIZ_API_KEY_MAX_DAYS`) and
+  every AI app connection (`NOUSVIZ_AI_CONNECTION_MAX_DAYS`), counted from
+  when it was made, so it applies to existing keys and connections too.
+  Settings → AI integrations shows when each connection expires. Migration
+  `090_api_key_expiry.sql` adds `api_keys.expires_at`.
+- **Dashboards made by an AI app say so.** The dashboard page and its card
+  on Dashboards show "Made by <app>". Saving the dashboard in the builder
+  keeps the mark.
+- **The builder checks for changes made since you opened it.** If someone,
+  or an AI app, saved the dashboard in the meantime, Save says so and offers
+  Reload or Save anyway, instead of replacing their changes without a word.
+  `PUT /api/dashboards/{slug}` takes an optional `base_updated_at` and
+  answers 409 when it no longer matches.
+
 ### Fixed
 
 - **Deleting a dashboard in the web app removes its grants.** Grants are
   keyed by slug, so they were left behind and a later dashboard with the
   same slug inherited them.
+- **The dashboard list does one permission lookup, not one per dashboard,**
+  when the dashboard policy is "allow" (the default).
 - **Health shows a MySQL or ClickHouse database set up on the Connections
   page as connected.** The check asked the utility plugin's script, which
   only reads the server's `.env`, so MySQL said "not configured" while its

@@ -80,6 +80,13 @@ There are two ways to sign in:
 
 A personal API key works only for AI apps at `/mcp`, and only while its
 owner has AI access. It can't be used for the rest of the NousViz API.
+When you create it, choose how long it lasts: 30 days, 90 days, a year or
+never.
+
+A signed-in app stays connected until it is disconnected. A server can cap
+how long connections and keys last with `NOUSVIZ_AI_CONNECTION_MAX_DAYS`
+and `NOUSVIZ_API_KEY_MAX_DAYS`; the AI integrations page shows when each
+expires. After that, connect the app again or make a new key.
 
 ### Which apps can reach your server
 
@@ -165,6 +172,7 @@ Asking the AI ("add that to the Deposits dashboard") does the same.
   MySQL / ClickHouse connection.
 - Every widget's SQL is run before the dashboard is saved. If one fails,
   nothing is saved and the AI is told which widget failed, so it can fix it.
+- It shows **Made by** and the app's name, on the dashboard and its card.
 - The dashboard belongs to the person, exactly as if they had built it.
   Their role must be allowed to create dashboards, so a viewer's AI can't.
 - Who sees it: the same people as a dashboard made in the builder. While
@@ -188,7 +196,9 @@ Asking the AI ("add that to the Deposits dashboard") does the same.
   rights their role gives them.
 - If someone saves the dashboard in the builder while the AI is changing
   it, the AI's change is refused, so nobody's work is overwritten. The AI
-  reads the dashboard again and retries.
+  reads the dashboard again and retries. The other way round, the builder
+  says so when the dashboard was saved since it was opened, and offers
+  **Reload** or **Save anyway**.
 - Apps mark changing and deleting as destructive, and usually ask before
   doing it. Every change shows in **System → Logs**.
 - Before the AI deletes a dashboard, or changes or removes its widgets,

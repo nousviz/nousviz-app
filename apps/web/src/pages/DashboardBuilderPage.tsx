@@ -230,6 +230,11 @@ export default function DashboardBuilderPage() {
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // When the dashboard being edited was last saved, as loaded. Sent with
+  // the update: if someone (or an AI app) saved it since, the server
+  // answers 409 and nothing is overwritten unless the user saves anyway.
+  const [loadedUpdatedAt, setLoadedUpdatedAt] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [plugins, setPlugins] = useState<{ slug: string; display_name: string; tables: string[] }[]>([]);
 
   // Load plugin metadata for the widget picker
@@ -255,6 +260,7 @@ export default function DashboardBuilderPage() {
     apiFetch(`/api/dashboards/${slug}`)
       .then((r) => r.json())
       .then((d) => {
+        setLoadedUpdatedAt(d.updated_at ?? null);
         dispatch({
           type: "LOAD",
           state: {
@@ -278,12 +284,13 @@ export default function DashboardBuilderPage() {
       .catch((e) => console.error("Failed to load dashboard:", e));
   }, [slug]);
 
-  async function handleSave() {
+  async function handleSave(overwrite = false) {
     if (!state.name.trim()) { setSaveError("Name is required"); return; }
     if (state.widgets.length === 0) { setSaveError("Add at least one widget"); return; }
 
     setSaving(true);
     setSaveError(null);
+    setConflict(false);
 
     // v0.10.1.0: widgets carry an explicit `layout` (authoritative for the new
     // grid renderer). Derive a legacy `{row,col,width}` from layout so older
@@ -304,6 +311,7 @@ export default function DashboardBuilderPage() {
       description: state.description.trim() || null,
       widgets,
       sources,
+      ...(isEdit && !overwrite && loadedUpdatedAt ? { base_updated_at: loadedUpdatedAt } : {}),
     };
 
     try {
@@ -316,6 +324,7 @@ export default function DashboardBuilderPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: res.statusText }));
+        if (res.status === 409) setConflict(true);
         throw new Error(err.detail || "Failed to save");
       }
       const saved = await res.json();
@@ -384,7 +393,7 @@ export default function DashboardBuilderPage() {
                 separate "preview" state to flip into. The builder IS the
                 preview. */}
             <button
-              onClick={handleSave}
+              onClick={() => handleSave()}
               disabled={saving}
               className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
             >
@@ -399,6 +408,23 @@ export default function DashboardBuilderPage() {
         <div className="px-4 py-2 bg-red-500/10 border-b border-red-500/20 text-xs text-danger-foreground flex items-center gap-2">
           <AlertCircle className="w-3.5 h-3.5" />
           {saveError}
+          {conflict && (
+            <span className="ml-auto flex items-center gap-2">
+              <button
+                onClick={() => window.location.reload()}
+                className="h-6 px-2 rounded border border-border text-foreground hover:bg-secondary"
+              >
+                Reload
+              </button>
+              <button
+                onClick={() => handleSave(true)}
+                disabled={saving}
+                className="h-6 px-2 rounded border border-red-500/40 text-danger-foreground hover:bg-red-500/10 disabled:opacity-50"
+              >
+                Save anyway
+              </button>
+            </span>
+          )}
         </div>
       )}
 
