@@ -317,10 +317,9 @@ TOOLS: dict[str, Tool] = {
         Tool(
             name="nousviz_show_chart",
             title="Show a chart",
-            description=("Draws a chart of one SELECT in the chat (apps that can show charts) and returns "
-                         "its data and a link that opens it in NousViz. Always give the person the link: "
-                         "terminal apps, and apps that can't reach this server, show the chart only there. "
-                         "KPI SQL returns one row with a column named value; chart SQL returns an x column "
+            description=("Draws a chart of one SELECT in the chat, in apps that draw charts, and returns "
+                         "its data. Use it unasked for chart-shaped answers (trends, comparisons, "
+                         "breakdowns, a headline figure), not for every reply. KPI SQL returns one row with a column named value; chart SQL returns an x column "
                          "and number columns; at most 500 rows are drawn."),
             input_schema={"type": "object", "properties": {
                 "type": {"type": "string", "enum": ["kpi", "line_chart", "bar_chart", "stacked_bar_chart",
@@ -339,14 +338,18 @@ TOOLS: dict[str, Tool] = {
         Tool(
             name="nousviz_list_dashboards",
             title="List dashboards",
-            description="Dashboards this person may open in NousViz, with their links; marks the ones an AI made.",
-            input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+            description=("Dashboards this person may open in NousViz, with their links, whether they may "
+                         "edit each one, and which ones an AI made."),
+            input_schema={"type": "object", "properties": {
+                "editable_only": {"type": "boolean", "description": "Only dashboards this person may edit."},
+            }, "additionalProperties": False},
             handler=lambda r, a: _dash().list_dashboards(r, a),
         ),
         Tool(
             name="nousviz_get_dashboard",
             title="Read a dashboard",
-            description="The widgets of a dashboard: type, title, SQL and source.",
+            description=("The widgets of a dashboard, numbered: type, title, SQL and source; and whether "
+                         "this person may edit it or remove widgets."),
             input_schema={"type": "object", "properties": {"slug": {"type": "string"}},
                           "required": ["slug"], "additionalProperties": False},
             handler=lambda r, a: _dash().get_dashboard(r, a),
@@ -358,7 +361,7 @@ TOOLS: dict[str, Tool] = {
                          "widget's SQL is run once first and must work. KPI SQL returns one row with a "
                          "column named value; chart SQL returns an x column and number columns. Widgets "
                          "are placed left to right in the order given, 4 small = one row. Apps that "
-                         "draw charts show the new dashboard in the chat; give the person its link too."),
+                         "draw charts show the new dashboard in the chat; give the person its link."),
             input_schema={"type": "object", "properties": {
                 "name": {"type": "string", "maxLength": 120},
                 "description": {"type": "string", "maxLength": 500},
@@ -370,21 +373,45 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             name="nousviz_update_dashboard",
-            title="Change a dashboard an AI made",
-            description=("Renames a dashboard an AI made for this person, replaces its widgets or adds "
-                         "widgets below the others. Dashboards a person made or edited can't be changed. "
-                         "Apps that draw charts show the new or replaced widgets in the chat."),
+            title="Change a dashboard",
+            description=("Changes a dashboard this person may edit in NousViz, whoever made it: rename it, "
+                         "add widgets below the others, or change widgets by their number "
+                         "(nousviz_get_dashboard). Removing widgets or replacing all of them is for "
+                         "superadmins only; do it only when they clearly ask. Each new or changed widget's "
+                         "SQL runs once first. Apps that draw charts show those widgets in the chat; give "
+                         "the person the dashboard's link."),
             input_schema={"type": "object", "properties": {
                 "slug": {"type": "string"},
                 "name": {"type": "string", "maxLength": 120},
                 "description": {"type": "string", "maxLength": 500},
-                "widgets": {**_WIDGETS, "description": "Replaces every widget."},
                 "add_widgets": {**_WIDGETS, "description": "Added below the existing widgets."},
+                "edit_widgets": {**_WIDGETS, "items": {
+                    **_WIDGETS["items"],
+                    "properties": {"number": {"type": "integer", "minimum": 1,
+                                              "description": "The widget's number."},
+                                   **_WIDGETS["items"]["properties"]},
+                    "required": ["number", "type"]},
+                    "description": "Each replaces the widget with that number, in its place."},
+                "remove_widgets": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1,
+                                   "maxItems": 24, "description": "Superadmins only: widget numbers to remove."},
+                "widgets": {**_WIDGETS, "description": "Superadmins only: replaces every widget."},
             }, "required": ["slug"], "additionalProperties": False},
             handler=lambda r, a: _dash().update_dashboard(r, a),
             read_only=False,
             destructive=True,
             meta=_CHART_UI,
+        ),
+        Tool(
+            name="nousviz_delete_dashboard",
+            title="Delete a dashboard",
+            description=("Superadmins only: deletes a dashboard for everyone. It can't be undone. Use it "
+                         "only when the person clearly asks to delete that dashboard; confirm its name "
+                         "with them first."),
+            input_schema={"type": "object", "properties": {"slug": {"type": "string"}},
+                          "required": ["slug"], "additionalProperties": False},
+            handler=lambda r, a: _dash().delete_dashboard(r, a),
+            read_only=False,
+            destructive=True,
         ),
     ]
 }

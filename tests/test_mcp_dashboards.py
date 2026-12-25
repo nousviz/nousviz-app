@@ -106,65 +106,163 @@ def test_an_old_read_only_connection_gets_a_readable_answer():
     assert out["isError"] and "connect it again" in out["content"][0]["text"]
 
 
-def _stored(layout, owner="u1"):
+def _stored(layout, owner="u1", widgets=None):
     return {"id": "d1", "name": "Old", "slug": "old", "description": None, "layout": layout, "owner": owner,
             "updated_at": "2026-12-01",
-            "widgets": [{"type": "kpi", "config": {"custom_sql": "SELECT 1 AS value"}, "position": {"row": 0, "col": 0, "width": 1}}]}
+            "widgets": widgets or [{"type": "kpi", "config": {"custom_sql": "SELECT 1 AS value"},
+                                    "position": {"row": 0, "col": 0, "width": 1}}]}
 
 
-@pytest.mark.parametrize("layout, owner", [({}, "u1"), ({"ai": {"app": "x"}}, "someone-else")])
-def test_dashboards_a_person_made_or_owns_elsewhere_are_never_changed(monkeypatch, layout, owner):
-    monkeypatch.setattr(dash, "_load", lambda user, slug: _stored(layout, owner))
-    with pytest.raises(data.ToolError, match="only dashboards they made"):
-        dash.update_dashboard(_req(), {"slug": "old", "name": "New"})
+class _Db:
+    """Records the UPDATE / DELETE; `found` is what RETURNING gives."""
+    def __init__(self, found=("d1",)):
+        self.found, self.sql, self.params = found, None, None
+
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def cursor(self): return self
+
+    def execute(self, sql, params):
+        self.sql, self.params = sql, params
+
+    def fetchone(self):
+        return self.found
 
 
-def test_added_widgets_go_below_the_existing_ones(monkeypatch):
-    saved = {}
-    monkeypatch.setattr(dash, "_load", lambda user, slug: _stored({"ai": {"app": "Claude Code", "grant": "g0"}}))
-
-    class Cur:
-        def execute(self, sql, params):
-            saved["sql"], saved["params"] = sql, params
-
-        def fetchone(self):
-            return ("d1",)
-
-    class Conn:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def cursor(self): return Cur()
-
+@pytest.fixture
+def stored(monkeypatch):
+    """A dashboard someone made in the builder, which this person may edit."""
     from apps.api.src import db
-    monkeypatch.setattr(db, "get_pg_conn", lambda: Conn())
+    box = {"d": _stored({"db_engine": "clickhouse"}, owner="someone-else"), "db": _Db(), "can_edit": True}
+    monkeypatch.setattr(data, "scope_for", lambda r: data.Scope(
+        user=r.state.ai_principal.user, client_name=SCOPE.client_name, plugins=SCOPE.plugins,
+        connections=SCOPE.connections))
+    monkeypatch.setattr(dash, "_load", lambda user, slug: box["d"])
+    monkeypatch.setattr(dash, "_can_edit", lambda user, slug: box["can_edit"])
     monkeypatch.setattr(dash, "_sources", lambda widgets: [])
+    monkeypatch.setattr(db, "get_pg_conn", lambda: box["db"])
+    return box
+
+
+def _saved(box):
+    return json.loads(box["db"].params[2]), json.loads(box["db"].params[3])
+
+
+def test_anyone_who_may_edit_a_dashboard_adds_to_it_whoever_made_it(stored):
     out = dash.update_dashboard(_req(), {"slug": "old", "add_widgets": [{"type": "kpi", "title": "N", "sql": "SELECT 2 AS value"}]})
-    import json
-    widgets = json.loads(saved["params"][2])
-    assert out.structured["widgets"] == 2 and widgets[1]["position"] == {"row": 1, "col": 0, "width": 1}
+    widgets, layout = _saved(stored)
+    assert out.structured["widgets"] == 2 and out.structured["added"] == 1
+    assert widgets[1]["position"] == {"row": 1, "col": 0, "width": 1}
+    assert layout == {"db_engine": "clickhouse"}          # a builder dashboard gets no AI mark
+    assert "url" in out.structured and "Give the person the url" in out.text
     # The chat shows the widget just added, of the dashboard's 2.
     shown = out.structured["dashboard"]
     assert shown["total"] == 2 and [i["title"] for i in shown["items"]] == ["N"]
-    assert json.loads(saved["params"][3])["ai"]["app"] == "Claude Code"
     # Applied only if nobody saved the dashboard since it was read.
-    assert "updated_at IS NOT DISTINCT FROM" in saved["sql"] and saved["params"][-2:] == ("2026-12-01", "ai")
+    assert "updated_at IS NOT DISTINCT FROM" in stored["db"].sql and stored["db"].params[-2:] == ("d1", "2026-12-01")
 
 
-def test_an_ai_edit_never_overwrites_a_save_made_meanwhile(monkeypatch):
-    monkeypatch.setattr(dash, "_load", lambda user, slug: _stored({"ai": {"app": "Claude Code"}}))
-    monkeypatch.setattr(dash, "_sources", lambda widgets: [])
+def test_an_ai_made_dashboard_notes_the_latest_change(stored):
+    stored["d"] = _stored({"ai": {"app": "Claude Code", "grant": "g0"}})
+    dash.update_dashboard(_req(), {"slug": "old", "name": "New"})
+    assert _saved(stored)[1]["ai"]["grant"] == "g1" and stored["db"].params[0] == "New"
 
-    class Conn:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def cursor(self): return self
-        def execute(self, sql, params): pass
-        def fetchone(self): return None      # the row changed: no update
 
-    from apps.api.src import db
-    monkeypatch.setattr(db, "get_pg_conn", lambda: Conn())
+def test_people_who_may_only_open_a_dashboard_cant_change_it(stored):
+    stored["can_edit"] = False
+    with pytest.raises(data.ToolError, match="may open this dashboard but not edit it"):
+        dash.update_dashboard(_req(), {"slug": "old", "name": "New"})
+    with pytest.raises(data.ToolError, match="role can't create or edit"):
+        dash.update_dashboard(_req(role="viewer"), {"slug": "old", "name": "New"})
+    assert stored["db"].sql is None
+
+
+def test_widgets_are_changed_in_place_by_number(stored):
+    two = [{"type": "kpi", "config": {"title": "A"}, "position": {"row": 0, "col": 0, "width": 1}},
+           {"type": "table", "config": {"title": "B"}, "position": {"row": 0, "col": 1, "width": 3}}]
+    stored["d"] = _stored({}, widgets=two)
+    out = dash.update_dashboard(_req(), {"slug": "old", "edit_widgets": [
+        {"number": 2, "type": "bar_chart", "title": "Orders", "sql": "SELECT day, orders FROM o"}]})
+    widgets, _ = _saved(stored)
+    assert widgets[0] == two[0] and widgets[1]["type"] == "bar_chart"
+    assert widgets[1]["position"] == {"row": 0, "col": 1, "width": 3}      # same place and size
+    assert out.structured["edited"] == 1 and [i["title"] for i in out.structured["dashboard"]["items"]] == ["Orders"]
+    for bad in (0, 3, True, "2"):
+        with pytest.raises(data.ToolError, match="isn't a widget number"):
+            dash.update_dashboard(_req(), {"slug": "old", "edit_widgets": [{"number": bad, "type": "text", "text": "x"}]})
+
+
+def test_only_a_superadmin_removes_or_replaces_widgets(stored):
+    for args in ({"remove_widgets": [1]}, {"widgets": [{"type": "text", "text": "x"}]}):
+        for role in ("analyst", "admin"):
+            with pytest.raises(data.ToolError, match="Only a superadmin"):
+                dash.update_dashboard(_req(role=role), {"slug": "old", **args})
+    assert stored["db"].sql is None
+
+    rows = [{"type": "kpi", "config": {}, "position": {"row": r, "col": 0, "width": 1}} for r in (0, 1, 2)]
+    stored["d"] = _stored({}, widgets=rows)
+    out = dash.update_dashboard(_req(role="superadmin"), {"slug": "old", "remove_widgets": [2]})
+    widgets, _ = _saved(stored)
+    assert out["removed"] == 1 and out["widgets"] == 2
+    assert [w["position"]["row"] for w in widgets] == [0, 1]          # the empty row closes up
+    with pytest.raises(data.ToolError, match="listed twice"):
+        dash.update_dashboard(_req(role="superadmin"), {"slug": "old", "remove_widgets": [1, 1]})
+    with pytest.raises(data.ToolError, match="both edited and removed"):
+        dash.update_dashboard(_req(role="superadmin"), {"slug": "old", "remove_widgets": [1],
+                                                        "edit_widgets": [{"number": 1, "type": "text", "text": "x"}]})
+    with pytest.raises(data.ToolError, match="alone"):
+        dash.update_dashboard(_req(role="superadmin"), {"slug": "old", "widgets": [{"type": "text", "text": "x"}],
+                                                        "add_widgets": [{"type": "text", "text": "y"}]})
+
+
+def test_only_a_superadmin_deletes_a_dashboard(stored):
+    for role in ("analyst", "admin"):
+        with pytest.raises(data.ToolError, match="Only a superadmin can delete a dashboard"):
+            dash.delete_dashboard(_req(role=role), {"slug": "old"})
+    with pytest.raises(data.ToolError, match="connect it again"):
+        dash.delete_dashboard(_req(scopes=("read",), role="superadmin"), {"slug": "old"})
+    assert stored["db"].sql is None
+    assert dash.delete_dashboard(_req(role="superadmin"), {"slug": "old"}) == {"deleted": "old", "name": "Old", "widgets": 1}
+    assert stored["db"].sql.startswith("DELETE FROM user_dashboards WHERE id = %s::uuid") and stored["db"].params == ("d1",)
+    stored["db"].found = None
+    with pytest.raises(data.ToolError, match="deleted meanwhile"):
+        dash.delete_dashboard(_req(role="superadmin"), {"slug": "old"})
+
+
+def test_an_ai_edit_never_overwrites_a_save_made_meanwhile(stored):
+    stored["db"].found = None      # the row changed: no update
     with pytest.raises(data.ToolError, match="changed while"):
         dash.update_dashboard(_req(), {"slug": "old", "name": "New"})
+
+
+def test_reading_a_dashboard_numbers_its_widgets_and_says_what_this_person_may_do(stored):
+    out = dash.get_dashboard(_req(), {"slug": "old"})
+    assert out["widgets"][0]["number"] == 1 and out["can_edit"] is True and out["can_remove"] is False
+    assert dash.get_dashboard(_req(role="superadmin"), {"slug": "old"})["can_remove"] is True
+    stored["can_edit"] = False
+    assert dash.get_dashboard(_req(role="superadmin"), {"slug": "old"})["can_edit"] is False
+
+
+def test_the_list_says_which_dashboards_this_person_may_edit(monkeypatch):
+    from apps.api.src.rbac import resource_acls
+    rows = [("i1", "Mine", "mine", None, 1, {}, "u1", None), ("i2", "Shared", "shared", None, 2, {}, "u9", None),
+            ("i3", "Other", "other", None, 3, {}, "u9", None)]
+    asked = []
+
+    def fake_rows(sql, params):
+        asked.append(sql)
+        return [("shared",)] if "dashboards.write" in sql else rows
+    monkeypatch.setattr(dash, "_rows", fake_rows)
+    monkeypatch.setattr(resource_acls, "get_default_policy", lambda t: "allow")
+    listed = dash.list_dashboards(_req(), {})["dashboards"]
+    assert [d["can_edit"] for d in listed] == [True, True, True] and len(asked) == 1
+    # Open by default for reading, but only the owner and grants may edit.
+    monkeypatch.setattr(resource_acls, "get_default_policy", lambda t: "deny")
+    listed = dash.list_dashboards(_req(), {"editable_only": True})["dashboards"]
+    assert [d["slug"] for d in listed] == ["mine", "shared"]
+    # An app without the dashboards scope, or a viewer, edits nothing.
+    assert dash.list_dashboards(_req(scopes=("read",)), {"editable_only": True})["dashboards"] == []
+    assert not any(d["can_edit"] for d in dash.list_dashboards(_req(role="viewer"), {})["dashboards"])
 
 
 def test_the_dashboard_list_is_filtered_in_one_query(monkeypatch):

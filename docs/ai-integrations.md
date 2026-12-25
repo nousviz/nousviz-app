@@ -115,44 +115,48 @@ read until they reconnect.
 | `nousviz_describe_table` | Columns and types, the plugin's notes on how to read the table (rows to leave out, freshness), and a few sample rows. |
 | `nousviz_query` | One SELECT on plugin data or on a MySQL / ClickHouse connection. 100 rows by default, 1,000 at most. |
 | `nousviz_compare` | Metrics between two date ranges, in total or per group, with the change and % change, in one query on any engine. |
-| `nousviz_list_dashboards` | The dashboards the person may open, with links, marking the ones an AI made. |
-| `nousviz_get_dashboard` | One dashboard's widgets: type, title, SQL and source. |
+| `nousviz_list_dashboards` | The dashboards the person may open, with links, whether they may edit each, and which an AI made. |
+| `nousviz_get_dashboard` | One dashboard's widgets, numbered: type, title, SQL and source. |
 | `nousviz_create_dashboard` | Saves a new dashboard for the person and returns its link. Apps that draw charts show it in the chat. |
-| `nousviz_update_dashboard` | Renames, rewrites or adds widgets to a dashboard an AI made. |
-| `nousviz_show_chart` | Shows one KPI, line, bar or stacked bar chart or table in the chat, with a link that opens it in NousViz. Saves no dashboard. |
+| `nousviz_update_dashboard` | Renames a dashboard the person may edit, adds widgets or changes them. Removing widgets: superadmins only. |
+| `nousviz_delete_dashboard` | Deletes a dashboard. Superadmins only. |
+| `nousviz_show_chart` | Shows one KPI, line, bar or stacked bar chart or table in the chat, in apps that draw charts. Saves no dashboard. |
 
 ### Charts in chat
 
-Ask for a chart ("chart paid revenue per day this month") and the AI calls
-`nousviz_show_chart`.
+Apps say when they connect whether they can draw charts, and NousViz tells
+the AI what to do in each case.
 
-- **Apps that draw charts** show it in the conversation: Claude on the web
-  and desktop, ChatGPT, VS Code with Copilot, Microsoft 365 Copilot, Goose
-  and other apps that support MCP Apps. The chart has a table view, a hover
-  readout, **Open in NousViz**, and **Save to a dashboard** where the app
-  lets it call NousViz.
+- **Apps that draw charts** (Claude on the web and desktop, ChatGPT, VS Code
+  with Copilot, Microsoft 365 Copilot, Goose and other apps that support MCP
+  Apps): the AI shows a chart **without being asked** whenever the answer is
+  chart-shaped. Examples: new players or deposits per day, this month
+  against last, a breakdown by country, a headline figure. It doesn't chart
+  lookups, single facts, or every reply. Asking ("chart revenue per week")
+  works too. The chart has a table view, a hover readout and **Save to a
+  dashboard**.
 - **Dashboards too.** When the AI creates a dashboard, or replaces or adds
   widgets, apps that draw charts show it in the chat at once: KPIs side by
-  side, then each chart and table, with **Open in NousViz**. Nobody needs
-  to ask for a chart. Other apps get the dashboard's link.
-- **Every other app** gets the data as text and a link to the chart in
-  NousViz, such as `https://nousviz.example.com/charts/aB3dE5gH7jK`. This
-  covers terminal tools (Claude Code, Codex, Gemini CLI) and automation
-  tools (n8n, Zapier).
+  side, then each chart and table, with **Open in NousViz**.
+- **Every other app** (Claude Code, Codex, Gemini CLI, n8n, Zapier): the AI
+  answers in words, with a short table where it helps, and draws nothing.
 - **A server on a LAN**, such as a NUC, can't be reached by cloud apps, so
-  they can't draw its charts. Coding tools on the same network still connect
-  and give the link, which opens the chart in NousViz.
+  they can't draw its charts. Apps on the same network, such as VS Code,
+  still can.
 
-Chart links:
+**Links.** Only dashboards have a page in NousViz, so the AI gives a link
+only when it creates or changes a dashboard. A chart in chat has no link and
+no **Open in NousViz** button, and nothing of it is saved.
 
-- open only for the person the chart was made for, and only while they are
-  signed in to NousViz;
-- run the SQL again when opened, with that person's current data and
-  permissions. The link stores what to draw, never the data;
-- last 90 days.
+**Save to a dashboard** on a chart asks where:
 
-To keep a chart, save it to a dashboard: with the button, or by asking the
-AI.
+- **A new dashboard**: type a name (the chart's title to start with), then
+  Create;
+- **An existing dashboard**: pick one from the dashboards the person may
+  edit, then Add. The chart goes below the dashboard's other widgets.
+
+The chat then says where it was saved, with a link to that dashboard.
+Asking the AI ("add that to the Deposits dashboard") does the same.
 
 ### Dashboards made by AI
 
@@ -163,13 +167,30 @@ AI.
   nothing is saved and the AI is told which widget failed, so it can fix it.
 - The dashboard belongs to the person, exactly as if they had built it.
   Their role must be allowed to create dashboards, so a viewer's AI can't.
-- An AI can change only dashboards that an AI made for the same person. It
-  can't change a dashboard a person made, and it can't change an AI-made one
-  once someone has saved it in the dashboard builder.
-- AI apps can't delete dashboards.
+- Who sees it: the same people as a dashboard made in the builder. While
+  the default policy for dashboards is `allow` (the default, shown on a
+  dashboard's **Access** tab), everyone whose role can view dashboards sees
+  it in **Dashboards**. Under `deny`, only the person and those it's shared
+  with.
 - Widgets run with the permissions of **whoever opens the dashboard**,
   like any other dashboard. A dashboard an AI made shows other people only
   data they could already see.
+
+### Changing and deleting dashboards through AI
+
+| Who | Can ask the AI to |
+|-----|-------------------|
+| Anyone whose role can create dashboards (analyst, admin, superadmin) | Create dashboards; rename, add widgets to or change widgets of any dashboard they may edit in NousViz, whoever made it |
+| Superadmins only | Also remove widgets, replace all of a dashboard's widgets, or delete a dashboard |
+| Viewers | Nothing: they can only read |
+
+- These rules are for AI apps only. In the web app, everyone keeps the
+  rights their role gives them.
+- If someone saves the dashboard in the builder while the AI is changing
+  it, the AI's change is refused, so nobody's work is overwritten. The AI
+  reads the dashboard again and retries.
+- Apps mark changing and deleting as destructive, and usually ask before
+  doing it. Every change shows in **System → Logs**.
 
 ### What an AI app can't do
 
@@ -205,9 +226,8 @@ Every tool call is written to **System → Logs**. Choose the source **ai**.
 | Rows per comparison | 20 groups by default, 200 at most |
 | Query time | 30 seconds |
 | Result size | About 60,000 characters. Text over 500 characters in a cell is cut, with a note saying what was left out |
-| Widgets per AI dashboard | 24 |
+| Widgets per dashboard, when the AI adds them | 24 |
 | Rows per chart in chat | 500 drawn; the AI reads the first 30 |
-| Chart links | 90 days |
 
 ---
 
@@ -223,9 +243,9 @@ use it** until a superadmin turns AI on for them.
 | `NOUSVIZ_MCP_CALLS_PER_MINUTE` | `60` | Tool calls each connected app may make per minute. |
 | `NOUSVIZ_MCP_CONCURRENT_QUERIES` | `3` | AI queries one person's apps may run at the same time. |
 
-Migrations `089_ai_charts.sql` (chart links) and `090_ai_limits.sql`
-(limits shared by all API workers) run with the others
-(`scripts/update.sh`). Until 090 runs, each worker counts limits on its own.
+Migration `089_ai_limits.sql` (limits shared by all API workers) runs with
+the others (`scripts/update.sh`). Until it runs, each worker counts limits
+on its own.
 
 The nginx configs in `infra/` limit requests per address to `/mcp` and the
 OAuth endpoints. After an update, copy the config to nginx again (see the
@@ -281,8 +301,9 @@ Encrypt for servers with a public domain (`scripts/ssl-setup.sh`).
 | *"The table function url() isn't accepted"* (or `file()`, `remote()`, `s3()`…) | ClickHouse SQL may read only the connection's tables. Table functions that reach other servers or files are refused. |
 | *"SETTINGS clauses aren't accepted"* | NousViz sets the row and time limits on ClickHouse queries; a query can't change them. |
 | HTTP 429 from `/mcp` | Too many failed sign-ins from the address, or too many requests per second. Wait a minute. |
-| A chart comes with *"No link this time"* | The chart link couldn't be saved; migration `089_ai_charts.sql` hasn't run. The chart still shows in apps that draw charts. Run the migrations (`scripts/update.sh` does). |
-| A chart link says *"Chart not found"* | The link was made for someone else, or is over 90 days old. Ask the AI for the chart again. |
+| *"Only a superadmin can remove widgets"* (or *delete a dashboard*) | Removing widgets and deleting dashboards through AI is for superadmins. Do it in NousViz itself. |
+| *"may open this dashboard but not edit it"* | The person can see the dashboard but has no edit rights on it. Ask its owner or an admin to share it with edit rights. |
+| Charts never show, even in VS Code or Claude Desktop | The app didn't say it can draw charts when it connected, so the AI was told to answer in words. Update the app, then remove and add NousViz again. |
 | Plugin data fails with *"…needs to apply migration 088_ai_query_role.sql"* | The `nousviz_ai` role doesn't exist yet. See [Server setup](#server-setup). |
 
 For how this is secured, see [Security Model → AI apps](security-model.md#ai-apps-mcp).

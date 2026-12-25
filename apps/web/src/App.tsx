@@ -51,7 +51,6 @@ import InstallPluginPage from "./pages/InstallPluginPage";
 import OAuthAuthorizePage from "./pages/OAuthAuthorizePage";
 import DashboardManagerPage from "./pages/DashboardManagerPage";
 import DashboardViewPage from "./pages/DashboardViewPage";
-import ChartViewPage from "./pages/ChartViewPage";
 import DashboardBuilderPage from "./pages/DashboardBuilderPage";
 
 // Apply saved instance name to document.title on load
@@ -160,7 +159,6 @@ export default function App() {
           <Route path="dashboards/new" element={<DashboardBuilderPage />} />
           <Route path="dashboards/edit/:slug" element={<DashboardBuilderPage />} />
           <Route path="dashboards/:slug" element={<DashboardViewPage />} />
-          <Route path="charts/:id" element={<ChartViewPage />} />
           <Route path="docs" element={<DocsPage />} />
           <Route path="docs/:slug" element={<DocsPage />} />
         </Route>

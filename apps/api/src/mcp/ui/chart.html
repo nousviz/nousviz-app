@@ -77,6 +77,9 @@
   .scroll { max-height: 360px; overflow: auto; }
   .note { color: var(--ink-2); font-size: 12px; margin-top: 8px; }
   .status { font-size: 12px; margin-top: 8px; color: var(--ink-2); }
+  .saver { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+  .saver input, .saver select { font: inherit; font-size: 12px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--ring); border-radius: 6px; padding: 3px 8px; min-width: 200px; max-width: 100%; }
   .status.err { color: var(--error); }
   .status a { color: inherit; }
   .url { word-break: break-all; color: var(--ink-2); font-size: 11px; margin-top: 6px; user-select: all; }
@@ -92,6 +95,9 @@
   var CHARTS = { line_chart: 1, bar_chart: 1, stacked_bar_chart: 1 };
   var app = document.getElementById("app");
   var state = null, dash = null, hostCaps = {}, showTable = false, lastWidth = 0;
+  // "Save to a dashboard": its step, and the last message shown, kept
+  // across redraws (a resize redraws the chart).
+  var saver = null, lastStatus = null;
 
   // ── JSON-RPC with the host ────────────────────────────────────────────
   var pending = {}, nextId = 1;
@@ -208,7 +214,7 @@
       message(t ? t.text : "No chart data.", !!(res && res.isError));
       return;
     }
-    state = sc;
+    state = sc; saver = null; lastStatus = null;
     showTable = sc.type === "table";
     render();
   }
@@ -230,14 +236,11 @@
       bTable.onclick = function () { showTable = true; render(); };
       tools.appendChild(bChart); tools.appendChild(bTable);
     }
-    if (s.url) {
-      var bOpen = el("button", { type: "button" }, "Open in NousViz");
-      bOpen.onclick = function () { openLink(s.url); };
-      tools.appendChild(bOpen);
-    }
+    // A chart in chat has no page of its own in NousViz, so no Open
+    // button: saving it to a dashboard gives it one.
     if (s.widget && hostCaps.serverTools) {
-      var bSave = el("button", { type: "button" }, "Save to a dashboard");
-      bSave.onclick = function () { save(bSave); };
+      var bSave = el("button", { type: "button", "aria-expanded": String(!!saver) }, "Save to a dashboard");
+      bSave.onclick = function () { saver = saver ? null : { step: "choose" }; lastStatus = null; render(); };
       tools.appendChild(bSave);
     }
     head.appendChild(tools);
@@ -249,7 +252,9 @@
     else if (showTable || !CHARTS[s.type]) drawTable(view);
     else drawChart(view);
     if (s.note) app.appendChild(el("div", { class: "note" }, s.note));
+    if (saver) app.appendChild(drawSaver());
     app.appendChild(el("div", { class: "status", id: "status", role: "status" }));
+    if (lastStatus) status(lastStatus.text, lastStatus.isError, lastStatus.url);
     report();
   }
 
@@ -505,6 +510,7 @@
 
   // ── Actions ───────────────────────────────────────────────────────────
   function status(text, isError, url) {
+    lastStatus = { text: text, isError: isError, url: url };
     var box = document.getElementById("status");
     if (!box) return;
     box.textContent = text;
@@ -525,22 +531,109 @@
     });
   }
 
-  function save(button) {
+  // ── Save to a dashboard: a new one, or one this person may edit ──────
+  function savedWidget() {
     var s = state, widget = {};
     for (var k in s.widget) widget[k] = s.widget[k];
     widget.width = s.type === "kpi" ? "small" : s.type === "table" ? "full" : "half";
-    button.disabled = true;
-    status("Saving…");
-    request("tools/call", { name: "nousviz_create_dashboard", arguments: { name: s.title || "Chart", widgets: [widget] } })
+    return widget;
+  }
+  function button(label, onclick) {
+    var b = el("button", { type: "button" }, label);
+    b.onclick = onclick;
+    return b;
+  }
+  function step(next) { saver = next; render(); }
+  function errorText(r, fallback) {
+    var t = r && r.content && r.content[0] && r.content[0].text;
+    return t || fallback;
+  }
+  function resultOf(r) {
+    if (r && r.structuredContent) return r.structuredContent;
+    try { return JSON.parse(errorText(r, "{}")); } catch (e) { return {}; }
+  }
+
+  function drawSaver() {
+    var box = el("div", { class: "saver" });
+    var cancel = button("Cancel", function () { step(null); });
+    if (saver.step === "choose") {
+      box.appendChild(el("span", {}, "Save this chart to"));
+      box.appendChild(button("A new dashboard", function () { step({ step: "new", name: state.title || "Chart" }); }));
+      box.appendChild(button("An existing dashboard", loadDashboards));
+      box.appendChild(cancel);
+    } else if (saver.step === "new") {
+      var input = el("input", { type: "text", maxlength: "120", "aria-label": "Dashboard name" });
+      input.value = saver.name;
+      input.oninput = function () { saver.name = input.value; };
+      input.onkeydown = function (e) { if (e.key === "Enter") createDashboard(); };
+      box.appendChild(el("span", {}, "Name"));
+      box.appendChild(input);
+      box.appendChild(button("Create", createDashboard));
+      box.appendChild(button("Back", function () { step({ step: "choose" }); }));
+    } else if (saver.step === "pick") {
+      if (!saver.list.length) {
+        box.appendChild(el("span", {}, "There are no dashboards you can edit."));
+        box.appendChild(button("A new dashboard", function () { step({ step: "new", name: state.title || "Chart" }); }));
+        box.appendChild(cancel);
+      } else {
+        var select = el("select", { "aria-label": "Dashboard" });
+        saver.list.forEach(function (d) {
+          var o = el("option", { value: d.slug }, d.name + " · " + d.widgets + (d.widgets === 1 ? " widget" : " widgets"));
+          if (d.slug === saver.slug) o.selected = true;
+          select.appendChild(o);
+        });
+        select.onchange = function () { saver.slug = select.value; };
+        box.appendChild(el("span", {}, "Add to"));
+        box.appendChild(select);
+        box.appendChild(button("Add", addToDashboard));
+        box.appendChild(button("Back", function () { step({ step: "choose" }); }));
+      }
+    } else {
+      box.appendChild(el("span", {}, saver.message || "Working…"));
+    }
+    return box;
+  }
+
+  function createDashboard() {
+    var name = (saver.name || "").trim();
+    if (!name) { status("Give the dashboard a name.", true); return; }
+    lastStatus = null;
+    step({ step: "busy", message: "Creating “" + name + "”…" });
+    request("tools/call", { name: "nousviz_create_dashboard", arguments: { name: name, widgets: [savedWidget()] } })
       .then(function (r) {
-        if (!r || r.isError) {
-          var t = r && r.content && r.content[0] && r.content[0].text;
-          status(t || "The dashboard couldn't be saved.", true); button.disabled = false; return;
-        }
-        var sc = r.structuredContent || {};
-        status("Saved as the dashboard “" + (sc.name || s.title) + "”.", false, sc.url);
+        if (!r || r.isError) { saver = { step: "new", name: name }; render(); status(errorText(r, "The dashboard couldn't be created."), true); return; }
+        var sc = resultOf(r);
+        saver = null; render();
+        status("Saved to the new dashboard “" + (sc.name || name) + "”.", false, sc.url);
       })
-      .catch(function (e) { status(e.message || "The dashboard couldn't be saved.", true); button.disabled = false; });
+      .catch(function (e) { saver = { step: "new", name: name }; render(); status(e.message || "The dashboard couldn't be created.", true); });
+  }
+
+  function loadDashboards() {
+    lastStatus = null;
+    step({ step: "busy", message: "Loading the dashboards you can edit…" });
+    request("tools/call", { name: "nousviz_list_dashboards", arguments: { editable_only: true } })
+      .then(function (r) {
+        if (!r || r.isError) { saver = { step: "choose" }; render(); status(errorText(r, "The dashboards couldn't be loaded."), true); return; }
+        var list = (resultOf(r).dashboards || []).filter(function (d) { return d && d.slug; });
+        step({ step: "pick", list: list, slug: list.length ? list[0].slug : null });
+      })
+      .catch(function (e) { saver = { step: "choose" }; render(); status(e.message || "The dashboards couldn't be loaded.", true); });
+  }
+
+  function addToDashboard() {
+    var pick = saver, chosen = pick.list.filter(function (d) { return d.slug === pick.slug; })[0];
+    if (!chosen) return;
+    lastStatus = null;
+    step({ step: "busy", message: "Adding to “" + chosen.name + "”…" });
+    request("tools/call", { name: "nousviz_update_dashboard", arguments: { slug: chosen.slug, add_widgets: [savedWidget()] } })
+      .then(function (r) {
+        if (!r || r.isError) { saver = pick; render(); status(errorText(r, "The chart couldn't be added."), true); return; }
+        var sc = resultOf(r);
+        saver = null; render();
+        status("Added to “" + (sc.name || chosen.name) + "”.", false, sc.url || chosen.url);
+      })
+      .catch(function (e) { saver = pick; render(); status(e.message || "The chart couldn't be added.", true); });
   }
 
   // ── Size ──────────────────────────────────────────────────────────────

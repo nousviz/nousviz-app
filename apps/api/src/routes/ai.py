@@ -14,7 +14,6 @@ Settings → Security (routes/settings.py).
 from __future__ import annotations
 
 import ipaddress
-import json
 import logging
 import urllib.parse
 from typing import Optional
@@ -27,7 +26,7 @@ from ..ai.oauth import OAuthError, RedirectableError
 from ..db import dict_cursor, get_pg_conn
 from ..models._errors import ErrorDetail, RBACErrorDetail
 from ..models.ai import (
-    AiApp, AiAppsResponse, AiChartResponse, AiChoice, AiConnectResponse, AiConnectionRef, AiConsentRequest,
+    AiApp, AiAppsResponse, AiChoice, AiConnectResponse, AiConnectionRef, AiConsentRequest,
     AiConsentResponse, AiConsentResult, AiPick, AiPluginRef, AiReachability, AiRevokeResponse,
     AiUserSettings, AiUserSettingsRequest,
 )
@@ -46,7 +45,6 @@ register_route("GET", "/api/ai/oauth/authorize", "users.read_self")
 register_route("POST", "/api/ai/oauth/authorize", "users.read_self")
 register_route("GET", "/api/ai/users/{user_id}", "mcp.manage")
 register_route("PUT", "/api/ai/users/{user_id}", "mcp.manage")
-register_route("GET", "/api/ai/charts/{chart_id}", "users.read_self")
 
 _AUTH_ERRORS = {
     401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
@@ -138,34 +136,6 @@ def _record(action: str, detail: dict, actor: Optional[str] = None) -> None:
         log_job_event("info", message, {"action": action, **detail}, source="ai", actor_user_id=actor)
     except Exception:  # noqa: BLE001 — the audit trail is best-effort here
         logger.warning("ai: activity record failed", exc_info=True)
-
-
-# ── Charts AI apps showed (links from nousviz_show_chart) ───────────────
-
-@router.get("/charts/{chart_id}", operation_id="ai.charts.get", response_model=AiChartResponse,
-            response_model_exclude_none=True,
-            summary="A chart an AI app showed you, to open in NousViz",
-            responses={**_AUTH_ERRORS, 404: {"model": ErrorDetail, "description": "No such chart."}})
-def get_chart(chart_id: str, request: Request, _: None = Depends(requires("users.read_self"))):
-    """What to draw for a chart link. Only the person the chart was made
-    for may open it; anyone else gets 404, as for a chart that doesn't
-    exist. The page runs the SQL through /api/query as the viewer."""
-    user = get_me(request)
-    if len(chart_id) > 64:
-        raise HTTPException(404, "No such chart.")
-    with get_pg_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT spec, client_name, created_at FROM ai_charts WHERE id = %s AND user_id = %s::uuid",
-                    (chart_id, str(user["id"])))
-        row = cur.fetchone()
-    if not row:
-        raise HTTPException(404, "No such chart. Chart links open only for the person they were made for, "
-                                 "for 90 days.")
-    spec = row[0] if isinstance(row[0], dict) else json.loads(row[0] or "{}")
-    return AiChartResponse(id=chart_id, title=spec.get("title") or "Chart", type=spec.get("type") or "table",
-                           sql=spec.get("sql") or "", connection_id=spec.get("connection_id"),
-                           db_engine=spec.get("db_engine"), x=spec.get("x"), y=spec.get("y"),
-                           format=spec.get("format"), client_name=row[1], created_at=_iso(row[2]))
 
 
 # ── Settings → AI integrations ───────────────────────────────────────────

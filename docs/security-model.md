@@ -202,8 +202,12 @@ See [AI Integrations](ai-integrations.md) for setup and use.
 - Every request re-reads the person's row: access taken away, a
   deactivated account or a disconnected app stops working on the next call.
 - Scopes: `read` (data tools) and `dashboards` (create dashboards, and
-  change only the ones an AI made for the same person). Writes also need
-  the person's role to allow them. There is no delete.
+  change the ones the person may edit). Writes also need the person's role
+  to allow dashboards, and edits the same rights on that dashboard as the
+  builder's save (`dashboards.write` on it). Removing widgets and deleting
+  dashboards through AI is for superadmins only; the web app's rules are
+  unchanged. A change is applied only if nobody saved the dashboard since
+  the AI read it.
 
 **Data**
 
@@ -228,13 +232,9 @@ See [AI Integrations](ai-integrations.md) for setup and use.
   self-contained file. It loads no outside scripts, styles or fonts, and
   writes data into the page only as text, never as HTML. The app runs it in
   its own sandbox.
-- A chart link (`/charts/<id>`) has a random 11-character id. The
-  `ai_charts` table stores what to draw (type, title, SQL, connection),
-  never result rows. Only the person the chart was made for can open the
-  link; for anyone else it doesn't exist (404). Opening it runs the SQL
-  again through `/api/query` as that person, so it shows only what they
-  may see now. Links are deleted after 90 days.
-- The sandbox refuses `ai_charts`, like NousViz's other own tables.
+- A chart in chat is not saved and has no link. Its **Save to a
+  dashboard** button calls the same dashboard tools, under the same rules,
+  and lists only dashboards the person may edit.
 
 **Abuse and audit**
 
@@ -251,7 +251,7 @@ See [AI Integrations](ai-integrations.md) for setup and use.
 - The app metadata fetch (client ID metadata documents) connects to the
   public address it checked, so a second DNS answer can't point it at
   the server's own network.
-- Expired tokens, old chart links and limit counters are deleted daily
+- Expired tokens and old limit counters are deleted daily
   by the retention worker.
 - Browser requests whose `Origin` is neither NousViz's own address nor in
   `CORS_ORIGINS` are refused (DNS rebinding).

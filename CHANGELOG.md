@@ -83,21 +83,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     access.
   - Deploy: run migration `088_ai_query_role.sql` as the postgres
     superuser (`scripts/update.sh` does), then restart the API.
-- **AI apps can build dashboards.** Four new MCP tools:
+- **AI apps can build dashboards.** Five new MCP tools:
   - `nousviz_create_dashboard`: a dashboard of KPIs, line / bar / stacked
     bar charts, tables, headings and text, laid out on the dashboard grid.
     Each widget can read plugin data or a picked MySQL / ClickHouse
     connection. Every widget's SQL is run before anything is saved, and an
     error names the widget, so the AI can fix it. It returns the link.
-  - `nousviz_update_dashboard`: renames, rewrites or adds widgets to a
-    dashboard the same person's AI made. It never touches a dashboard a
-    person made, nor one an AI made once someone saves it in the dashboard
-    builder.
+  - `nousviz_update_dashboard`: renames a dashboard, adds widgets or
+    changes widgets by number, on any dashboard the person may edit in
+    NousViz, whoever made it. A change made while someone saves the same
+    dashboard in the builder is refused, so neither overwrites the other.
+  - Removing widgets, replacing all of them, and `nousviz_delete_dashboard`
+    are for superadmins only. The web app's own rules are unchanged.
   - `nousviz_list_dashboards` and `nousviz_get_dashboard`: the dashboards
-    the person may open, and one dashboard's widgets with their SQL.
+    the person may open, which of them they may edit, and one dashboard's
+    numbered widgets with their SQL.
   - The dashboard belongs to the person, as if they had built it, and their
-    role must be allowed to create dashboards. AI apps can't delete
-    dashboards.
+    role must be allowed to create dashboards. Others see it as they see
+    any dashboard.
   - The consent screen says when the app will be able to create dashboards.
     A new `dashboards` sign-in scope allows it, and API keys have it. Apps
     connected before this change only read until they connect again.
@@ -106,18 +109,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   ClickHouse connection.
   - Apps that support MCP Apps (Claude, ChatGPT, VS Code and others) draw it
     in the conversation, in light or dark. It has a table view, a hover
-    readout, Open in NousViz, and Save to a dashboard.
-  - Every call also returns the data as text and a link, `/charts/<id>`,
-    that opens the chart in NousViz. This is how terminal tools such as
-    Claude Code show it, and how a server on a LAN is reached, since cloud
-    apps can't reach it to draw the chart.
-  - The link opens only for the person it was made for. It reruns the SQL
-    with their current data and permissions, and lasts 90 days.
+    readout, and Save to a dashboard, which asks for a new dashboard's name
+    or lists the existing dashboards the person may edit.
+  - In those apps the AI charts chart-shaped answers (trends, comparisons,
+    breakdowns, headline figures) without being asked, but not every reply.
+    Other apps, such as Claude Code, get answers in words only.
+  - Only dashboards have a page in NousViz, so the AI gives a link only
+    when it creates or changes one. A chart in chat is not saved and has no
+    link.
   - Dashboards show in the chat too: when the AI creates a dashboard, or
     replaces or adds widgets, apps that draw charts show its KPIs, charts
     and tables at once, with Open in NousViz. The AI's own answer stays
     short; the data goes only to the app.
-  - Deploy: migration `089_ai_charts.sql`.
 
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
@@ -364,7 +367,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   once (`NOUSVIZ_MCP_CONCURRENT_QUERIES`). Failed sign-ins are limited per
   address, app registrations to 20 a day per address, and the nginx
   configs limit requests per address to `/mcp` and the OAuth endpoints.
-  Deploy: migration `090_ai_limits.sql`, and copy the nginx config again.
+  Deploy: migration `089_ai_limits.sql`, and copy the nginx config again.
 - **Sign-in tokens can't be used twice at once.** A refresh token or
   sign-in code used by two requests at the same moment now succeeds once.
 - **The app metadata fetch can't be pointed at the server's network** by
@@ -373,11 +376,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   dropped the X-Frame-Options and CSP headers on every page, because the
   index.html block set its own headers. Embed pages stay frameable. The
   HTTPS config's HSTS header now reaches the pages too.
-- **AI dashboards:** an AI edit no longer overwrites a save made in the
-  builder at the same moment, and people given a dashboard by an explicit
-  grant now see it from AI apps too (the check used the dashboard's id
-  where grants use its slug). Listing dashboards is one query.
-- Old AI tokens, chart links and limit counters are deleted daily by the
+- **AI dashboards:** people given a dashboard by an explicit grant now see
+  it from AI apps too (the check used the dashboard's id where grants use
+  its slug). Listing dashboards is one query.
+- Old AI tokens and limit counters are deleted daily by the
   retention worker. `/mcp` and the OAuth endpoints are public at their
   exact paths only.
 - **SQL typed in NousViz can no longer read the database's statistics.**

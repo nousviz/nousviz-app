@@ -388,9 +388,11 @@ def test_notifications_get_no_reply_and_unknown_methods_an_error():
 
 def test_tools_are_read_only_and_described():
     out = server.handle_message(_req(), {"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
-    writes = {"nousviz_create_dashboard", "nousviz_update_dashboard"}   # the only writes
+    writes = {"nousviz_create_dashboard", "nousviz_update_dashboard", "nousviz_delete_dashboard"}  # the only writes
     for tool in out["result"]["tools"]:
         assert tool["annotations"]["readOnlyHint"] is (tool["name"] not in writes)
+        if tool["name"] in ("nousviz_update_dashboard", "nousviz_delete_dashboard"):
+            assert tool["annotations"]["destructiveHint"] is True
         assert tool["inputSchema"]["type"] == "object" and tool["description"]
 
 

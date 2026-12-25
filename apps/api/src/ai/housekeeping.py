@@ -8,7 +8,6 @@ the token table would otherwise gain about 48 rows a day per connected app.
 * refresh tokens: 90 days after they were replaced or revoked. They are
   kept that long so a copied one used again still ends its connection;
 * sign-in codes, and registered apps never used for 30 days (oauth.cleanup);
-* chart links: after 90 days;
 * limit counters: windows over 2 days old, running-query rows over an hour.
 """
 from __future__ import annotations
@@ -20,7 +19,6 @@ logger = logging.getLogger("nousviz.ai.housekeeping")
 STEPS: list[tuple[str, str]] = [
     ("access_tokens", "DELETE FROM ai_oauth_tokens WHERE kind = 'access' AND expires_at < now() - interval '1 day'"),
     ("refresh_tokens", "DELETE FROM ai_oauth_tokens WHERE kind = 'refresh' AND revoked_at < now() - interval '90 days'"),
-    ("charts", "DELETE FROM ai_charts WHERE created_at < now() - interval '90 days'"),
     ("rate_counts", "DELETE FROM ai_rate_counts WHERE window_start < now() - interval '2 days'"),
     ("running_queries", "DELETE FROM ai_running_queries WHERE started_at < now() - interval '1 hour'"),
 ]

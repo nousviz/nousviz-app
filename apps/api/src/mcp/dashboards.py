@@ -5,10 +5,12 @@ What an AI may do:
 * list and read dashboards the person may open (dashboards.read);
 * create a dashboard, owned by the person, when the grant has the
   ``dashboards`` scope and the person's role may write dashboards;
-* change a dashboard it made: one carrying the AI mark in its layout and
-  owned by the person. A dashboard a person made, or saved in the builder
-  since (the builder saves its own layout, which drops the mark), is never
-  changed. Nothing is ever deleted.
+* rename a dashboard, add widgets to it or change its widgets, when the
+  person may edit that dashboard in NousViz (dashboards.write on it, the
+  rules the builder's save applies);
+* remove widgets, replace all of them, or delete a dashboard: superadmins
+  only. Through AI apps nobody else deletes anything; the web app's own
+  rules are unchanged.
 
 Every widget's SQL runs once, as the AI (``data.run_sql``), before it is
 saved: a dashboard can only use data this AI may read, and a broken query
@@ -78,6 +80,35 @@ def _can_open(user: dict, slug: str, created_by: Optional[str]) -> bool:
         return False
 
 
+def _can_edit(user: dict, slug: str) -> bool:
+    """The rules PUT /api/dashboards/{slug} applies (owner, a grant, or the
+    role when dashboards are open by default)."""
+    from ..rbac.resource_acls import check_resource_access
+    try:
+        return bool(check_resource_access(user, "dashboards.write", "dashboard", str(slug)))
+    except Exception:  # noqa: BLE001 — fail closed
+        return False
+
+
+def is_superadmin(user: dict) -> bool:
+    return (user.get("role") or "") == "superadmin"
+
+
+def _may_write(request: Request) -> bool:
+    """require_write, as a yes/no."""
+    try:
+        require_write(request)
+        return True
+    except ToolError:
+        return False
+
+
+def require_superadmin(user: dict, what: str) -> None:
+    if not is_superadmin(user):
+        raise ToolError(f"Only a superadmin can {what} through an AI app; it can be done in NousViz "
+                        "itself. This person can add widgets, change them or rename the dashboard.")
+
+
 def dashboard_url(slug: str) -> str:
     from ..ai.oauth import base_url
     return f"{base_url()}/dashboards/{slug}"
@@ -121,21 +152,46 @@ def _readable_filter(user: dict) -> tuple[str, tuple]:
                           OR (a.principal_kind = 'role' AND a.principal_id = %s))))""", (uid, uid, role))
 
 
+def _editable_slugs(request: Request, user: dict, rows: list[tuple]) -> Optional[set[str]]:
+    """Which of these dashboards the person may edit, in one query: None
+    for all of them, as when dashboards are open by default."""
+    from ..rbac.resource_acls import get_default_policy
+    if not _may_write(request):
+        return set()
+    if get_default_policy("dashboard") == "allow":
+        return None
+    uid, role = str(user.get("id") or ""), user.get("role") or ""
+    slugs = [r[2] for r in rows]
+    found = {r[2] for r in rows if str(r[6]) == uid}
+    if slugs:
+        found |= {r[0] for r in _rows(
+            """SELECT resource_id FROM resource_acls
+               WHERE resource_type = 'dashboard' AND permission = 'dashboards.write'
+                 AND resource_id = ANY(%s)
+                 AND ((principal_kind = 'user' AND principal_id = %s)
+                      OR (principal_kind = 'role' AND principal_id = %s))""", (slugs, uid, role))}
+    return found
+
+
 def list_dashboards(request: Request, args: dict) -> dict:
     user = _principal(request).user
     where, params = _readable_filter(user)
     rows = _rows("SELECT d.id::text, d.name, d.slug, d.description, jsonb_array_length(d.widgets), d.layout, "
                  f"d.created_by::text, d.updated_at FROM user_dashboards d {where} "
                  "ORDER BY d.updated_at DESC LIMIT 200", params)
+    editable = _editable_slugs(request, user, rows)
     out = []
     for did, name, slug, desc, n, layout, owner, updated in rows:
-        item: dict[str, Any] = {"slug": slug, "name": name, "widgets": n, "url": dashboard_url(slug)}
+        can_edit = editable is None or slug in editable
+        if args.get("editable_only") and not can_edit:
+            continue
+        item: dict[str, Any] = {"slug": slug, "name": name, "widgets": n, "url": dashboard_url(slug),
+                                "can_edit": can_edit}
         if desc:
             item["description"] = desc[:200]
         mark = _layout(layout).get(AI_MARK)
         if isinstance(mark, dict):
             item["made_by"] = mark.get("app")
-            item["ai_can_edit"] = str(owner) == str(user.get("id"))
         if updated:
             item["updated"] = updated.date().isoformat()
         out.append(item)
@@ -162,11 +218,11 @@ def get_dashboard(request: Request, args: dict) -> dict:
     scope = data.scope_for(request)
     d = _load(scope.user, args.get("slug"))
     widgets = []
-    for w in d["widgets"]:
+    for number, w in enumerate(d["widgets"], start=1):
         if not isinstance(w, dict):
             continue
         c = w.get("config") or {}
-        item: dict[str, Any] = {"type": w.get("type")}
+        item: dict[str, Any] = {"number": number, "type": w.get("type")}
         title = c.get("title") or c.get("label") or c.get("text")
         if title:
             item["title"] = str(title)[:200]
@@ -185,7 +241,8 @@ def get_dashboard(request: Request, args: dict) -> dict:
         out["description"] = d["description"]
     if isinstance(mark, dict):
         out["made_by"] = mark.get("app")
-    out["ai_can_edit"] = isinstance(mark, dict) and str(d["owner"]) == str(scope.user.get("id"))
+    out["can_edit"] = _may_write(request) and _can_edit(scope.user, d["slug"])
+    out["can_remove"] = out["can_edit"] and is_superadmin(scope.user)
     return out
 
 
@@ -397,30 +454,108 @@ def _with_preview(out: dict, shown: dict) -> data.ToolOutput:
     return data.ToolOutput(text=text, structured={**out, "dashboard": shown})
 
 
+def _numbers(value: Any, what: str, count: int) -> list[int]:
+    if not isinstance(value, list) or not value:
+        raise ToolError(f"{what} must be a non-empty list of widget numbers.")
+    out = []
+    for n in value:
+        if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= count:
+            raise ToolError(f"{what}: {n!r} isn't a widget number on this dashboard (1 to {count}). "
+                            "nousviz_get_dashboard numbers them.")
+        if n in out:
+            raise ToolError(f"{what}: widget {n} is listed twice.")
+        out.append(n)
+    return out
+
+
+def _compact(widgets: list) -> list:
+    """Close the empty grid rows left by removed widgets."""
+    rows = sorted({w["position"]["row"] for w in widgets if isinstance(w, dict)
+                   and isinstance(w.get("position"), dict) and isinstance(w["position"].get("row"), int)})
+    new_row = {r: i for i, r in enumerate(rows)}
+    out = []
+    for w in widgets:
+        pos = w.get("position") if isinstance(w, dict) else None
+        if isinstance(pos, dict) and pos.get("row") in new_row:
+            w = {**w, "position": {**pos, "row": new_row[pos["row"]]}}
+        out.append(w)
+    return out
+
+
 def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
     require_write(request)
     scope = data.scope_for(request)
     d = _load(scope.user, args.get("slug"))
-    mark = d["layout"].get(AI_MARK)
-    if not isinstance(mark, dict) or str(d["owner"]) != str(scope.user.get("id")):
-        raise ToolError("AI apps may change only dashboards they made for this person, and only until "
-                        "someone saves it in the dashboard builder. Create a new dashboard instead.")
+    if not _can_edit(scope.user, d["slug"]):
+        raise ToolError("This person may open this dashboard but not edit it.")
+    replace, add = args.get("widgets"), args.get("add_widgets")
+    edit, remove = args.get("edit_widgets"), args.get("remove_widgets")
+    if replace is not None and (add is not None or edit is not None or remove is not None):
+        raise ToolError("Give widgets (to replace all of them) alone, or any of edit_widgets, "
+                        "remove_widgets and add_widgets.")
+    if replace is not None:
+        require_superadmin(scope.user, "replace a dashboard's widgets")
+    if remove is not None:
+        require_superadmin(scope.user, "remove widgets")
     name = _text(args.get("name"), "name", required=False) or d["name"]
     description = d["description"]
     if "description" in args:
         description = _text(args.get("description"), "description", 500, required=False)
-    widgets = d["widgets"]
-    if args.get("widgets") is not None and args.get("add_widgets") is not None:
-        raise ToolError("Give widgets (to replace all of them) or add_widgets (to add some), not both.")
-    results: dict[int, data.Rows] = {}
-    changed: list[dict] = []          # the widgets whose SQL ran now, shown in the chat
-    if args.get("widgets") is not None:
-        widgets = changed = lay_out(_widgets(scope, args["widgets"], results=results))
-    elif args.get("add_widgets") is not None:
-        changed = lay_out(_widgets(scope, args["add_widgets"], existing=len(widgets), results=results),
-                          start_row=_next_row(widgets))
-        widgets = widgets + changed
-    layout = {**d["layout"], AI_MARK: {**mark, **_mark(request)}}
+
+    widgets = list(d["widgets"])
+    count = len(widgets)
+    changed: list[dict] = []                 # widgets whose SQL ran now, drawn in the chat
+    shown: dict[int, data.Rows] = {}         # their rows, by place in `changed`
+    done: dict[str, int] = {}
+
+    def show(widget: dict, results: dict[int, data.Rows], index: int) -> None:
+        if index in results:
+            shown[len(changed)] = results[index]
+        changed.append(widget)
+
+    if replace is not None:
+        results: dict[int, data.Rows] = {}
+        widgets = lay_out(_widgets(scope, replace, results=results))
+        for i, w in enumerate(widgets):
+            show(w, results, i)
+        done["replaced"] = len(widgets)
+    edited: set[int] = set()
+    if edit is not None:
+        if not isinstance(edit, list) or not edit:
+            raise ToolError("edit_widgets must be a non-empty list.")
+        nums = _numbers([e.get("number") if isinstance(e, dict) else None for e in edit], "edit_widgets", count)
+        for item, n in zip(edit, nums):
+            raw = {k: v for k, v in item.items() if k != "number"}
+            results = {}
+            built, width = build_widget(scope, raw, n - 1, results)
+            old = widgets[n - 1] if isinstance(widgets[n - 1], dict) else {}
+            pos = dict(old.get("position") or {"row": _next_row(widgets), "col": 0})
+            if raw.get("width") or "width" not in pos:
+                pos["width"] = WIDTHS[width]
+            widgets[n - 1] = {**built, "position": pos}
+            show(widgets[n - 1], results, n - 1)
+            edited.add(n)
+        done["edited"] = len(nums)
+    if remove is not None:
+        nums = _numbers(remove, "remove_widgets", count)
+        both = edited.intersection(nums)
+        if both:
+            raise ToolError(f"Widget {min(both)} is both edited and removed; choose one.")
+        widgets = _compact([w for i, w in enumerate(widgets, start=1) if i not in nums])
+        done["removed"] = len(nums)
+    if add is not None:
+        results = {}
+        added = lay_out(_widgets(scope, add, existing=len(widgets), results=results),
+                        start_row=_next_row(widgets))
+        for i, w in enumerate(added):
+            show(w, results, i)
+        widgets = widgets + added
+        done["added"] = len(added)
+
+    layout = d["layout"]
+    mark = layout.get(AI_MARK)
+    if isinstance(mark, dict):               # made by an AI: note the latest change
+        layout = {**layout, AI_MARK: {**mark, **_mark(request)}}
     from ..db import get_pg_conn
     with get_pg_conn() as conn:
         cur = conn.cursor()
@@ -429,14 +564,29 @@ def update_dashboard(request: Request, args: dict) -> "dict | data.ToolOutput":
         cur.execute(
             "UPDATE user_dashboards SET name = %s, description = %s, widgets = %s::jsonb, layout = %s::jsonb, "
             "sources = %s::jsonb, updated_at = now() "
-            "WHERE id = %s::uuid AND updated_at IS NOT DISTINCT FROM %s AND layout::jsonb ? %s RETURNING id",
+            "WHERE id = %s::uuid AND updated_at IS NOT DISTINCT FROM %s RETURNING id",
             (name, description, json.dumps(widgets), json.dumps(layout),
-             json.dumps(_sources(widgets)),
-             d["id"], d["updated_at"], AI_MARK))
+             json.dumps(_sources(widgets)), d["id"], d["updated_at"]))
         if cur.fetchone() is None:
             raise ToolError("The dashboard changed while this edit was being made. Read it again with "
                             "nousviz_get_dashboard, then make the change.")
-    out = {"slug": d["slug"], "name": name, "url": dashboard_url(d["slug"]), "widgets": len(widgets)}
+    out = {"slug": d["slug"], "name": name, "url": dashboard_url(d["slug"]), "widgets": len(widgets), **done,
+           "next": "Give the person the url to open it in NousViz."}
     if not changed:
         return out
-    return _with_preview(out, preview(name, out["url"], changed, results, total=len(widgets)))
+    return _with_preview(out, preview(name, out["url"], changed, shown, total=len(widgets)))
+
+
+def delete_dashboard(request: Request, args: dict) -> dict:
+    """Superadmins only, and only a dashboard they may open."""
+    require_write(request)
+    scope = data.scope_for(request)
+    require_superadmin(scope.user, "delete a dashboard")
+    d = _load(scope.user, args.get("slug"))
+    from ..db import get_pg_conn
+    with get_pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM user_dashboards WHERE id = %s::uuid RETURNING slug", (d["id"],))
+        if cur.fetchone() is None:
+            raise ToolError(f"No dashboard {d['slug']!r}: it was deleted meanwhile.")
+    return {"deleted": d["slug"], "name": d["name"], "widgets": len(d["widgets"])}

@@ -1,4 +1,4 @@
--- Migration 090: limits for AI apps shared by every API worker and server.
+-- Migration 089: limits for AI apps shared by every API worker and server.
 --
 -- ai_rate_counts: calls per key and time window (tool calls per connected
 -- app per minute, app registrations per address per day). One row per key

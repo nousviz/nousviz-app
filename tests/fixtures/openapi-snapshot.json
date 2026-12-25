@@ -14705,79 +14705,6 @@
           }
         }
       }
-    },
-    "/api/ai/charts/{chart_id}": {
-      "get": {
-        "tags": [
-          "ai"
-        ],
-        "summary": "A chart an AI app showed you, to open in NousViz",
-        "description": "What to draw for a chart link. Only the person the chart was made\nfor may open it; anyone else gets 404, as for a chart that doesn't\nexist. The page runs the SQL through /api/query as the viewer.",
-        "operationId": "ai.charts.get",
-        "parameters": [
-          {
-            "name": "chart_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Chart Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiChartResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid session token.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Caller lacks the required permission or AI access.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RBACErrorDetail"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such chart.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -15453,11 +15380,6 @@
             },
             "type": "array",
             "title": "Connections"
-          },
-          "dashboards": {
-            "type": "boolean",
-            "title": "Dashboards",
-            "default": false
           }
         },
         "type": "object",
@@ -30253,115 +30175,6 @@
           "connections"
         ],
         "title": "QueryConnectionsResponse"
-      },
-      "AiChartResponse": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "type": {
-            "type": "string",
-            "title": "Type"
-          },
-          "sql": {
-            "type": "string",
-            "title": "Sql"
-          },
-          "connection_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Connection Id"
-          },
-          "db_engine": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Db Engine"
-          },
-          "x": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "X"
-          },
-          "y": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Y"
-          },
-          "format": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Format"
-          },
-          "client_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Name"
-          },
-          "created_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "type",
-          "sql"
-        ],
-        "title": "AiChartResponse",
-        "description": "A chart an AI app showed this person (nousviz_show_chart): what to\ndraw. The SQL runs again, as the viewer, when the page opens."
       }
     },
     "securitySchemes": {
