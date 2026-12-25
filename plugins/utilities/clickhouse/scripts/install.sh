@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # ClickHouse utility plugin — install script
-# Downloads the ClickHouse binary, writes minimal config, adds PM2 entry.
+# Downloads a pinned, checksum-verified ClickHouse release, writes a minimal
+# config, starts it under PM2 and records its settings in .env.
 # Called by the NousViz plugin install flow.
 
 NOUSVIZ_DIR="${NOUSVIZ_DIR:-$(cd "$(dirname "$0")/../../../.." && pwd)}"
@@ -11,51 +12,75 @@ DATA_DIR="$NOUSVIZ_DIR/data/clickhouse"
 
 echo "Installing ClickHouse..."
 
+# Pinned release: an LTS build, verified against the SHA-512 recorded here.
+# To upgrade, change the version and both checksums in one reviewed commit.
+# The checksums are the release's own .sha512 files:
+#   https://github.com/ClickHouse/ClickHouse/releases/tag/v${CH_VERSION}-lts
+CH_VERSION="26.8.76.5"
+CH_SHA512_AMD64="c1f5581ed7c9b1007592789b21f85410baff37a7604eb3e2fac9ef123ba34f1727d948c067d36314021c75fd1cf8465ad347ae7891a2880eaad11374ad2d57ff"
+CH_SHA512_ARM64="e2df67630dfffa31b6c7ce65be40bfc1231615112a261ed7e3430eb11bc5f2c8d7549dca87ed6aba4228b4bfbc5e55f59f3e0a9cca5badc5f8d80061c6fd3333"
+
 # Detect OS and architecture
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
 
+if [ "$OS" != "linux" ]; then
+  echo "ERROR: Installing ClickHouse on this server is supported on Linux only."
+  echo "On macOS, run ClickHouse yourself (for example: brew install clickhouse),"
+  echo "then reinstall this utility with \"Connect to an existing ClickHouse\"."
+  exit 1
+fi
+
 case "$ARCH" in
-  x86_64|amd64)   ARCH_TAG="amd64" ;;
-  aarch64|arm64)   ARCH_TAG="aarch64" ;;
-  *)               echo "ERROR: Unsupported architecture: $ARCH"; exit 1 ;;
+  x86_64|amd64)   ARCH_TAG="amd64"; CH_SHA512="$CH_SHA512_AMD64" ;;
+  aarch64|arm64)  ARCH_TAG="arm64"; CH_SHA512="$CH_SHA512_ARM64" ;;
+  *)              echo "ERROR: Unsupported architecture: $ARCH"; exit 1 ;;
 esac
 
 # Pre-flight: check minimum memory (ClickHouse needs at least 2GB)
-if [ "$OS" = "linux" ]; then
-  TOTAL_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
-  if [ "$TOTAL_MB" -lt 1800 ]; then
-    echo "ERROR: ClickHouse requires at least 2GB RAM. This server has ${TOTAL_MB}MB."
-    echo "Consider upgrading the server or using an external ClickHouse instance."
-    exit 1
-  fi
+TOTAL_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+if [ "$TOTAL_MB" -lt 1800 ]; then
+  echo "ERROR: ClickHouse requires at least 2GB RAM. This server has ${TOTAL_MB}MB."
+  echo "Consider upgrading the server or using an external ClickHouse instance."
+  exit 1
 fi
 
 # Create directories
 mkdir -p "$CH_DIR/bin" "$DATA_DIR"/{data,log,tmp,user_files}
 
-# Download binary if not already present
+# Download the pinned release if no binary is present. An existing binary is
+# kept as is, so a reinstall never changes the version under existing data.
 if [ ! -f "$CH_DIR/bin/clickhouse" ]; then
-  echo "Downloading ClickHouse binary (~500MB)..."
-  if [ "$OS" = "linux" ]; then
-    curl -fsSL "https://builds.clickhouse.com/master/${ARCH_TAG}/clickhouse" -o "$CH_DIR/bin/clickhouse"
-  elif [ "$OS" = "darwin" ]; then
-    if [ "$ARCH_TAG" = "aarch64" ]; then
-      curl -fsSL "https://builds.clickhouse.com/master/macos-aarch64/clickhouse" -o "$CH_DIR/bin/clickhouse"
-    else
-      curl -fsSL "https://builds.clickhouse.com/master/macos/clickhouse" -o "$CH_DIR/bin/clickhouse"
-    fi
-  else
-    echo "ERROR: Unsupported OS: $OS"; exit 1
+  PKG="clickhouse-common-static-${CH_VERSION}-${ARCH_TAG}.tgz"
+  URL="https://github.com/ClickHouse/ClickHouse/releases/download/v${CH_VERSION}-lts/${PKG}"
+  TMP_DIR="$(mktemp -d)"
+  trap 'rm -rf "$TMP_DIR"' EXIT
+  echo "Downloading ClickHouse ${CH_VERSION} LTS (~240MB)..."
+  curl -fsSL "$URL" -o "$TMP_DIR/$PKG"
+  echo "${CH_SHA512}  $TMP_DIR/$PKG" | sha512sum -c --quiet - || {
+    echo "ERROR: The download's SHA-512 doesn't match the pinned checksum. Nothing was installed."
+    exit 1
+  }
+  tar -xzf "$TMP_DIR/$PKG" -C "$TMP_DIR"
+  BIN="$(find "$TMP_DIR" -path '*/usr/bin/clickhouse' -type f | head -1)"
+  if [ -z "$BIN" ]; then
+    echo "ERROR: usr/bin/clickhouse not found in $PKG."
+    exit 1
   fi
-  chmod +x "$CH_DIR/bin/clickhouse"
-  echo "Binary downloaded."
+  install -m 0755 "$BIN" "$CH_DIR/bin/clickhouse"
+  echo "ClickHouse ${CH_VERSION} installed (checksum verified)."
 else
-  echo "Binary already exists, skipping download."
+  echo "Binary already exists, keeping it: $("$CH_DIR/bin/clickhouse" --version 2>/dev/null | head -1 || echo unknown version)"
 fi
 
-# Generate password if not set
-CH_PASSWORD="${CLICKHOUSE_PASSWORD:-$(openssl rand -hex 16)}"
+# Password: the one set in the environment, else the one an earlier install
+# wrote to .env (so a reinstall keeps working connections), else a new one.
+ENV_FILE="$NOUSVIZ_DIR/.env"
+PREV_PASSWORD=""
+if [ -f "$ENV_FILE" ]; then
+  PREV_PASSWORD="$(sed -n 's/^CLICKHOUSE_PASSWORD=//p' "$ENV_FILE" | tail -1)"
+fi
+CH_PASSWORD="${CLICKHOUSE_PASSWORD:-${PREV_PASSWORD:-$(openssl rand -hex 16)}}"
 CH_USER="${CLICKHOUSE_USER:-default}"
 CH_DATABASE="${CLICKHOUSE_DATABASE:-nousviz}"
 CH_PORT="${CLICKHOUSE_PORT:-8123}"
@@ -109,6 +134,12 @@ cat > "$CH_DIR/config.xml" <<XMLEOF
     <tmp_path>${DATA_DIR}/tmp/</tmp_path>
     <user_files_path>${DATA_DIR}/user_files/</user_files_path>
     <max_server_memory_usage>${CH_MEM_BYTES}</max_server_memory_usage>
+    <!-- Count ClickHouse's own memory against the limit above. By default it
+         reads the cgroup's usage, and a server started from a user session
+         (PM2, a shell) shares its cgroup with the API, vite and the workers:
+         ClickHouse then counts their memory too and refuses every query with
+         MEMORY_LIMIT_EXCEEDED right after startup. -->
+    <memory_worker_use_cgroup>false</memory_worker_use_cgroup>
     <max_thread_pool_size>${CH_THREAD_POOL}</max_thread_pool_size>
     <background_schedule_pool_size>${CH_SCHED_POOL}</background_schedule_pool_size>
     <background_buffer_flush_schedule_pool_size>${CH_BUF_SCHED_POOL}</background_buffer_flush_schedule_pool_size>
@@ -155,8 +186,7 @@ cat > "$CH_DIR/users.xml" <<XMLEOF
 </clickhouse>
 XMLEOF
 
-# Write env vars to .env
-ENV_FILE="$NOUSVIZ_DIR/.env"
+# Write env vars to .env (NousViz reads them back to set up the connection)
 # Remove any existing CLICKHOUSE_ lines
 if [ -f "$ENV_FILE" ]; then
   sed -i.bak '/^CLICKHOUSE_/d' "$ENV_FILE" 2>/dev/null || true

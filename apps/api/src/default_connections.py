@@ -6,10 +6,13 @@ form (host, port, user, password, database). NousViz keeps one default named
 connection per engine ("MySQL (Default)") that dashboards, the query API and
 AI apps use. This module keeps that connection in step with the form:
 
-* ``create_on_install``: on install, create the default only when the form's
-  own defaults fill every required field. The MySQL utility has no default
-  user or password, so nothing is created until an admin fills the form,
-  instead of a connection to localhost:3306 that can never sign in.
+* ``create_on_install``: on install, create the default only when every
+  required field has a value: from the form's defaults, or from what the
+  install hook set up (the bundled ClickHouse's generated password). The
+  MySQL utility has no default user or password, so nothing is created
+  until an admin fills the form.
+* ``pick_install_mode``: a utility may offer install choices, such as
+  ClickHouse on this server or an existing ClickHouse.
 * ``form_values``: what the form shows, read from the default connection
   when there is one, so the form edits the connection actually in use.
 * ``plan_from_form`` / ``apply_plan``: create or update the default from
@@ -73,24 +76,89 @@ def _default_row(cur, engine: str):
     return conn_id, (cfg if isinstance(cfg, dict) else json.loads(cfg or "{}"))
 
 
-def create_on_install(cur, meta: dict) -> list[str]:
-    """Create each provided engine's default connection when none exists and
-    the manifest defaults fill every required field. Returns the engines a
-    connection was created for."""
-    created = []
+def install_modes(meta: dict) -> list[dict]:
+    """The install choices a utility declares (``install_modes:``), e.g.
+    ClickHouse's "on this server" vs "an existing server". Empty: one way."""
+    modes = meta.get("install_modes") or []
+    return [m for m in modes if isinstance(m, dict) and m.get("value")]
+
+
+def pick_install_mode(meta: dict, requested: str | None) -> dict | None:
+    """The mode to install with: the one requested, else the first declared.
+    None when the utility declares no modes. Raises ValueError for an
+    unknown mode."""
+    modes = install_modes(meta)
+    if not modes:
+        if requested:
+            raise ValueError("This plugin has no install options.")
+        return None
+    if not requested:
+        return modes[0]
+    for m in modes:
+        if m["value"] == requested:
+            return m
+    raise ValueError(f"Unknown install option {requested!r}. Use one of: "
+                     + ", ".join(m["value"] for m in modes) + ".")
+
+
+def hook_values(meta: dict, env_file) -> dict:
+    """Connection values an install hook wrote to .env as PREFIX_FIELD=value
+    (the bundled ClickHouse writes CLICKHOUSE_PASSWORD and the rest). The
+    running API doesn't re-read .env, so the hook's values are read here."""
+    from pathlib import Path
+    conns = meta.get("connections") or []
+    prefix = str((conns[0] if conns else {}).get("env_prefix") or "").upper()
+    path = Path(env_file)
+    if not prefix or not path.exists():
+        return {}
+    from dotenv import dotenv_values
+    env = dotenv_values(path)
+    out = {}
+    for f in _fields(meta):
+        val = env.get(prefix + f["name"].upper())
+        if _has(val):
+            out[f["name"]] = val
+    return out
+
+
+def _same_server(cfg: dict, values: dict) -> bool:
+    local = {"localhost", "127.0.0.1", "::1"}
+    host_a, host_b = str(cfg.get("host", "")), str(values.get("host", ""))
+    same_host = host_a == host_b or (host_a in local and host_b in local)
+    return same_host and str(cfg.get("port", "")) == str(values.get("port", ""))
+
+
+def create_on_install(cur, meta: dict, values: dict | None = None) -> list[tuple[str, str]]:
+    """Set up each provided engine's default connection at install.
+
+    ``values`` are what the install hook set up (see ``hook_values``), laid
+    over the manifest defaults. A connection is created only when every
+    required field has a value. An existing default for the same server
+    that has no password (made by an older install) gets the hook's
+    password. Returns ``[(engine, "created" | "repaired")]``.
+    """
+    done = []
     defaults = {f["name"]: f["default"] for f in _fields(meta) if _has(f.get("default"))}
+    merged = {**defaults, **(values or {})}
     for engine in engines_of(meta):
-        if _default_row(cur, engine):
+        found = _default_row(cur, engine)
+        if found:
+            conn_id, cfg = found
+            if (values and _has(merged.get("password")) and not _has(cfg.get("password"))
+                    and _same_server(cfg, merged)):
+                cur.execute("UPDATE connections SET config = %s, updated_at = now() WHERE id = %s",
+                            (json.dumps(seal_config({**cfg, **_config(meta, merged)})), conn_id))
+                done.append((engine, "repaired"))
             continue
-        missing = missing_required(meta, defaults)
+        missing = missing_required(meta, merged)
         if missing:
             logger.info("Not creating a default %s connection until %s is set",
                         engine, ", ".join(missing))
             continue
         cur.execute("INSERT INTO connections (name, type, config, is_default) VALUES (%s, %s, %s, true)",
-                    (_name(meta, engine), engine, json.dumps(seal_config(_config(meta, defaults)))))
-        created.append(engine)
-    return created
+                    (_name(meta, engine), engine, json.dumps(seal_config(_config(meta, merged)))))
+        done.append((engine, "created"))
+    return done
 
 
 def form_values(cur, meta: dict) -> dict | None:
@@ -129,16 +197,21 @@ def plan_from_form(cur, meta: dict, values: dict, stored_secret=None) -> dict | 
     engine = engines[0]
     found = _default_row(cur, engine)
     merged = dict(values)
+    used_stored = False
     if not _has(merged.get("password")) or merged.get("password") == MASK:
         merged.pop("password", None)
         old = found[1].get("password") if found else None
         if not _has(old) and stored_secret:
             old = stored_secret()
+            used_stored = _has(old)
         if _has(old):
             merged["password"] = old
     return {"type": engine, "id": str(found[0]) if found else None,
             "config": seal_config(_config(meta, merged)),
-            "missing": missing_required(meta, merged)}
+            "missing": missing_required(meta, merged),
+            # The password came from stored_secret, not the form or the
+            # connection: the caller may retry without it if it fails.
+            "used_stored_secret": used_stored}
 
 
 def apply_plan(cur, meta: dict, plan: dict, actor_id=None) -> str:

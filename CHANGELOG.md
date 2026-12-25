@@ -167,6 +167,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- **ClickHouse installed on this server now has a working connection.** The
+  install script generates a password and writes it to `.env`, but the
+  default connection was created without it, so it couldn't sign in. NousViz
+  now reads the script's settings back and stores them, password encrypted,
+  in the default connection. An existing passwordless default for the same
+  server is repaired on reinstall, or by saving the ClickHouse settings form.
+  A reinstall keeps the existing password.
+- **ClickHouse is installed from a pinned, verified release.** The script
+  downloaded the newest development build each time, unchecked. It now
+  installs ClickHouse 26.8.76.5 LTS and checks the download against the
+  SHA-512 recorded in the script; a mismatch installs nothing. An existing
+  binary is kept, so a reinstall never changes the version under existing
+  data. Installing on macOS is no longer offered: run ClickHouse yourself
+  and connect to it.
+- **ClickHouse installed on this server answers queries.** Recent versions
+  measure memory from the cgroup, and a server started from a user session
+  (PM2, a shell) shares it with the API, vite and the workers: ClickHouse
+  counted their memory against its own limit and refused every query with
+  MEMORY_LIMIT_EXCEEDED right after startup. The config now sets
+  `memory_worker_use_cgroup` to false, so it counts only its own memory.
+- **The ClickHouse utility can connect to a server you already run.**
+  Installing it asks "Install ClickHouse on this server" or "Connect to an
+  existing ClickHouse"; the second downloads and starts nothing, and you
+  enter the server in its Settings. Utilities declare these choices with
+  `install_modes:` in plugin.yaml.
+- **A plugin that needs a utility says which one.** Its page marks each
+  needed utility as installed or "Not installed", with a link to install it,
+  and the refusal names the utility ("This plugin needs ClickHouse…").
 - **Installing the MySQL utility no longer leaves a connection that can't
   sign in.** Install used to create "MySQL (Default)" for localhost:3306 with
   no username or password. Now a utility's default connection is created at

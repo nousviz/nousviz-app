@@ -214,6 +214,9 @@ def _validate_repo_url(url: str) -> str:
 
 class PluginInstallRequest(BaseModel):
     repository_url: Optional[str] = None  # Tier 3 (private) or override
+    # One of the utility's `install_modes:` values, e.g. ClickHouse's
+    # "bundled" (on this server) or "external" (an existing server).
+    install_mode: Optional[str] = None
 
 
 class SyncScheduleBody(BaseModel):
@@ -513,6 +516,7 @@ def _plugin_entry(d: Path, data: dict, installed: bool, source: str = "official"
         # Utility plugin fields
         "type": data.get("type"),  # "utility" for utility plugins
         "provides": data.get("provides", []),
+        "install_modes": data.get("install_modes"),
         "install_hook": data.get("install_hook"),
         "uninstall_hook": data.get("uninstall_hook"),
         "health_check": data.get("health_check"),
@@ -1272,6 +1276,23 @@ def has_capability(name: str) -> bool:
     return name in _registered_capabilities
 
 
+def _utility_providing(capability: str) -> str | None:
+    """The display name of a utility (installed or not) that provides a capability."""
+    if not UTILITIES_DIR.exists():
+        return None
+    for d in sorted(UTILITIES_DIR.iterdir()):
+        manifest = d / "plugin.yaml"
+        if not manifest.exists():
+            continue
+        try:
+            data = yaml.safe_load(manifest.read_text()) or {}
+        except Exception:
+            continue
+        if capability in (data.get("provides") or []):
+            return data.get("display_name") or d.name
+    return None
+
+
 def _validate_requires(plugin_id: str, requires: dict) -> None:
     """
     Block install if the plugin's declared requirements cannot be met.
@@ -1290,7 +1311,11 @@ def _validate_requires(plugin_id: str, requires: dict) -> None:
         if key in INSTALL_SCRIPT_FIELDS:
             continue
         if not has_capability(key):
-            unmet.append(f"This plugin requires '{key}' which is not available. Install the corresponding utility plugin first.")
+            provider = _utility_providing(key)
+            unmet.append(
+                f"This plugin needs {provider}. Install the {provider} utility first (Marketplace → Utilities)."
+                if provider else
+                f"This plugin requires '{key}' which is not available. Install the corresponding utility plugin first.")
 
     pg_version_required = requires.get("postgres_version")
     if pg_version_required:
@@ -1751,6 +1776,16 @@ async def install_plugin(
         shutil.rmtree(installed_dest)
         raise HTTPException(400, f"Plugin manifest invalid: {_val_err}")
 
+    try:
+        install_mode = default_connections.pick_install_mode(meta or {}, body.install_mode if body else None)
+    except ValueError as _mode_err:
+        shutil.rmtree(installed_dest)
+        raise HTTPException(400, str(_mode_err))
+    # A mode such as "connect to an existing ClickHouse" skips the install
+    # hook (no download, no local server) and the auto-created connection:
+    # the admin's first save of the utility's form creates it.
+    run_install_hook = install_mode is None or install_mode.get("run_install_hook", True) is not False
+
     # P22-G2b + P20a: record install in plugin_registry — commit SHA + install count
     try:
         sha_result = sp.run(
@@ -1884,8 +1919,9 @@ async def install_plugin(
         logger.warning(f"Plugin {plugin_id}: post-module grant failed — {_grant_err}")
 
     # Run install hook if declared (utility plugins use this to download binaries, start services)
-    install_hook = meta.get("install_hook")
+    install_hook = meta.get("install_hook") if run_install_hook else None
     hook_result = None
+    hook_ok = False
     if install_hook:
         hook_script = installed_dest / install_hook
         if hook_script.exists():
@@ -1901,6 +1937,7 @@ async def install_plugin(
                     env=plugin_hook_env(extra={"NOUSVIZ_DIR": str(REPO_ROOT)}),
                 )
                 hook_result = result.stdout[-500:] if result.stdout else None
+                hook_ok = result.returncode == 0
                 if result.returncode != 0:
                     logger.error(f"Plugin {plugin_id}: install hook failed: {result.stderr[-500:]}")
                     # B203: surface install-hook failures to /system/logs.
@@ -1950,11 +1987,14 @@ async def install_plugin(
     # every required field; otherwise saving the utility's form creates it
     # (default_connections.plan_from_form), so no connection without a
     # username or password is left behind.
-    if default_connections.engines_of(meta):
+    if default_connections.engines_of(meta) and run_install_hook:
         try:
+            # What the hook set up (the bundled ClickHouse's generated
+            # password) is in .env, which this process doesn't re-read.
+            hook_values = default_connections.hook_values(meta, REPO_ROOT / ".env") if hook_ok else None
             with get_pg_conn() as conn:
-                for engine in default_connections.create_on_install(conn.cursor(), meta):
-                    logger.info(f"Auto-created default {engine} connection")
+                for engine, action in default_connections.create_on_install(conn.cursor(), meta, hook_values):
+                    logger.info(f"Default {engine} connection {action}")
         except Exception as e:
             logger.warning(f"Could not auto-create connection: {e}")
             # B203
@@ -3853,17 +3893,33 @@ async def save_plugin_connections(
         from ..plugin_credentials import get_plugin_credential
         from .connections import probe
         values = {f["name"]: body.get(f["name"], f.get("default", "")) for f in fields}
+
+        def _test(p):  # blocks for up to 5 s, so off the event loop
+            return asyncio.to_thread(probe, p["type"], reveal_config(p["config"]))
+
         with get_pg_conn() as conn:
             plan = default_connections.plan_from_form(
                 conn.cursor(), plugin, values,
-                stored_secret=lambda: get_plugin_credential(plugin_id, "password", env_prefix=prefix,
-                                                            performed_by="default_connection"))
+                # The utility's saved credential, else what its install hook
+                # wrote to .env (an older ClickHouse install's password).
+                stored_secret=lambda: (
+                    get_plugin_credential(plugin_id, "password", env_prefix=prefix,
+                                          performed_by="default_connection")
+                    or default_connections.hook_values(plugin, REPO_ROOT / ".env").get("password")))
         if plan["missing"]:
             labels = {f["name"]: f.get("label") or f["name"] for f in fields}
             raise HTTPException(400, "Fill in " + ", ".join(labels[m] for m in plan["missing"])
                                 + ". Nothing was saved.")
-        tested = await asyncio.to_thread(  # blocks for up to 5 s
-            probe, plan["type"], reveal_config(plan["config"]))
+        tested = await _test(plan)
+        if not tested.get("ok") and plan["used_stored_secret"]:
+            # A remembered password (.env, saved credential) may be stale,
+            # e.g. a server that has none: try once without it.
+            with get_pg_conn() as conn:
+                bare = default_connections.plan_from_form(conn.cursor(), plugin, values)
+            if not bare["missing"]:
+                bare_tested = await _test(bare)
+                if bare_tested.get("ok"):
+                    plan, tested = bare, bare_tested
         if not tested.get("ok"):
             raise HTTPException(400, f"Couldn't connect, so nothing was saved: {tested.get('error')}")
         health_result = {"ok": True, "version": tested.get("detail")}

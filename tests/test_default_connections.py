@@ -85,7 +85,7 @@ def test_install_creates_no_mysql_connection_without_user_and_password():
 
 def test_install_creates_clickhouse_default_from_manifest_defaults():
     cur = Cur()
-    assert dc.create_on_install(cur, CLICKHOUSE) == ["clickhouse"]
+    assert dc.create_on_install(cur, CLICKHOUSE) == [("clickhouse", "created")]
     (row,) = cur.rows
     assert row["name"] == "ClickHouse (Default)"
     assert cfg(row) == {"host": "localhost", "port": "8123", "user": "default", "database": "default"}
@@ -107,7 +107,7 @@ def save(cur, values, stored_secret=None, actor_id=None):
 def test_the_plan_writes_nothing():
     cur = Cur()
     plan = dc.plan_from_form(cur, MYSQL, {"host": "db.lan", "user": "ro", "password": "pw"})
-    assert plan == {"type": "mysql", "id": None, "missing": [],
+    assert plan == {"type": "mysql", "id": None, "missing": [], "used_stored_secret": False,
                     "config": {"host": "db.lan", "user": "ro", "password": "enc:pw"}}
     assert cur.rows == []
 
@@ -150,7 +150,10 @@ def test_a_masked_password_keeps_the_one_in_use():
 
 def test_a_masked_password_falls_back_to_the_saved_credential():
     cur = Cur()
-    save(cur, {"host": "a", "user": "ro", "password": MASK}, stored_secret=lambda: "from-vault")
+    plan = dc.plan_from_form(cur, MYSQL, {"host": "a", "user": "ro", "password": MASK},
+                             stored_secret=lambda: "from-vault")
+    assert plan["used_stored_secret"] is True
+    dc.apply_plan(cur, MYSQL, plan)
     assert cfg(cur.rows[0])["password"] == "enc:from-vault"
 
 
@@ -161,3 +164,58 @@ def test_the_form_shows_the_connection_in_use_with_the_password_masked():
     assert dc.form_values(cur, MYSQL) == {"host": "127.0.0.1", "port": "3307", "user": "ro",
                                           "password": MASK, "database": "shop"}
     assert dc.form_values(Cur(), MYSQL) is None
+
+
+# ── Install options and what the install hook set up ─────────────────────
+
+BUNDLED_CH = {**CLICKHOUSE, "connections": [{**CLICKHOUSE["connections"][0], "env_prefix": "CLICKHOUSE_"}],
+              "install_modes": [{"value": "bundled", "label": "On this server"},
+                                {"value": "external", "label": "Existing", "run_install_hook": False}]}
+
+
+def test_install_mode_defaults_to_the_first_and_refuses_unknown_ones():
+    assert dc.pick_install_mode(BUNDLED_CH, None)["value"] == "bundled"
+    assert dc.pick_install_mode(BUNDLED_CH, "external")["run_install_hook"] is False
+    with pytest.raises(ValueError, match="bundled, external"):
+        dc.pick_install_mode(BUNDLED_CH, "cloud")
+    assert dc.pick_install_mode(MYSQL, None) is None
+    with pytest.raises(ValueError):
+        dc.pick_install_mode(MYSQL, "bundled")
+
+
+def test_hook_values_come_from_the_env_file(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("POSTGRES_DB=x\nCLICKHOUSE_HOST=127.0.0.1\nCLICKHOUSE_PORT=8123\n"
+                   "CLICKHOUSE_USER=default\nCLICKHOUSE_PASSWORD=abc123\nCLICKHOUSE_DATABASE=nousviz\n")
+    assert dc.hook_values(BUNDLED_CH, env) == {"host": "127.0.0.1", "port": "8123", "user": "default",
+                                               "password": "abc123", "database": "nousviz"}
+    assert dc.hook_values(BUNDLED_CH, tmp_path / "missing") == {}
+    assert dc.hook_values(CLICKHOUSE, env) == {}          # no env_prefix declared
+
+
+def test_bundled_install_creates_the_connection_with_the_generated_password():
+    cur = Cur()
+    hook = {"host": "127.0.0.1", "port": "8123", "user": "default", "password": "abc123", "database": "nousviz"}
+    assert dc.create_on_install(cur, BUNDLED_CH, hook) == [("clickhouse", "created")]
+    assert cfg(cur.rows[0]) == {**hook, "password": "enc:abc123"}
+
+
+def test_reinstall_repairs_a_passwordless_default_for_the_same_server():
+    old = {"id": "ch", "type": "clickhouse", "is_default": True,
+           "config": json.dumps({"host": "localhost", "port": "8123", "user": "default", "database": "default"})}
+    cur = Cur([old])
+    hook = {"host": "127.0.0.1", "port": "8123", "user": "default", "password": "abc123", "database": "nousviz"}
+    assert dc.create_on_install(cur, BUNDLED_CH, hook) == [("clickhouse", "repaired")]
+    assert cfg(old)["password"] == "enc:abc123" and len(cur.rows) == 1
+
+
+def test_reinstall_leaves_another_server_and_a_set_password_alone():
+    other = {"id": "a", "type": "clickhouse", "is_default": True,
+             "config": json.dumps({"host": "ch.lan", "port": "8123", "user": "u"})}
+    hook = {"host": "127.0.0.1", "port": "8123", "user": "default", "password": "abc123"}
+    assert dc.create_on_install(Cur([other]), BUNDLED_CH, hook) == []
+    assert "password" not in cfg(other)
+    has_pw = {"id": "b", "type": "clickhouse", "is_default": True,
+              "config": json.dumps({"host": "127.0.0.1", "port": "8123", "password": "enc:keep"})}
+    assert dc.create_on_install(Cur([has_pw]), BUNDLED_CH, hook) == []
+    assert cfg(has_pw)["password"] == "enc:keep"

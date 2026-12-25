@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
+import InstallModePicker, { type InstallMode } from "@/components/plugins/InstallModePicker";
 import { MANAGE_PLUGINS_HINT, pluginActionError, useCanManagePlugins } from "@/hooks/useCanManagePlugins";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { SemanticScoreChip, useSemanticSummaries } from "@/components/datasets/DataGuide";
@@ -37,6 +38,7 @@ interface CatalogPlugin {
   source?: "official" | "community" | "installed" | "utility";
   type?: string;  // "utility" for utility plugins
   provides?: string[];
+  install_modes?: InstallMode[];
   publisher?: { slug: string; name: string; verified?: boolean; website?: string };
   dashboards?: { name: string; label: string }[];
 }
@@ -96,8 +98,10 @@ function CommunityTrustModal({ pluginName, onConfirm, onCancel }: {
 
 // ── Install button ─────────────────────────────────────────────────────────────
 
-function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallRequest }: {
+function InstallButton({ pluginId, pluginName, installModes, isCommunity, onInstalled, onCommunityInstallRequest }: {
   pluginId: string;
+  pluginName: string;
+  installModes?: InstallMode[];
   isCommunity?: boolean;
   onInstalled: () => void;
   onCommunityInstallRequest?: () => void;
@@ -107,13 +111,17 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
   const [errorMsg, setErrorMsg] = useState("");
   const [refused, setRefused] = useState(false);
 
-  async function doInstall(e?: React.MouseEvent) {
-    e?.stopPropagation();
+  const [picking, setPicking] = useState(false);
+
+  async function doInstall(mode?: string) {
+    setPicking(false);
     setState("installing");
     setErrorMsg("");
     setRefused(false);
     try {
-      const res = await apiFetch(`/api/plugins/${pluginId}/install`, { method: "POST" });
+      const res = await apiFetch(`/api/plugins/${pluginId}/install`, mode
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ install_mode: mode }) }
+        : { method: "POST" });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         setRefused(res.status === 403);
@@ -133,6 +141,10 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
     e.stopPropagation();
     if (isCommunity && onCommunityInstallRequest) {
       onCommunityInstallRequest();
+      return;
+    }
+    if (installModes && installModes.length > 1) {
+      setPicking(true);
       return;
     }
     doInstall();
@@ -170,6 +182,11 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
   }
 
   return (
+    <>
+    {picking && installModes && (
+      <InstallModePicker pluginName={pluginName} modes={installModes}
+        onConfirm={mode => doInstall(mode)} onCancel={() => setPicking(false)} />
+    )}
     <button
       onClick={install}
       className={cn(
@@ -183,6 +200,7 @@ function InstallButton({ pluginId, isCommunity, onInstalled, onCommunityInstallR
       <Download className="w-3 h-3" />
       {state === "error" ? (refused ? "Not allowed" : "Failed — retry") : "Install"}
     </button>
+    </>
   );
 }
 
@@ -304,6 +322,8 @@ function PluginCard({
         ) : (
           <InstallButton
             pluginId={plugin.id}
+            pluginName={plugin.display_name}
+            installModes={plugin.install_modes}
             isCommunity={isCommunity}
             onInstalled={onInstalled}
             onCommunityInstallRequest={onCommunityInstallRequest ? () => onCommunityInstallRequest(plugin) : undefined}

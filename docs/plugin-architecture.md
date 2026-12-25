@@ -452,7 +452,25 @@ provides:                       # Capabilities this utility registers.
 install_hook: scripts/install.sh    # Required. Runs after clone + migrations.
 uninstall_hook: scripts/uninstall.sh  # Required. Runs before plugin directory removal.
 health_check: scripts/health.sh       # Required. Called by /api/health to report status.
+
+install_modes:                  # Optional. Asked at install; the first is the default.
+  - value: bundled
+    label: Install ClickHouse on this server
+    description: Downloads and runs it here.
+  - value: external
+    label: Connect to an existing ClickHouse
+    description: Enter the server in Settings after install.
+    run_install_hook: false     # Skip install_hook and the auto-created connection.
 ```
+
+The install request sends the choice as `{"install_mode": "<value>"}`; an unknown
+value is refused with 400.
+
+A database utility (`provides: [mysql]` / `[clickhouse]`) gets a default connection
+at install when every required connection field has a value. An `install_hook` that
+sets up the server itself writes `{ENV_PREFIX}{FIELD}=value` lines to `.env` (for
+example `CLICKHOUSE_PASSWORD`); NousViz reads them back after the hook succeeds and
+stores them, password encrypted, in the default connection.
 
 Hook scripts receive these env vars:
 
@@ -468,7 +486,7 @@ Health hooks must output JSON on stdout: `{"ok": bool, "version": "...", "error"
 **This is the correct answer to "my plugin needs ClickHouse to be installed first":**
 - The analytics plugin declares `requires: {clickhouse: true}`
 - The install endpoint checks the capability registry (populated by installed utilities' `provides[]`)
-- If no utility provides `clickhouse`, install returns `requirement_not_met` and the UI shows a direct link to the ClickHouse utility
+- If no utility provides `clickhouse`, install is refused with "This plugin needs ClickHouse. Install the ClickHouse utility first", and the plugin's page marks the requirement "Not installed" with a link to the ClickHouse utility
 
 **What is NOT in plugin.yaml:**
 
