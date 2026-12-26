@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Added
 
+- **Dashboard tables render https URLs as links** (P238). A table cell
+  whose value is an `https://` URL becomes a new-tab link, shown without
+  the scheme (`nousviz.com/u/x ↗`). https only — `http:`/`javascript:`
+  values stay plain text. First consumer: plugin-site-signups profile
+  URLs in the signup review queue.
+
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
   memory against its limit, data size, disk, running queries, how often it
