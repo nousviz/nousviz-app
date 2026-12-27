@@ -45,6 +45,10 @@ class FrontendBlock(BaseModel):
     )
     trusted: bool
     needs_consent: bool
+    settings_component: Optional[str] = Field(
+        default=None,
+        description="Component the Settings tab shows in place of the plugin's credential fields.",
+    )
     admin_proxy: bool = Field(
         default=False,
         description=(

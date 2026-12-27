@@ -1115,6 +1115,7 @@ async def get_plugin(plugin_id: str, _: None = Depends(requires("plugins.read"))
                 "components": declared,
                 "trusted": trusted,
                 "needs_consent": not trusted,
+                "settings_component": _settings_component_from_manifest(data),
                 "admin_proxy": admin_proxy,
             }
     except Exception:
@@ -4409,6 +4410,15 @@ def _frontend_components_from_manifest(meta: dict) -> list[dict]:
         if isinstance(name, str) and isinstance(path, str):
             out.append({"name": name, "path": path})
     return out
+
+
+def _settings_component_from_manifest(meta: dict) -> Optional[str]:
+    """Read frontend.settings_component; None unless it names a declared component."""
+    names = [c["name"] for c in _frontend_components_from_manifest(meta)]
+    if not names:
+        return None
+    name = meta["frontend"].get("settings_component")
+    return name if name in names else None
 
 
 def _is_frontend_trusted(plugin_id: str) -> bool:
