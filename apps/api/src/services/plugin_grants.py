@@ -225,6 +225,22 @@ def plan_ai_grants(manifest: dict, table_columns: dict[str, list[str]]) -> dict[
     return plan
 
 
+def unknown_ai_names(manifest: dict, table_columns: dict[str, list[str]]) -> list[str]:
+    """Tables and columns the `ai:` block hides that don't exist, as "table"
+    or "table.column": most likely typos, and they hide nothing.
+
+    `table_columns` holds the existing tables among those the plugin declares
+    or the block names. A declared table that doesn't exist yet is no typo."""
+    from ..ai.policy import parse_ai_block
+    policy = parse_ai_block(manifest.get("ai"))
+    declared = (manifest.get("databases") or {}).get("postgres", {}).get("tables") or []
+    unknown = [t for t in policy.exclude_tables | set(policy.exclude_columns)
+               if t not in table_columns and t not in declared]
+    unknown += [f"{t}.{c}" for t, hidden in policy.exclude_columns.items() if t in table_columns
+                for c in hidden if c not in table_columns[t]]
+    return sorted(unknown)
+
+
 def _read_manifest(plugin_id: str) -> Optional[dict]:
     from ..routes.plugins import INSTALLED_DIR  # late import — avoids circular
     path = INSTALLED_DIR / plugin_id / "plugin.yaml"
@@ -253,6 +269,20 @@ def _report_bad_ai_block(plugin_id: str, manifest: dict) -> None:
                   {"error": error}, source="ai", plugin_id=plugin_id)
 
 
+def _report_unknown_ai_names(plugin_id: str, unknown: list[str]) -> None:
+    """A misspelled name leaves the real data readable by AI. Say so in
+    System → Logs: nothing else would show it."""
+    if not unknown:
+        return
+    names = ", ".join(unknown)
+    logger.warning(f"plugin_grants: {plugin_id}'s ai: block names what doesn't exist: {names}")
+    from ..log_events import log_job_event
+    log_job_event("warning", f"{plugin_id}: the ai: block in plugin.yaml hides {names}, which doesn't exist in "
+                  "NousViz's Postgres. If a name is misspelled, AI apps can still read the real one. Correct "
+                  "the block and update the plugin.",
+                  {"unknown": unknown}, source="ai", plugin_id=plugin_id)
+
+
 def ensure_plugin_ai_grants(plugin_id: str, *, conn=None) -> dict[str, object]:
     """Make nousviz_ai's grants on `plugin_id`'s tables match its `ai:` block.
 
@@ -268,6 +298,9 @@ def ensure_plugin_ai_grants(plugin_id: str, *, conn=None) -> dict[str, object]:
                 if isinstance(t, str)]
     if not declared:
         return {}
+    from ..ai.policy import parse_ai_block
+    policy = parse_ai_block(manifest.get("ai"))
+    looked_up = sorted({*declared, *policy.exclude_tables, *policy.exclude_columns})
 
     def _do(c) -> dict[str, object]:
         cur = c.cursor()
@@ -278,8 +311,10 @@ def ensure_plugin_ai_grants(plugin_id: str, *, conn=None) -> dict[str, object]:
         cur.execute(
             "SELECT table_name::text, array_agg(column_name::text ORDER BY ordinal_position) "
             "FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ANY(%s) "
-            "GROUP BY 1", (declared,))
-        plan = plan_ai_grants(manifest, {r[0]: list(r[1]) for r in cur.fetchall()})
+            "GROUP BY 1", (looked_up,))
+        table_columns = {r[0]: list(r[1]) for r in cur.fetchall()}
+        _report_unknown_ai_names(plugin_id, unknown_ai_names(manifest, table_columns))
+        plan = plan_ai_grants(manifest, table_columns)
         role = pg_sql.Identifier(AI_ROLE)
         try:
             for table, grant in plan.items():

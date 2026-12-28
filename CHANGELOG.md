@@ -75,6 +75,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
     hides: a hidden column gets no grant, so Postgres refuses any query
     that touches it, however it is written. AI SQL can't read system
     catalogs or data schemas either.
+  - An `ai:` block that names a table or column that doesn't exist hides
+    nothing, so NousViz now warns about it in System → Logs. The SDK's
+    `semantics check` finds the same mistake before a release.
   - Each connected app may make 60 tool calls a minute
     (`NOUSVIZ_MCP_CALLS_PER_MINUTE`). Every call is in System → Logs
     (source `ai`): the app, the tool, its SQL, the rows returned and any

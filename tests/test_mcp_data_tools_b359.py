@@ -17,7 +17,7 @@ if str(REPO) not in sys.path:
 from apps.api.src import user_sql  # noqa: E402
 from apps.api.src.mcp import compare, data, server, tools  # noqa: E402
 from apps.api.src.query_drivers import dialect_for  # noqa: E402
-from apps.api.src.services.plugin_grants import ALL_COLUMNS, plan_ai_grants  # noqa: E402
+from apps.api.src.services.plugin_grants import ALL_COLUMNS, plan_ai_grants, unknown_ai_names  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -54,6 +54,52 @@ def test_a_malformed_ai_block_is_reported_in_the_logs(monkeypatch):
     assert len(logged) == 1
     (level, message, detail), kw = logged[0]
     assert level == "warning" and message.startswith("p1: the ai: block") and kw == {"source": "ai", "plugin_id": "p1"}
+
+
+def test_names_an_ai_block_misspells_are_found():
+    ai = {"exclude_tables": ["t_c", "t_b"], "exclude_columns": {"t_a": ["emial", "email"], "t_d": ["x"]}}
+    assert unknown_ai_names(_manifest(ai=ai), COLS) == ["t_a.emial", "t_c", "t_d"]
+    # Declared, but its migration hasn't created it: not a typo.
+    late = _manifest(ai={"exclude_tables": ["t_late"], "exclude_columns": {"t_late": ["x"]}}, tables=("t_a", "t_late"))
+    assert unknown_ai_names(late, COLS) == []
+    assert unknown_ai_names(_manifest(), COLS) == []
+
+
+def test_the_grant_sync_warns_about_misspelled_names(monkeypatch):
+    from apps.api.src import log_events
+    from apps.api.src.services import plugin_grants
+    logged = []
+    monkeypatch.setattr(log_events, "log_job_event", lambda *a, **k: logged.append((a, k)))
+    manifests = {"p1": _manifest(ai={"exclude_columns": {"t_a": ["emial"]}}),
+                 "p2": _manifest(ai={"exclude_columns": {"t_a": ["email"]}})}
+    monkeypatch.setattr(plugin_grants, "_read_manifest", manifests.get)
+
+    class Conn:
+        def cursor(self):
+            return self
+
+        def execute(self, sql, params=None):
+            pass
+
+        def fetchone(self):
+            return (1,)
+
+        def fetchall(self):
+            return list(COLS.items())
+
+        def commit(self):
+            pass
+
+        def rollback(self):
+            raise AssertionError("the sync failed")
+
+    # The rest of the block still applies: only the typo is not hidden.
+    assert plugin_grants.ensure_plugin_ai_grants("p1", conn=Conn())["t_a"] == ["id", "email", "amount"]
+    assert plugin_grants.ensure_plugin_ai_grants("p2", conn=Conn())["t_a"] == ["id", "amount"]
+    assert len(logged) == 1
+    (level, message, detail), kw = logged[0]
+    assert level == "warning" and "t_a.emial" in message and detail == {"unknown": ["t_a.emial"]}
+    assert kw == {"source": "ai", "plugin_id": "p1"}
 
 
 def test_hidden_columns_get_no_column_grant_and_hidden_tables_no_grant():

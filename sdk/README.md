@@ -212,7 +212,7 @@ can be answered:
 | File | What it holds |
 |---|---|
 | `evals/questions.yaml` | Golden questions, each with a verdict: `answerable`, `partly`, `other_data` or `planned` |
-| `plugin.yaml` | `databases:` and `datasets:` (tables, with optional `freshness:`) |
+| `plugin.yaml` | `databases:` and `datasets:` (tables, with optional `freshness:`), and `ai:` (what is hidden from AI apps) |
 | `semantics.yaml` | Tables, columns (description, unit, `dimension:`), rules, glossary, data `tests:` |
 | `metrics.yaml` | Certified KPIs: one SQL expression each, over one table |
 | `insights.yaml` | Queries core runs |

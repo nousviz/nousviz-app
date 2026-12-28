@@ -143,6 +143,17 @@ class PluginFiles:
                         out.append(name)
         return out
 
+    def postgres_tables(self) -> set[str]:
+        """Tables under ``databases: postgres:`` in plugin.yaml and in each
+        module's module.yaml."""
+        out: set[str] = set()
+        for doc in [self.manifest, *self.modules.values()]:
+            dbs = doc.get("databases")
+            spec = dbs.get("postgres") if isinstance(dbs, dict) else None
+            tables = spec.get("tables") if isinstance(spec, dict) else None
+            out |= {t for t in tables or [] if isinstance(t, str)}
+        return out
+
     def datasets(self) -> dict[str, dict[str, Any]]:
         return {d.get("name"): d for d in self.manifest.get("datasets") or [] if isinstance(d, dict) and d.get("name")}
 

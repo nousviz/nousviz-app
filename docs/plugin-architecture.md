@@ -345,6 +345,10 @@ ai:
 - **A malformed block counts as `allowed: false`.** This includes unknown
   keys, wrong types, and table or column names that aren't lists. The plugin
   is then hidden from AI and the problem is shown to admins.
+- **A misspelled table or column name hides nothing**, and the real one stays
+  readable. NousViz logs a warning in System → Logs (source `ai`) when the
+  plugin is installed or updated and when the server starts. Find it before a
+  release with `python -m nousviz_sdk.semantics check .`.
 - **Utility plugins are never offered to AI.**
 - **The database enforces it.** AI SQL runs as the `nousviz_ai` Postgres role.
   - Core grants that role your tables when the server starts and when your

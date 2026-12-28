@@ -170,6 +170,21 @@ databases:
   #     - starter.metrics         # Created in ClickHouse during sync setup
 
 
+# ── AI access: what AI apps may read ──────────────────────────────────────────
+# Without this block, EVERY Postgres table above is readable by the AI apps of
+# people a superadmin gave this plugin to. Hide personal data (names, emails,
+# phone numbers), secrets, raw payloads and free text written by outsiders.
+#
+# Spell names exactly as in your migrations: a misspelled one hides nothing.
+# `python -m nousviz_sdk.semantics check .` finds those mistakes.
+#
+# ai:
+#   # allowed: false              # Never offer this plugin to AI (default: true)
+#   exclude_tables:               # Whole tables to hide
+#     - starter_events
+#   exclude_columns:              # Single columns to hide, per table
+#     starter_items: [metadata]
+
 # ── Navigation ────────────────────────────────────────────────────────────────
 # Sidebar navigation entries this plugin contributes.
 # The core sidebar reads these dynamically from all installed plugins.
