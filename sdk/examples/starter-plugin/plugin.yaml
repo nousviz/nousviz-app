@@ -171,19 +171,20 @@ databases:
 
 
 # ── AI access: what AI apps may read ──────────────────────────────────────────
-# Without this block, EVERY Postgres table above is readable by the AI apps of
-# people a superadmin gave this plugin to. Hide personal data (names, emails,
-# phone numbers), secrets, raw payloads and free text written by outsiders.
+# Without `allowed: true`, no AI app can read this plugin. With it, the AI apps
+# of people a superadmin gave this plugin to can read EVERY Postgres table above
+# except what you hide. Hide personal data (names, emails, phone numbers),
+# secrets, raw payloads and free text written by outsiders.
 #
 # Spell names exactly as in your migrations: a misspelled one hides nothing.
 # `python -m nousviz_sdk.semantics check .` finds those mistakes.
 #
 # ai:
-#   # allowed: false              # Never offer this plugin to AI (default: true)
-#   exclude_tables:               # Whole tables to hide
+#   allowed: true                 # Let AI read this plugin (default: false)
+#   exclude_tables:               # Whole tables to hide: one per line
 #     - starter_events
-#   exclude_columns:              # Single columns to hide, per table
-#     starter_items: [metadata]
+#   exclude_columns:              # Columns to hide: any number, from any number of tables
+#     starter_items: [name, metadata]
 
 # ── Navigation ────────────────────────────────────────────────────────────────
 # Sidebar navigation entries this plugin contributes.

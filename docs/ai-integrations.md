@@ -43,7 +43,7 @@ are true:
 | The person has AI access: their role holds `mcp.use` (superadmin by default), or a superadmin turned it on for them | System → Users → AI |
 | The plugin is one of those picked for that person's AI. "All" includes plugins installed later; nothing picked means none | System → Users → AI |
 | The person may use the plugin themselves | Their role and plugin access |
-| The plugin's author allows AI. A plugin can hide itself, some tables or some columns | The plugin's `ai:` block ([details](plugin-architecture.md#ai-access--the-ai-field)) |
+| The plugin allows AI: its `plugin.yaml` says `ai: allowed: true`. Without that it is never offered. It can also hide some tables or columns | The plugin's `ai:` block ([details](plugin-architecture.md#ai-access--the-ai-field)) |
 
 MySQL and ClickHouse connections work the same way. The person must be
 allowed to query the connection (admins always can; others need a grant on
@@ -332,6 +332,7 @@ Encrypt for servers with a public domain (`scripts/ssl-setup.sh`).
 | *"Only a superadmin can remove widgets"* (or *delete a dashboard*) | Removing widgets and deleting dashboards through AI is for superadmins. Do it in NousViz itself. |
 | *"may open this dashboard but not edit it"* | The person can see the dashboard but has no edit rights on it. Ask its owner or an admin to share it with edit rights. |
 | Charts never show, even in VS Code or Claude Desktop | The app didn't say it can draw charts when it connected, so the AI was told to answer in words. Update the app, then remove and add NousViz again. |
+| A plugin isn't offered in the AI dialog, or AI can't see it | Its `plugin.yaml` doesn't say `ai: allowed: true`, or the block has a mistake (System → Logs, source `ai`). |
 | Plugin data fails with *"…needs to apply migration 088_ai_query_role.sql"* | The `nousviz_ai` role doesn't exist yet. See [Server setup](#server-setup). |
 
 For how this is secured, see [Security Model → AI apps](security-model.md#ai-apps-mcp).

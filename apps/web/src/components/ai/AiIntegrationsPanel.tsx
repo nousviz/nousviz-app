@@ -386,7 +386,7 @@ export default function AiIntegrationsPanel() {
               <div className="text-xs font-display uppercase tracking-wider text-muted-foreground">What your AI can use</div>
               {info.plugins.length === 0 && info.connections.length === 0 ? (
                 <div className="text-sm text-muted-foreground space-y-1">
-                  <p>Nothing yet: no plugins or connections are picked for your AI.</p>
+                  <p>Nothing yet. A plugin has to be picked for your AI, and its plugin.yaml has to allow AI (ai: allowed: true).</p>
                   {info.can_manage
                     ? <Link to="/system/users" className="text-primary text-sm">Pick them in System → Users (AI button on your row)</Link>
                     : <p>Ask a superadmin to pick the plugins you need.</p>}

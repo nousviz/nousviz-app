@@ -239,6 +239,9 @@ def ai_problems(files: PluginFiles) -> list[dict[str, Any]]:
     tables, columns = block.get("exclude_tables"), block.get("exclude_columns")
     tables = tables if isinstance(tables, list) else []
     columns = columns if isinstance(columns, dict) else {}
+    if (tables or columns) and "allowed" not in block:
+        out.append(_problem(WARNING, f, "ai.allowed", "not set, so AI can read nothing of this plugin",
+                            "add allowed: true to let AI read what the lists don't hide"))
     out += [_problem(ERROR, f, f"ai.exclude_columns.{table}", "must be array; got nothing", see)
             for table, names in columns.items() if names is None]
 

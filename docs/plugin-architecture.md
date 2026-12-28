@@ -327,21 +327,27 @@ Plugins that omit `permissions:` fall back to the legacy method-derived defaults
 ### AI access — the ai: field
 
 AI apps connected to NousViz ([AI Integrations](ai-integrations.md)) can read
-plugin data. They only read plugins that a superadmin picked for a person's
-AI, and never more than that person may see. The optional `ai:` block lets
-you, the plugin's author, keep data away from **every** AI app, whatever a
-superadmin picks:
+plugin data, but only of plugins that allow it. You, the plugin's author,
+allow it with the `ai:` block, which also hides tables and columns from
+**every** AI app. A superadmin then picks whose AI may use the plugin, and
+nobody's AI sees more than that person may:
 
 ```yaml
 ai:
-  allowed: true                         # false: never offered to AI (default true)
-  exclude_tables: [hubspot_contacts]    # hidden from AI tools
-  exclude_columns:                      # hidden columns, per table
+  allowed: true                         # required: the default is false
+  exclude_tables:                       # hidden tables, as many as you need
+    - hubspot_contacts
+    - hubspot_sync_state
+  exclude_columns:                      # hidden columns, for as many tables as you need
     hubspot_deals: [owner_email, notes]
+    hubspot_companies: [phone]
 ```
 
-- **Omit the block** and the plugin's tables are available to AI, within
-  the superadmin's picks and the person's own access.
+- **Without `allowed: true` the plugin is never offered to AI**, whatever a
+  superadmin picks. That is the same with no block at all, and with a block
+  that only has lists.
+- **With it, everything you don't hide is readable**, including tables and
+  columns a later version adds. Look at the block again whenever you add one.
 - **A malformed block counts as `allowed: false`.** This includes unknown
   keys, wrong types, and table or column names that aren't lists. The plugin
   is then hidden from AI and the problem is shown to admins.

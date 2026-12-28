@@ -2,16 +2,16 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/nousviz/nousviz-app/blob/main/sdk/nousviz_sdk/schemas/ai.schema.json",
   "title": "plugin.yaml ai:",
-  "description": "What AI apps may read of a plugin's Postgres tables. Without the block, every table is readable.",
+  "description": "What AI apps may read of a plugin's Postgres tables. Without `allowed: true`, nothing is.",
   "type": "object",
   "properties": {
     "allowed": {
       "type": "boolean",
-      "description": "false: the plugin is never offered to AI. Default true."
+      "description": "true: AI may read the plugin, except what the lists below hide. Default false: never offered to AI."
     },
     "exclude_tables": {
       "type": "array",
-      "description": "Tables hidden from AI.",
+      "description": "Tables hidden from AI. Every other declared table is readable.",
       "items": {
         "type": "string",
         "minLength": 1

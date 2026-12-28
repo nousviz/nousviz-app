@@ -8,8 +8,9 @@ An AI app acting for a person sees a plugin only when all of these hold:
    (``users.ai_plugins``; empty = none, NULL = all, including plugins
    installed later);
 3. the person may use the plugin (their B305 plugin access);
-4. the plugin's author didn't rule it out (``ai: {allowed: false}``) and it
-   isn't a utility plugin.
+4. the plugin's author allowed it (``ai: {allowed: true}`` in plugin.yaml;
+   a plugin that doesn't say so is never offered) and it isn't a utility
+   plugin.
 
 MySQL / ClickHouse connections work the same way: the person must be able
 to query the connection (connection grants; admins always can) and it must
@@ -74,11 +75,12 @@ def _picked(value: Any) -> Optional[set[str]]:
 
 @dataclass(frozen=True)
 class PluginAiPolicy:
-    """What a plugin's author allows AI to see.
+    """What a plugin's author allows AI to see: nothing, unless the block
+    says ``allowed: true``.
 
     ```yaml
     ai:
-      allowed: false                      # never offered to AI
+      allowed: true                       # without this line: never offered
       exclude_tables: [hubspot_contacts]  # hidden from AI tools
       exclude_columns:
         hubspot_deals: [owner_email]
@@ -86,7 +88,7 @@ class PluginAiPolicy:
     A malformed block counts as ``allowed: false`` (fail closed); the
     grant sync reports it in System → Logs (source ai).
     """
-    allowed: bool = True
+    allowed: bool = False
     exclude_tables: frozenset[str] = frozenset()
     exclude_columns: dict[str, frozenset[str]] = field(default_factory=dict)
     error: Optional[str] = None
@@ -100,7 +102,7 @@ def parse_ai_block(block: Any) -> PluginAiPolicy:
     unknown = set(block) - {"allowed", "exclude_tables", "exclude_columns"}
     if unknown:
         return PluginAiPolicy(allowed=False, error=f"`ai:` has unknown key(s) {sorted(unknown)}")
-    allowed = block.get("allowed", True)
+    allowed = block.get("allowed", False)
     if not isinstance(allowed, bool):
         return PluginAiPolicy(allowed=False, error="`ai.allowed` must be true or false")
     tables = block.get("exclude_tables") or []

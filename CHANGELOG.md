@@ -40,8 +40,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   MySQL / ClickHouse connections their AI may use: specific ones, or all,
   including ones added later. It also lists their connected apps. Nobody's
   AI can use a plugin nobody picked, so a plugin installed later stays away
-  from AI. A plugin's author can rule it out, or hide tables and columns,
-  with an `ai:` block in `plugin.yaml`. Utility plugins are never offered.
+  from AI. A plugin's author has to allow AI first, with `ai: allowed: true`
+  in `plugin.yaml`, and can hide tables and columns there; a plugin that
+  doesn't mention AI is never offered. Neither are utility plugins.
   New permissions: `mcp.use` (the superadmin role; anyone else is turned on
   per person) and `mcp.manage`. Turning AI off disconnects their apps and
   their API keys stop working for AI at once; deactivating them also

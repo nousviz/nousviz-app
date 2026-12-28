@@ -39,8 +39,13 @@ def _manifest(ai=None, typ=None, tables=("t_a", "t_b")):
 COLS = {"t_a": ["id", "email", "amount"], "t_b": ["id", "x"]}
 
 
-def test_ai_grants_cover_every_existing_table_by_default():
-    assert plan_ai_grants(_manifest(tables=("t_a", "t_b", "t_missing")), COLS) == {"t_a": ALL_COLUMNS, "t_b": ALL_COLUMNS}
+def test_a_plugin_that_does_not_mention_ai_gets_no_grants():
+    assert plan_ai_grants(_manifest(), COLS) == {"t_a": None, "t_b": None}
+    assert plan_ai_grants(_manifest(ai={"exclude_tables": ["t_b"]}), COLS) == {"t_a": None, "t_b": None}
+
+
+def test_ai_grants_cover_every_existing_table_of_a_plugin_that_allows_ai():
+    assert plan_ai_grants(_manifest(ai={"allowed": True}, tables=("t_a", "t_b", "t_missing")), COLS) == {"t_a": ALL_COLUMNS, "t_b": ALL_COLUMNS}
 
 
 def test_a_malformed_ai_block_is_reported_in_the_logs(monkeypatch):
@@ -70,8 +75,8 @@ def test_the_grant_sync_warns_about_misspelled_names(monkeypatch):
     from apps.api.src.services import plugin_grants
     logged = []
     monkeypatch.setattr(log_events, "log_job_event", lambda *a, **k: logged.append((a, k)))
-    manifests = {"p1": _manifest(ai={"exclude_columns": {"t_a": ["emial"]}}),
-                 "p2": _manifest(ai={"exclude_columns": {"t_a": ["email"]}})}
+    manifests = {"p1": _manifest(ai={"allowed": True, "exclude_columns": {"t_a": ["emial"]}}),
+                 "p2": _manifest(ai={"allowed": True, "exclude_columns": {"t_a": ["email"]}})}
     monkeypatch.setattr(plugin_grants, "_read_manifest", manifests.get)
 
     class Conn:
@@ -103,12 +108,20 @@ def test_the_grant_sync_warns_about_misspelled_names(monkeypatch):
 
 
 def test_hidden_columns_get_no_column_grant_and_hidden_tables_no_grant():
-    plan = plan_ai_grants(_manifest(ai={"exclude_tables": ["t_b"], "exclude_columns": {"t_a": ["email"]}}), COLS)
+    plan = plan_ai_grants(_manifest(ai={"allowed": True, "exclude_tables": ["t_b"], "exclude_columns": {"t_a": ["email"]}}), COLS)
     assert plan == {"t_a": ["id", "amount"], "t_b": None}
 
 
+def test_several_tables_and_columns_of_several_tables_can_be_hidden():
+    cols = {"t_a": ["id", "email", "phone"], "t_b": ["id", "x", "y"], "t_c": ["id"], "t_d": ["id"], "t_e": ["id"]}
+    ai = {"allowed": True, "exclude_tables": ["t_c", "t_d"],
+          "exclude_columns": {"t_a": ["email", "phone"], "t_b": ["x"]}}
+    assert plan_ai_grants(_manifest(ai=ai, tables=tuple(cols)), cols) == {
+        "t_a": ["id"], "t_b": ["id", "y"], "t_c": None, "t_d": None, "t_e": ALL_COLUMNS}
+
+
 def test_a_table_whose_columns_are_all_hidden_gets_no_grant():
-    assert plan_ai_grants(_manifest(ai={"exclude_columns": {"t_b": ["id", "x"]}}), COLS)["t_b"] is None
+    assert plan_ai_grants(_manifest(ai={"allowed": True, "exclude_columns": {"t_b": ["id", "x"]}}), COLS)["t_b"] is None
 
 
 @pytest.mark.parametrize("manifest", [

@@ -240,8 +240,8 @@ def _ai_problems(root: Path, ai) -> list[tuple[str, str, str]]:
 
 
 @pytest.mark.parametrize("ai", [
-    None, {}, {"allowed": False}, {"exclude_tables": None},
-    {"exclude_tables": ["shop_state"], "exclude_columns": {"shop_daily_sales": ["customer_ref"]}},
+    None, {}, {"allowed": False}, {"allowed": True}, {"exclude_tables": None},
+    {"allowed": True, "exclude_tables": ["shop_state"], "exclude_columns": {"shop_daily_sales": ["customer_ref"]}},
 ])
 def test_a_correct_ai_block_has_no_problems(tmp_path, ai):
     assert _ai_problems(tmp_path / "p", ai) == []
@@ -258,25 +258,31 @@ def test_an_ai_block_nousviz_would_refuse_is_an_error(tmp_path, ai):
     from apps.api.src.ai.policy import parse_ai_block
     assert parse_ai_block(ai).error
     problems = _ai_problems(tmp_path / "p", ai)
-    assert problems and all(level == "error" and path.startswith("ai") for level, path, _ in problems)
+    assert "error" in {level for level, _, _ in problems}
+    assert all(path.startswith("ai") for _, path, _ in problems)
 
 
 def test_misspelled_names_in_the_ai_block_are_reported(tmp_path):
     root = tmp_path / "p"
-    assert _ai_problems(root, {"exclude_tables": ["shop_stat"], "exclude_columns": {"shop_sales": ["x"]}}) == [
+    assert _ai_problems(root, {"allowed": True, "exclude_tables": ["shop_stat"], "exclude_columns": {"shop_sales": ["x"]}}) == [
         ("error", "ai.exclude_tables", "no Postgres table 'shop_stat', so this hides nothing"),
         ("error", "ai.exclude_columns", "no Postgres table 'shop_sales', so this hides nothing")]
     with pytest.raises(AssertionError, match="shop_stat"):
         testing.assert_semantics_complete(root)
-    assert _ai_problems(root, {"exclude_columns": {"shop_daily_sales": ["customer_reff", "customer_*", "country"]}}) == [
+    assert _ai_problems(root, {"allowed": True, "exclude_columns": {"shop_daily_sales": ["customer_reff", "customer_*", "country"]}}) == [
         ("warning", "ai.exclude_columns.shop_daily_sales",
          f"no migration creates shop_daily_sales.{name}, so this hides nothing")
         for name in ("customer_reff", "customer_*")]
 
 
+def test_an_ai_block_with_lists_but_without_allowed_is_reported(tmp_path):
+    assert _ai_problems(tmp_path / "p", {"exclude_tables": ["shop_state"]}) == [
+        ("warning", "ai.allowed", "not set, so AI can read nothing of this plugin")]
+
+
 def test_an_ai_block_cannot_hide_a_clickhouse_table(tmp_path):
     manifest = {**MANIFEST, "databases": {**MANIFEST["databases"], "clickhouse": {"tables": ["shop_clicks"]}},
-                "ai": {"exclude_tables": ["shop_clicks"]}}
+                "ai": {"allowed": True, "exclude_tables": ["shop_clicks"]}}
     root = make_plugin(tmp_path / "p", questions=EIGHT, manifest=manifest)
     assert [p["path"] for p in errors(root)] == ["ai.exclude_tables"]
 
@@ -568,7 +574,7 @@ def test_the_starters_commented_ai_example_is_valid_when_uncommented(tmp_path):
     text = (STARTER / "plugin.yaml").read_text()
     lines = text[text.index("# ai:\n"):].split("\n\n")[0].splitlines()
     block = yaml.safe_load("\n".join(line.removeprefix("# ") for line in lines))["ai"]
-    assert block["exclude_tables"] and block["exclude_columns"]
+    assert block["allowed"] is True and block["exclude_tables"] and block["exclude_columns"]
     files = semantics.load(STARTER)
     files.manifest["ai"] = block
     assert semantics.validate(files) == semantics.validate(STARTER)

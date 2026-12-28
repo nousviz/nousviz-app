@@ -142,19 +142,26 @@ table doesn't have. `certified: false` marks a draft.
 
 ## What AI may read
 
-AI apps connected to NousViz can query your plugin's Postgres tables. A
-superadmin decides whose AI may use the plugin. You decide what no AI may
-see, with the optional `ai:` block in `plugin.yaml`:
+AI apps connected to NousViz can query a plugin's Postgres tables, but only
+if the plugin allows it. You decide that, and what stays hidden, with the
+`ai:` block in `plugin.yaml`. A superadmin then decides whose AI may use the
+plugin.
 
 ```yaml
 ai:
-  exclude_tables: [shop_sync_state]        # whole tables
-  exclude_columns:                         # single columns, per table
+  allowed: true
+  exclude_tables:                          # whole tables
+    - shop_sync_state
+    - shop_raw_payloads
+  exclude_columns:                         # columns, per table
     shop_customers: [email, first_name, last_name]
+    shop_orders: [note, shipping_address]
 ```
 
-- **Without the block, every table is readable.** `allowed: false` keeps the
-  whole plugin away from AI.
+- **Without `allowed: true`, AI reads nothing.** That is so with no block at
+  all, and with a block that only has lists.
+- **With it, everything you don't hide is readable**, including tables you
+  add later. Look at the block again whenever you add a table or a column.
 - **Hide personal data, secrets, raw payloads and free text written by
   outsiders.** Free text can carry instructions aimed at the AI.
 - **`sensitive: true` in `semantics.yaml` is not enough.** It keeps values out

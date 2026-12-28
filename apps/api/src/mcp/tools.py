@@ -63,8 +63,9 @@ def _whoami(request: Request, _args: dict) -> dict:
         "connections": connections,
     }
     if not plugins and not connections:
-        out["note"] = ("No plugins or connections are picked for this person's AI yet. A superadmin "
-                       "picks them in NousViz under System → Users, with the AI button on this person's row.")
+        out["note"] = ("There is nothing this person's AI may read yet. A superadmin picks plugins and connections "
+                       "in NousViz under System → Users, with the AI button on this person's row. A plugin can be "
+                       "used only if its plugin.yaml allows AI (`ai: allowed: true`).")
     return out
 
 

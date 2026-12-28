@@ -159,7 +159,7 @@ export default function AiAccessDialog({ userId, onClose, onSaved }: {
               <div className={cn("space-y-5", !on && "opacity-50")}>
                 <PickList title="Plugins their AI may use" choices={data.plugin_choices} value={plugins} onChange={setPlugins}
                           disabled={!on || busy} allLabel="All, including new ones"
-                          empty="No plugins to offer: they can't use any plugin that allows AI." />
+                          empty="No plugins to offer. A plugin shows here when they can use it and its plugin.yaml allows AI (ai: allowed: true)." />
                 <PickList title="Database connections their AI may query" choices={data.connection_choices} value={conns}
                           onChange={setConns} disabled={!on || busy} allLabel="All, including new ones"
                           empty={<>They can't query any MySQL or ClickHouse connection. Grant one on its page under <Link to="/connections" className="text-primary">Connections</Link>.</>} />

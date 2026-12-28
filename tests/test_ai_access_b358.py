@@ -39,10 +39,12 @@ def test_ai_permissions_belong_to_superadmin_and_manage_is_sensitive():
 # ── The `ai:` block in plugin.yaml ───────────────────────────────────────
 
 @pytest.mark.parametrize("block,allowed,error", [
-    (None, True, None),
-    ({}, True, None),
+    (None, False, None),                                     # not mentioned: not allowed
+    ({}, False, None),
     ({"allowed": False}, False, None),
-    ({"exclude_tables": ["t1"], "exclude_columns": {"t2": ["email"]}}, True, None),
+    ({"allowed": True}, True, None),
+    ({"exclude_tables": ["t1"]}, False, None),               # lists alone allow nothing
+    ({"allowed": True, "exclude_tables": ["t1"], "exclude_columns": {"t2": ["email"]}}, True, None),
     ("yes", False, "mapping"),
     ({"allowed": "no"}, False, "true or false"),
     ({"exclude_tables": "t1"}, False, "list"),
@@ -76,27 +78,29 @@ def _user(role="analyst", uid="u1", **ai):
 
 
 def test_future_plugin_stays_away_from_ai_until_picked_and_needs_no_code(plugin_dirs, monkeypatch):
-    plugin_dirs("acme-crm", "name: acme-crm\ndisplay_name: Acme CRM\ndatabases:\n  postgres:\n    tables: [acme_deals]\n")
+    plugin_dirs("acme-crm", "name: acme-crm\ndisplay_name: Acme CRM\nai:\n  allowed: true\n"
+                "databases:\n  postgres:\n    tables: [acme_deals]\n")
+    plugin_dirs("acme-silent", "name: acme-silent\n")
     plugin_dirs("acme-pii", "name: acme-pii\nai:\n  allowed: false\n")
-    plugin_dirs("acme-db", "name: acme-db\ntype: utility\n")
+    plugin_dirs("acme-db", "name: acme-db\ntype: utility\nai:\n  allowed: true\n")
     plugin_dirs("acme-bad", "name: acme-bad\nai: true\n")
     monkeypatch.setattr(pv, "is_per_user_filter_enabled", lambda: False)
 
-    assert policy.offerable_plugins() == {"acme-crm"}            # utility, forbidden and malformed are never offered
+    assert policy.offerable_plugins() == {"acme-crm"}            # utility, silent, forbidden and malformed never are
     assert policy.ai_plugins_for_user(_user()) == set()           # installed, but nobody picked it
-    picked = _user(ai_plugins=["acme-crm", "acme-pii", "acme-bad"])
-    assert policy.ai_plugins_for_user(picked) == {"acme-crm"}     # the author's `allowed: false` wins over a pick
+    picked = _user(ai_plugins=["acme-crm", "acme-pii", "acme-bad", "acme-silent"])
+    assert policy.ai_plugins_for_user(picked) == {"acme-crm"}     # what the author didn't allow wins over a pick
     everything = _user(ai_plugins=None)                           # "all, including new ones"
     assert policy.ai_plugins_for_user(everything) == {"acme-crm"}
-    plugin_dirs("acme-new", "name: acme-new\n")                  # installed later
+    plugin_dirs("acme-new", "name: acme-new\nai:\n  allowed: true\n")                  # installed later
     assert "acme-new" in policy.ai_plugins_for_user(everything)
     assert "acme-new" not in policy.ai_plugins_for_user(picked)
     assert policy.plugin_ai_policy("acme-bad").error
 
 
 def test_ai_plugins_never_exceed_the_persons_own_plugin_access(plugin_dirs, monkeypatch):
-    plugin_dirs("p1", "name: p1\n")
-    plugin_dirs("p2", "name: p2\n")
+    plugin_dirs("p1", "name: p1\nai:\n  allowed: true\n")
+    plugin_dirs("p2", "name: p2\nai:\n  allowed: true\n")
     monkeypatch.setattr(pv, "is_per_user_filter_enabled", lambda: True)
     monkeypatch.setattr(pv, "allowed_plugin_slugs_for_user", lambda uid, role: {"p2"})
     assert policy.plugins_user_can_use(_user()) == {"p2"}
@@ -119,7 +123,7 @@ def test_ai_connections_are_picked_from_those_the_person_may_query(monkeypatch):
 
 
 def test_manifest_cache_rereads_a_changed_plugin_yaml(plugin_dirs):
-    plugin_dirs("p3", "name: p3\n")
+    plugin_dirs("p3", "name: p3\nai:\n  allowed: true\n")
     assert policy.plugin_ai_policy("p3").allowed
     import os
     import time
