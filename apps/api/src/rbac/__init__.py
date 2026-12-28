@@ -38,6 +38,8 @@ from .routes import (
     PLUGIN_ROUTE_GUARDS,
     register_plugin_route_guard,
     match_plugin_route_guard,
+    register_plugin_route,
+    match_plugin_route_permission,
 )
 from .audit import log_decision
 from .config_audit import log_config_change
@@ -78,6 +80,8 @@ __all__ = [
     "PLUGIN_ROUTE_GUARDS",
     "register_plugin_route_guard",
     "match_plugin_route_guard",
+    "register_plugin_route",
+    "match_plugin_route_permission",
     "log_decision",
     "log_config_change",
     "requires",

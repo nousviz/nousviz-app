@@ -1562,6 +1562,8 @@ The marketplace install flow shows a trust warning modal for community and priva
 
 All plugin routes registered via `api/routes.py` are covered by the global auth middleware. When `AUTH_REQUIRED=true`, every plugin route requires a valid session or API key unless the operator explicitly adds the route prefix to `PUBLIC_PREFIXES`.
 
+For signed-in users the middleware also enforces the permission of every route under `/api/plugins/<slug>/`: the one from `permissions:`, or viewer+ for GETs and admin+ for the rest. API keys have instance-wide access and pass this check, except on `step_up: true` and `reveal_secrets` routes. Routes a plugin mounts under another prefix only need a signed-in caller or API key, so check the role there yourself.
+
 Plugin authors must **not** patch `PUBLIC_PREFIXES` in their own code. If a plugin genuinely needs a public endpoint (e.g. a webhook receiver), document this requirement and instruct operators to add the prefix manually in `auth.py`.
 
 `/api/data-port/` is **not** in the public prefix list. Data port tables may contain sensitive operator data. Embed widgets that call data port endpoints must authenticate with an API key (`X-API-Key` header). Use `AUTH_REQUIRED=false` in local development to allow unauthenticated access.

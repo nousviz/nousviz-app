@@ -136,3 +136,152 @@ def test_plugin_write_route_allows_analyst(monkeypatch: pytest.MonkeyPatch):
     client = TestClient(app)
     resp = client.get(f"/api/plugins/{slug}/data")
     assert resp.status_code == 200
+
+
+# ── Through the real loader ─────────────────────────────────────────────
+#
+# Plugins are mounted with include_router(), which newer FastAPI versions
+# keep as one entry in app.routes. These go through the loader's own
+# registration so that a plugin's rules are enforced as in production.
+
+ROLES = ["viewer", "analyst", "admin", "superadmin"]
+DECLARED = {"permissions": {"default": "read", "routes": [
+    {"method": "POST", "path": "*/notes/*", "level": "write"},
+    {"method": "POST", "level": "configure"},
+]}}
+
+
+@pytest.fixture
+def load_plugin(monkeypatch: pytest.MonkeyPatch):
+    """load_plugin(manifest) mounts a plugin the way core does and returns
+    call(method, path, role) for it."""
+    from fastapi import APIRouter
+    from apps.api.src import plugin_loader
+    from apps.api.src.middleware import auth as middleware_mod
+    from apps.api.src.rbac.routes import register_route
+
+    def load(manifest: dict):
+        slug = f"test-{uuid.uuid4().hex[:8]}"
+        router = APIRouter()
+
+        def add(method, path):
+            router.add_api_route(f"/plugins/{slug}{path}", lambda: {"ran": path}, methods=[method])
+
+        add("GET", "/data")
+        add("POST", "/sync-now")
+        add("POST", "/properties/{property_id}/select")
+        add("POST", "/notes/{note_id}")
+        add("POST", "/explicit")
+        register_route("POST", f"/api/plugins/{slug}/explicit", "data.sync")
+
+        core = APIRouter()
+        core.add_api_route("/api/plugins/core-page", lambda: {"ran": "core"}, methods=["POST"])
+
+        app = FastAPI()
+        app.include_router(core)
+        app.include_router(router, prefix="/api")
+        monkeypatch.setattr(plugin_loader, "_load_plugin_manifests", lambda: {slug: manifest})
+        plugin_loader._auto_register_plugin_routes(app)
+        app.add_middleware(middleware_mod.AuthMiddleware)
+        client = TestClient(app, headers={"X-Session-Token": "t"})
+
+        def call(method, path, role):
+            _patch_get_me(monkeypatch, role)
+            full = path if path.startswith("/api/") else f"/api/plugins/{slug}{path}"
+            return client.request(method, full)
+
+        call.client, call.slug = client, slug
+        return call
+
+    return load
+
+
+def _allowed(call, method, path) -> list[str]:
+    result = {role: call(method, path, role).status_code for role in ROLES}
+    assert set(result.values()) <= {200, 403}, result
+    return [role for role, status in result.items() if status == 200]
+
+
+@pytest.mark.parametrize("path, declared, default", [
+    ("/sync-now", ["admin", "superadmin"], ["admin", "superadmin"]),
+    ("/properties/123/select", ["admin", "superadmin"], ["admin", "superadmin"]),
+    ("/properties/a%23b%3F/select", ["admin", "superadmin"], ["admin", "superadmin"]),
+    ("/notes/5", ["analyst", "admin", "superadmin"], ["admin", "superadmin"]),
+    # The plugin registered this one itself, as analyst+.
+    ("/explicit", ["analyst", "admin", "superadmin"], ["analyst", "admin", "superadmin"]),
+])
+def test_mounted_plugin_actions_are_enforced(load_plugin, path, declared, default):
+    assert _allowed(load_plugin(DECLARED), "POST", path) == declared
+    assert _allowed(load_plugin({}), "POST", path) == default
+
+
+@pytest.mark.parametrize("manifest", [DECLARED, {}])
+def test_mounted_plugin_reads_stay_open_to_viewers(load_plugin, manifest):
+    assert _allowed(load_plugin(manifest), "GET", "/data") == ROLES
+
+
+def test_cores_own_routes_get_no_plugin_default(load_plugin):
+    """A core route at a literal path under /api/plugins/ checks itself."""
+    from apps.api.src.rbac import ROUTE_PERMISSIONS
+    assert _allowed(load_plugin({}), "POST", "/api/plugins/core-page") == ROLES
+    assert ("POST", "/api/plugins/core-page") not in ROUTE_PERMISSIONS
+
+
+def test_api_keys_keep_instance_wide_access(load_plugin, monkeypatch):
+    """docs/security-model.md: headless agents post to plugins with a key."""
+    from apps.api.src.middleware import auth as middleware_mod
+    call = load_plugin(DECLARED)
+    _patch_get_me(monkeypatch, "viewer")
+    monkeypatch.setattr(middleware_mod, "get_authenticated_identity", lambda r: "apikey:agent")
+    assert call.client.post(f"/api/plugins/{call.slug}/sync-now").status_code == 200
+
+
+@pytest.mark.parametrize("role, status", [("viewer", 403), ("admin", 200), (None, 403)])
+def test_admin_proxy_cookie_uses_the_users_role(load_plugin, monkeypatch, role, status):
+    """B304 cookie requests carry no session token. None = user not found."""
+    import contextlib
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    import apps.api.src.db as db_mod
+    import apps.api.src.routes.auth as auth_mod
+
+    def no_session(*_a, **_k):
+        raise HTTPException(401, "Not authenticated")
+
+    call = load_plugin(DECLARED)
+    _patch_get_me(monkeypatch, "viewer")
+    monkeypatch.setattr(auth_mod, "get_me", no_session)
+    asked = []
+    cursor = SimpleNamespace(execute=lambda sql, params: asked.append(params),
+                             fetchone=lambda: (role,) if role else None)
+    monkeypatch.setattr(db_mod, "get_pg_conn",
+                        lambda: contextlib.nullcontext(SimpleNamespace(cursor=lambda: cursor)))
+    client = TestClient(call.client.app)
+    assert client.post(f"/api/plugins/{call.slug}/sync-now").status_code == status
+    assert ("test-user",) in asked
+
+
+def test_the_route_that_runs_is_the_one_checked(monkeypatch):
+    """`/items/{id}` is tried before `/items/bulk`, so its rule applies."""
+    from fastapi import APIRouter
+    from apps.api.src import plugin_loader
+    from apps.api.src.rbac import match_plugin_route_permission
+
+    slug = f"test-{uuid.uuid4().hex[:8]}"
+    base = f"/api/plugins/{slug}"
+    router = APIRouter()
+    for path in ("/items/{id}", "/items/bulk"):
+        router.add_api_route(base + path, lambda: {}, methods=["POST"])
+    app = FastAPI()
+    app.include_router(router)
+    monkeypatch.setattr(plugin_loader, "_load_plugin_manifests", lambda: {slug: {"permissions": {
+        "default": "admin", "routes": [{"path": f"{base}/items/bulk", "level": "read"}]}}})
+    plugin_loader._auto_register_plugin_routes(app)
+    assert match_plugin_route_permission("POST", f"{base}/items/bulk") == f"plugin.{slug}.admin"
+
+
+def test_unreadable_manifest_still_gets_the_defaults(monkeypatch, tmp_path):
+    from apps.api.src import plugin_loader
+    (tmp_path / "plugin.yaml").write_text("permissions: [unclosed")
+    monkeypatch.setattr(plugin_loader, "discover_plugins", lambda: [{"slug": "broken", "dir": tmp_path}])
+    assert plugin_loader._load_plugin_manifests() == {"broken": {}}

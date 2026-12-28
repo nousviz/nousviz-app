@@ -663,9 +663,9 @@ def _slug_from_route_path(path: str) -> Optional[str]:
 def _load_plugin_manifests() -> dict[str, dict[str, Any]]:
     """Read every installed plugin's manifest. Returns {slug: manifest_dict}.
 
-    Errors during read are logged and the plugin is omitted from the
-    map — that means `_auto_register_plugin_routes` falls back to legacy
-    defaults for it.
+    A missing or unreadable manifest is an empty dict, so
+    `_auto_register_plugin_routes` still gives that plugin's routes the
+    legacy defaults.
     """
     import yaml
 
@@ -673,6 +673,7 @@ def _load_plugin_manifests() -> dict[str, dict[str, Any]]:
     for plugin in discover_plugins():
         slug = plugin["slug"]
         manifest_path = plugin["dir"] / "plugin.yaml"
+        manifests[slug] = {}
         if not manifest_path.exists():
             continue
         try:
@@ -706,11 +707,12 @@ def _auto_register_plugin_routes(app: FastAPI) -> None:
     conflict for differing permissions, but the same-permission case
     is idempotent.
 
-    "Plugin route" = any route under /api/plugins/<installed_slug>/* OR
-    a route belonging to a plugin's extra_router (e.g. /api/webhooks/in/*
-    from the webhooks plugin).
+    "Plugin route" = any route under /api/plugins/<installed_slug>/*. The
+    auth middleware enforces these permissions. Routes a plugin mounts
+    elsewhere (e.g. /api/webhooks/in/*) only need a signed-in caller, unless
+    the plugin checks more itself.
     """
-    from .rbac import ROUTE_PERMISSIONS, PUBLIC_ROUTES, register_route
+    from .rbac import ROUTE_PERMISSIONS, PUBLIC_ROUTES, register_plugin_route, register_route
     from .rbac.routes import PluginRouteGuard, register_plugin_route_guard
     from .rbac.plugin_permissions import (
         register_all_plugin_levels,
@@ -780,19 +782,22 @@ def _auto_register_plugin_routes(app: FastAPI) -> None:
     auto_count = 0
     per_plugin_count = 0
     legacy_count = 0
-    for route in app.routes:
-        if not hasattr(route, "methods"):
+    for route in _iter_effective_routes(app.routes):
+        path = getattr(route, "path", None)
+        methods = getattr(route, "methods", None)
+        if not path or not methods:
             continue
-        path = route.path
-        if not path.startswith("/api/"):
-            continue
+        # Core's own literal paths (/api/plugins/updates) are not a plugin.
         slug = _slug_from_route_path(path)
-        cfg = plugin_perms.get(slug) if slug else None
+        if slug not in plugin_perms:
+            continue
+        cfg = plugin_perms[slug]
 
-        for method in route.methods:
+        for method in methods:
             if method == "HEAD":
                 continue
             key = (method, path)
+            register_plugin_route(slug, method, path)
             if key in ROUTE_PERMISSIONS or key in PUBLIC_ROUTES:
                 continue
 
@@ -823,10 +828,7 @@ def _auto_register_plugin_routes(app: FastAPI) -> None:
             auto_count, per_plugin_count, legacy_count,
         )
 
-    # B348: step-up / sensitive-level guards. A separate pass over the
-    # *effective* route table: newer FastAPI versions keep included
-    # routers as lazy `_IncludedRouter` entries in `app.routes`, which the
-    # loop above doesn't descend into. Guards are registered whether or
+    # B348: step-up / sensitive-level guards. Registered whether or
     # not the route was registered explicitly, so a plugin can't skip
     # core's step-up check or the reveal audit.
     guard_count = 0

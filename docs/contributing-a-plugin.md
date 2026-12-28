@@ -83,7 +83,7 @@ Rules apply in **first-match-wins** order — list more specific rules before mo
 
 ### What happens if you omit `permissions:`
 
-Plugins without a `permissions:` block fall back to the legacy B229 method-derived default — `plugins.read` for GETs, `plugins.configure` for everything else. This works (your plugin keeps running) but operators can't fine-tune per-plugin grants for you. The matrix UI flags these rows with a `legacy` badge so the operator knows to ask you to add `permissions:` in your next release.
+Plugins without a `permissions:` block fall back to the legacy B229 method-derived default — `plugins.read` (viewer+) for GETs, `plugins.configure` (admin+) for everything else. If analysts should be able to use some of your actions, declare them with `level: write`. This works (your plugin keeps running) but operators can't fine-tune per-plugin grants for you. The matrix UI flags these rows with a `legacy` badge so the operator knows to ask you to add `permissions:` in your next release.
 
 ### Validation
 
