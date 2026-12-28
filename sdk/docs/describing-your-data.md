@@ -56,6 +56,7 @@ Examples use made-up names.
 | File | What it holds | Who reads it |
 |---|---|---|
 | `evals/questions.yaml` | Golden questions and verdicts | The data guide, agents, the score, the plugin builder |
+| `plugin.yaml` `ai:` | Tables and columns hidden from AI | Core |
 | `plugin.yaml` `datasets:` | Each table's label, description, grain and freshness | The data catalog, alerts, agents |
 | `semantics.yaml` | Tables, columns, rules, glossary, data tests | Agents, database comments, the data guide |
 | `metrics.yaml` | Certified KPIs, one SQL expression each | Agents, dashboards, alerts |
@@ -138,6 +139,44 @@ metrics:
 
 One expression, over one table. The check fails if it names a column the
 table doesn't have. `certified: false` marks a draft.
+
+## What AI may read
+
+AI apps connected to NousViz can query a plugin's Postgres tables, but only
+if the plugin allows it. You decide that, and what stays hidden, with the
+`ai:` block in `plugin.yaml`. A superadmin then decides whose AI may use the
+plugin.
+
+```yaml
+ai:
+  allowed: true
+  exclude_tables:                          # whole tables
+    - shop_sync_state
+    - shop_raw_payloads
+  exclude_columns:                         # columns, per table
+    shop_customers: [email, first_name, last_name]
+    shop_orders: [note, shipping_address]
+```
+
+- **Without `allowed: true`, AI reads nothing.** That is so with no block at
+  all, and with a block that only has lists.
+- **With it, everything you don't hide is readable**, including tables you
+  add later. Look at the block again whenever you add a table or a column.
+- **Hide personal data, secrets, raw payloads and free text written by
+  outsiders.** Free text can carry instructions aimed at the AI.
+- **`sensitive: true` in `semantics.yaml` is not enough.** It keeps values out
+  of the SDK's sample values; only the `ai:` block stops AI reading a column.
+- **Spell names exactly as your migrations do**, without wildcards. A
+  misspelled table or column hides nothing, and the real one stays readable.
+- **A mistake in the format hides the whole plugin from AI**, for example an
+  unknown key or a single name where a list belongs.
+- **It covers Postgres tables only.** Access to ClickHouse and MySQL data is
+  set on the NousViz connection.
+
+`check` reports a wrong format or an undeclared table as an error, and a
+column no migration creates as a warning. It can't know which columns are
+personal: that part is yours. NousViz versions without AI access ignore the
+block.
 
 ## Check it and score it
 

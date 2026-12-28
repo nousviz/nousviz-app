@@ -217,6 +217,48 @@ def manifest_problems(files: PluginFiles) -> list[dict[str, Any]]:
     tier = (files.manifest.get("evals") or {}).get("tier") if isinstance(files.manifest.get("evals"), dict) else None
     if tier is not None and tier not in ("A", "B", "C"):
         out.append(_problem(ERROR, f, "evals.tier", f"tier must be A, B or C; got {tier!r}", ""))
+    return out + ai_problems(files)
+
+
+def ai_problems(files: PluginFiles) -> list[dict[str, Any]]:
+    """Problems in plugin.yaml's ``ai:`` block (what AI apps may read).
+
+    NousViz hides the whole plugin from AI when the block's format is wrong,
+    but a misspelled table or column hides nothing, so both are reported."""
+    f, block = "plugin.yaml", files.manifest.get("ai")
+    if block is None:
+        return []
+    see = "see nousviz_sdk/schemas/ai.schema.json; until it is fixed, NousViz hides the whole plugin from AI"
+    out = [_problem(ERROR, f, "ai" if path == "(top level)" else f"ai.{path}", message, see)
+           for path, message in _schema.check(block, _schema.schema("ai"))]
+    if not isinstance(block, dict):
+        return out
+    # An empty value is not the same as leaving the key out; the schema check skips it.
+    if "allowed" in block and block["allowed"] is None:
+        out.append(_problem(ERROR, f, "ai.allowed", "must be boolean; got nothing", see))
+    tables, columns = block.get("exclude_tables"), block.get("exclude_columns")
+    tables = tables if isinstance(tables, list) else []
+    columns = columns if isinstance(columns, dict) else {}
+    if (tables or columns) and "allowed" not in block:
+        out.append(_problem(WARNING, f, "ai.allowed", "not set, so AI can read nothing of this plugin",
+                            "add allowed: true to let AI read what the lists don't hide"))
+    out += [_problem(ERROR, f, f"ai.exclude_columns.{table}", "must be array; got nothing", see)
+            for table, names in columns.items() if names is None]
+
+    known = files.postgres_tables()
+    for key, named in (("exclude_tables", tables), ("exclude_columns", columns)):
+        for table in named:
+            if isinstance(table, str) and table not in known:
+                out.append(_problem(ERROR, f, f"ai.{key}", f"no Postgres table {table!r}, so this hides nothing",
+                                    "name a table from databases: postgres: tables:"))
+    for table, names in columns.items():
+        if table not in files.created:      # not reported above as unknown: made outside the migrations
+            continue
+        for name in names if isinstance(names, list) else []:
+            if isinstance(name, str) and name not in files.created[table]:
+                out.append(_problem(WARNING, f, f"ai.exclude_columns.{table}",
+                                    f"no migration creates {table}.{name}, so this hides nothing",
+                                    "name each column exactly as the migration does; wildcards don't work here"))
     return out
 
 

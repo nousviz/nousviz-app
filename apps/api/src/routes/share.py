@@ -31,6 +31,7 @@ logger = logging.getLogger("nousviz.api.shares")
 
 # Rate limiting for share password attempts
 from ..rate_limit import RateLimiter
+from ..request_ip import client_ip as _client_ip
 _share_limiter = RateLimiter(max_attempts=5, window_sec=60, max_keys=1000)
 
 
@@ -215,10 +216,7 @@ async def get_share_metadata(share_id: str):
 )
 async def access_share(share_id: str, req: ShareAccess, request: Request):
     # Rate limit password attempts per share per IP
-    client_ip = (
-        request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        or (request.client.host if request.client else "unknown")
-    )
+    client_ip = _client_ip(request)
     if _check_share_rate(share_id, client_ip):
         raise HTTPException(429, "Too many access attempts. Try again in 60 seconds.")
 

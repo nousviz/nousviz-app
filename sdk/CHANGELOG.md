@@ -4,6 +4,18 @@ The `nousviz-sdk` package has its own version and its own releases. A tag `sdk-v
 
 ## [Unreleased]
 
+### Added
+
+- **`semantics check` covers the `ai:` block of `plugin.yaml`**, which lets
+  AI apps read the plugin (`allowed: true`; the default is false) and hides
+  tables and columns from them. A wrong format or a table the plugin
+  doesn't declare for Postgres is an error; a column no migration creates, or
+  lists without `allowed: true`, is a warning. A misspelled name hides nothing, so check yours.
+  - `testing.assert_semantics_complete` fails on those errors too.
+  - The format is published as `nousviz_sdk/schemas/ai.schema.json`.
+- The data guide explains what AI may read, and the starter plugin has a
+  commented `ai:` example.
+
 ## [1.3.0] — 2026-11-30
 
 Ships with core v1.2.0. Works on core v1.1.0 too, where the new function

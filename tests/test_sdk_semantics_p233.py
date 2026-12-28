@@ -232,6 +232,61 @@ def test_broken_yaml_and_bad_freshness_are_reported_not_raised(tmp_path):
     assert "must be one of day, month, none" in messages and "'soon' does not match" in messages
 
 
+# ── The ai: block ───────────────────────────────────────────────────────────
+
+def _ai_problems(root: Path, ai) -> list[tuple[str, str, str]]:
+    make_plugin(root, questions=EIGHT, manifest={**MANIFEST, "ai": ai})
+    return [(p["level"], p["path"], p["message"]) for p in semantics.validate(root)]
+
+
+@pytest.mark.parametrize("ai", [
+    None, {}, {"allowed": False}, {"allowed": True}, {"exclude_tables": None},
+    {"allowed": True, "exclude_tables": ["shop_state"], "exclude_columns": {"shop_daily_sales": ["customer_ref"]}},
+])
+def test_a_correct_ai_block_has_no_problems(tmp_path, ai):
+    assert _ai_problems(tmp_path / "p", ai) == []
+
+
+@pytest.mark.parametrize("ai", [
+    "yes", [], {"allowed": "no"}, {"allowed": None}, {"exclude_tables": "shop_state"}, {"exclude_tables": [""]},
+    {"exclude_colums": {}}, {"exclude_columns": ["customer_ref"]},
+    {"exclude_columns": {"shop_daily_sales": "customer_ref"}}, {"exclude_columns": {"shop_daily_sales": None}},
+])
+def test_an_ai_block_nousviz_would_refuse_is_an_error(tmp_path, ai):
+    """The SDK and core read the block separately: they must agree on what is wrong."""
+    sys.path.insert(0, str(REPO_ROOT))
+    from apps.api.src.ai.policy import parse_ai_block
+    assert parse_ai_block(ai).error
+    problems = _ai_problems(tmp_path / "p", ai)
+    assert "error" in {level for level, _, _ in problems}
+    assert all(path.startswith("ai") for _, path, _ in problems)
+
+
+def test_misspelled_names_in_the_ai_block_are_reported(tmp_path):
+    root = tmp_path / "p"
+    assert _ai_problems(root, {"allowed": True, "exclude_tables": ["shop_stat"], "exclude_columns": {"shop_sales": ["x"]}}) == [
+        ("error", "ai.exclude_tables", "no Postgres table 'shop_stat', so this hides nothing"),
+        ("error", "ai.exclude_columns", "no Postgres table 'shop_sales', so this hides nothing")]
+    with pytest.raises(AssertionError, match="shop_stat"):
+        testing.assert_semantics_complete(root)
+    assert _ai_problems(root, {"allowed": True, "exclude_columns": {"shop_daily_sales": ["customer_reff", "customer_*", "country"]}}) == [
+        ("warning", "ai.exclude_columns.shop_daily_sales",
+         f"no migration creates shop_daily_sales.{name}, so this hides nothing")
+        for name in ("customer_reff", "customer_*")]
+
+
+def test_an_ai_block_with_lists_but_without_allowed_is_reported(tmp_path):
+    assert _ai_problems(tmp_path / "p", {"exclude_tables": ["shop_state"]}) == [
+        ("warning", "ai.allowed", "not set, so AI can read nothing of this plugin")]
+
+
+def test_an_ai_block_cannot_hide_a_clickhouse_table(tmp_path):
+    manifest = {**MANIFEST, "databases": {**MANIFEST["databases"], "clickhouse": {"tables": ["shop_clicks"]}},
+                "ai": {"allowed": True, "exclude_tables": ["shop_clicks"]}}
+    root = make_plugin(tmp_path / "p", questions=EIGHT, manifest=manifest)
+    assert [p["path"] for p in errors(root)] == ["ai.exclude_tables"]
+
+
 # ── Score ───────────────────────────────────────────────────────────────────
 
 def test_questions_area_five_for_eight_valid_five_more_for_key_points(tmp_path):
@@ -512,6 +567,17 @@ def test_the_starter_plugin_passes_its_own_checks_and_scores_at_least_80():
 def test_the_starters_generated_datasets_block_is_up_to_date():
     manifest = (STARTER / "plugin.yaml").read_text()
     assert comments.replace_datasets_section(manifest, comments.datasets_yaml(STARTER)) == manifest
+
+
+def test_the_starters_commented_ai_example_is_valid_when_uncommented(tmp_path):
+    """Authors uncomment it as it is."""
+    text = (STARTER / "plugin.yaml").read_text()
+    lines = text[text.index("# ai:\n"):].split("\n\n")[0].splitlines()
+    block = yaml.safe_load("\n".join(line.removeprefix("# ") for line in lines))["ai"]
+    assert block["allowed"] is True and block["exclude_tables"] and block["exclude_columns"]
+    files = semantics.load(STARTER)
+    files.manifest["ai"] = block
+    assert semantics.validate(files) == semantics.validate(STARTER)
 
 
 def test_a_copy_of_the_starter_fails_when_a_new_column_is_not_described(tmp_path):

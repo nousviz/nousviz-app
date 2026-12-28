@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { apiFetch } from "@/lib/api";
 import DashboardRenderer, { type DashboardSpec } from "@/widgets/DashboardRenderer";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Sparkles } from "lucide-react";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 interface UserDashboard {
@@ -70,6 +70,7 @@ export default function DashboardViewPage() {
     widgets: dashboard.widgets,
     panels: [],
     filters: [],
+    date_filter: (dashboard.layout as { date_filter?: { default?: string } } | null)?.date_filter ?? null,
   };
 
   return (
@@ -84,7 +85,10 @@ export default function DashboardViewPage() {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <h1 className="font-display text-lg text-foreground">{dashboard.name}</h1>
+            <h1 className="font-display text-lg text-foreground flex items-center gap-2">
+              {dashboard.name}
+              <MadeByAi layout={dashboard.layout} />
+            </h1>
             {dashboard.description && (
               <p className="text-xs text-muted-foreground mt-0.5">{dashboard.description}</p>
             )}
@@ -102,5 +106,20 @@ export default function DashboardViewPage() {
       {/* Reuse DashboardRenderer with pre-loaded spec */}
       <DashboardRenderer pluginId="" dashboardName="" preloadedSpec={spec} />
     </div>
+  );
+}
+
+/** "Made by <app>" on a dashboard an AI app made (layout.ai, set by the MCP tools). */
+function MadeByAi({ layout }: { layout: Record<string, unknown> | null | undefined }) {
+  const app = (layout?.ai as { app?: unknown } | undefined)?.app;
+  if (typeof app !== "string" || !app) return null;
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] font-body text-muted-foreground"
+      title={`Made by the AI app ${app}`}
+    >
+      <Sparkles className="w-3 h-3" />
+      Made by {app}
+    </span>
   );
 }

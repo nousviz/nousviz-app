@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiFetch } from "@/lib/api";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { UserPlus, Copy, Check, Trash2, Shield, ChevronDown, UserCheck, Puzzle, X } from "lucide-react";
+import { UserPlus, Copy, Check, Trash2, Shield, ChevronDown, UserCheck, Puzzle, Sparkles, X } from "lucide-react";
+import AiAccessDialog from "@/components/ai/AiAccessDialog";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import PluginAccessPicker, { PluginAccessValue } from "@/widgets/PluginAccessPicker";
 
@@ -35,6 +36,14 @@ interface User {
   created_at: string;
   // B305 (v0.10.0.6): batched plugin allowlist summary.
   plugin_access_summary?: PluginAccessSummary;
+  // B358: AI access; plugin / connection counts, null = all.
+  ai_summary?: { enabled: boolean; by_role: boolean; plugins: number | null; connections: number | null };
+}
+
+function aiLabel(s: NonNullable<User["ai_summary"]>): string {
+  if (!s.enabled) return "AI off";
+  if (s.plugins === null) return "AI · all plugins";
+  return `AI · ${s.plugins} plugin${s.plugins === 1 ? "" : "s"}`;
 }
 
 function onlineStatus(lastSeen: string | null): "online" | "away" | "offline" {
@@ -97,7 +106,9 @@ export default function UsersPanel() {
   // (When already impersonating, the Impersonate button on rows is hidden
   // anyway — the backend rejects with 409 if you try, but the UI hides
   // the button entirely to avoid confusion.)
-  const { user: actor, impersonating } = useCurrentUser();
+  const { user: actor, impersonating, hasPermission } = useCurrentUser();
+  const canManageAi = hasPermission("mcp.manage");
+  const [aiUserId, setAiUserId] = useState<string | null>(null);
   const [impersonatingTarget, setImpersonatingTarget] = useState<string | null>(null);
   const [impersonateError, setImpersonateError] = useState<string | null>(null);
 
@@ -463,6 +474,23 @@ export default function UsersPanel() {
                     : `${u.plugin_access_summary.count} of ${u.plugin_access_summary.total}`}
                 </button>
               )}
+              {/* B358: AI access, next to plugin access (superadmin). */}
+              {canManageAi && u.ai_summary && (
+                <button
+                  type="button"
+                  onClick={() => setAiUserId(u.id)}
+                  title="AI access: whether they can connect AI apps, and what their AI may use"
+                  className={cn(
+                    "shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border",
+                    u.ai_summary.enabled
+                      ? "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20"
+                      : "bg-secondary text-muted-foreground border-border hover:text-foreground",
+                  )}
+                >
+                  <Sparkles className="w-3 h-3" />
+                  {aiLabel(u.ai_summary)}
+                </button>
+              )}
               {u.role !== "superadmin" && (
                 <div className="flex items-center gap-1 shrink-0">
                   <select
@@ -567,6 +595,8 @@ export default function UsersPanel() {
           </div>
         </div>
       )}
+
+      {aiUserId && <AiAccessDialog userId={aiUserId} onClose={() => setAiUserId(null)} onSaved={load} />}
 
       {/* Inactive users */}
       {inactiveUsers.length > 0 && (

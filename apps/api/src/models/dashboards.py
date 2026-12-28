@@ -23,6 +23,10 @@ class DashboardSummary(BaseModel):
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
     widget_count: int = 0
+    made_by_ai: Optional[str] = Field(
+        default=None,
+        description="The AI app that made the dashboard, if one did.",
+    )
 
 
 class DashboardsListResponse(BaseModel):

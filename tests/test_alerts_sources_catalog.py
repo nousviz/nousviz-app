@@ -47,6 +47,9 @@ def _make_mock_conn(table_rows, column_rows, connection_rows=None):
 def test_alert_sources_response_shape_preserved(monkeypatch):
     """Response keys + nested shapes match what the frontend Create Alert
     modal expects. This is the consumer-contract guarantee."""
+    # No signed-in user: local development (AUTH_REQUIRED off), so B355
+    # lists every source.
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     from apps.api.src import catalog
     from apps.api.src.routes import alerts as alerts_module
 
@@ -95,6 +98,9 @@ def test_alert_sources_response_shape_preserved(monkeypatch):
 def test_alert_sources_columns_query_fires_once_not_per_table(monkeypatch):
     """The headline guarantee: ONE batched columns query regardless of
     table count. Previously this was N+1 (one query per table)."""
+    # No signed-in user: local development (AUTH_REQUIRED off), so B355
+    # lists every source.
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     from apps.api.src import catalog
     from apps.api.src.routes import alerts as alerts_module
 
@@ -124,6 +130,9 @@ def test_alert_sources_columns_query_fires_once_not_per_table(monkeypatch):
 
 def test_alert_sources_empty_install_returns_empty_lists(monkeypatch):
     """Fresh install with no plugins, no tables → empty response, no crash."""
+    # No signed-in user: local development (AUTH_REQUIRED off), so B355
+    # lists every source.
+    monkeypatch.setenv("AUTH_REQUIRED", "false")
     from apps.api.src import catalog
     from apps.api.src.routes import alerts as alerts_module
 

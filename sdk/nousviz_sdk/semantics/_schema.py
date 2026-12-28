@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schemas"
-NAMES = ("questions", "metrics", "semantics", "insights", "dataset", "inventory")
+NAMES = ("questions", "metrics", "semantics", "insights", "dataset", "inventory", "ai")
 
 _TYPES = {
     "string": lambda v: isinstance(v, str),

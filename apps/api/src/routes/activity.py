@@ -25,6 +25,7 @@ from ..models.activity import (
     DashboardUsageResponse,
     UserAnalyticsResponse,
 )
+from ..request_ip import client_ip as _client_ip
 
 logger = logging.getLogger("nousviz.api.activity")
 
@@ -95,9 +96,7 @@ async def log_activity(
     import json
 
     user_agent = request.headers.get("user-agent", "")
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown")
-    if "," in ip:
-        ip = ip.split(",")[0].strip()
+    ip = _client_ip(request)
 
     with get_pg_conn() as conn:
         cur = conn.cursor()

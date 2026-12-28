@@ -70,6 +70,7 @@ const SOURCES = [
   "dashboards",
   "deploy_keys",
   "api",
+  "ai",                // AI apps: every MCP tool call, connects, disconnects, AI access changes
   "startup",
 ];
 const LEVELS = ["all", "info", "warning", "error"];

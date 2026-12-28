@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
+import { MANAGE_PLUGINS_HINT, pluginActionError, useCanManagePlugins } from "@/hooks/useCanManagePlugins";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -71,24 +72,39 @@ interface PluginDetail {
 // ── Install button ─────────────────────────────────────────────────────────────
 
 function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalled: () => void }) {
+  const canManage = useCanManagePlugins();
   const [state, setState] = useState<"idle" | "installing" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [refused, setRefused] = useState(false);
 
   async function install() {
     setState("installing");
     setErrorMsg("");
+    setRefused(false);
     try {
       const res = await apiFetch(`/api/plugins/${pluginId}/install`, { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Install failed");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setRefused(res.status === 403);
+        throw new Error(pluginActionError(res.status, data, "Install failed"));
+      }
       setState("done");
       onInstalled();
       window.dispatchEvent(new CustomEvent("nousviz:plugins-changed"));
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "Install failed");
       setState("error");
-      setTimeout(() => { setState("idle"); setErrorMsg(""); }, 4000);
+      setTimeout(() => { setState("idle"); setErrorMsg(""); setRefused(false); }, 4000);
     }
+  }
+
+  if (!canManage) {
+    return (
+      <button disabled title={MANAGE_PLUGINS_HINT}
+        className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-secondary text-muted-foreground text-sm cursor-not-allowed">
+        <Lock className="w-4 h-4" /> Admins install plugins
+      </button>
+    );
   }
 
   if (state === "done") {
@@ -100,6 +116,7 @@ function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalle
   }
 
   return (
+    <div className="flex flex-col items-end gap-1.5">
     <button
       onClick={install}
       disabled={state === "installing"}
@@ -107,8 +124,10 @@ function InstallButton({ pluginId, onInstalled }: { pluginId: string; onInstalle
       title={state === "error" ? errorMsg : undefined}
     >
       <Download className="w-4 h-4" />
-      {state === "installing" ? "Installing…" : state === "error" ? "Failed — retry" : "Install plugin"}
+      {state === "installing" ? "Installing…" : state === "error" ? (refused ? "Not allowed" : "Failed — retry") : "Install plugin"}
     </button>
+    {state === "error" && errorMsg && <p role="alert" className="text-xs text-danger-foreground max-w-xs text-right">{errorMsg}</p>}
+    </div>
   );
 }
 
@@ -127,6 +146,7 @@ function SectionHeading({ icon: Icon, label }: { icon: React.ElementType; label:
 
 export default function PluginDetailPage() {
   const { pluginId } = useParams<{ pluginId: string }>();
+  const canManage = useCanManagePlugins();
   const navigate = useNavigate();
   const [plugin, setPlugin] = useState<PluginDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -272,12 +292,12 @@ export default function PluginDetailPage() {
                 >
                   Open <ArrowUpRight className="w-4 h-4" />
                 </Link>
-                <button
+                {canManage && <button
                   onClick={() => setUninstalling(true)}
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Uninstall
-                </button>
+                </button>}
               </>
             ) : isPremium ? (
               <button disabled className="inline-flex items-center gap-2 h-10 px-5 rounded-md bg-orange-500/10 text-warning-foreground text-sm cursor-not-allowed">

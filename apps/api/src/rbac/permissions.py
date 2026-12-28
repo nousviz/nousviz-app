@@ -54,6 +54,12 @@ PERMISSIONS: Mapping[str, str] = {
     "annotations.write": "Create, edit, delete annotations",
     "jobs.read": "View async job runs and their status",
     "jobs.write": "Cancel async jobs",
+    # AI integrations (B358). mcp.use: connect AI apps (MCP), within the
+    # user's own access. mcp.manage: decide who has AI access and which
+    # plugins / connections each person's AI may use; disconnect anyone's
+    # apps. A superadmin can also turn AI on for one person (users.ai_access).
+    "mcp.use": "Connect AI apps (MCP), within own access",
+    "mcp.manage": "Turn AI on for people, choose what their AI may use, disconnect any AI app",
     # Reserved — not yet enforced; declared so the catalog is stable across
     # the v0.9.8 → v0.9.9 transition.
     "rbac.edit": "Modify role-permission assignments (v0.9.9+)",
@@ -72,6 +78,7 @@ SENSITIVE_PERMISSIONS: FrozenSet[str] = frozenset({
     "plugins.install",
     "admin.cli",
     "rbac.edit",
+    "mcp.manage",
 })
 
 
@@ -138,6 +145,8 @@ _SUPERADMIN_PERMS = _ADMIN_PERMS | frozenset({
     "users.manage_admins",
     "admin.cli",
     "rbac.edit",
+    "mcp.use",
+    "mcp.manage",
 })
 
 # ROLE_PERMISSIONS = the static catalog *default*. v0.9.8.x: this is the

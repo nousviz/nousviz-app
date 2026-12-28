@@ -48,6 +48,7 @@ import ApiReferencePage from "./pages/ApiReferencePage";
 import SystemPermissionsPage from "./pages/SystemPermissionsPage";
 import SystemUsersPage from "./pages/SystemUsersPage";
 import InstallPluginPage from "./pages/InstallPluginPage";
+import OAuthAuthorizePage from "./pages/OAuthAuthorizePage";
 import DashboardManagerPage from "./pages/DashboardManagerPage";
 import DashboardViewPage from "./pages/DashboardViewPage";
 import DashboardBuilderPage from "./pages/DashboardBuilderPage";
@@ -135,6 +136,10 @@ export default function App() {
           {/* B252 (v0.9.10.0.2): user management moved from Settings → Users
               to System → Users. Same component (UsersPanel); cleaner home. */}
           <Route path="system/users" element={<SystemUsersPage />} />
+          {/* B358: AI integrations live in Settings; who has AI access is
+              set per person in System → Users. */}
+          <Route path="system/ai" element={<Navigate to="/system/users" replace />} />
+          <Route path="connect-ai" element={<Navigate to="/settings/ai" replace />} />
           {/* Backward-compat: bookmarks to /settings/users redirect. */}
           <Route path="settings/users" element={<Navigate to="/system/users" replace />} />
           <Route path="system/:tab" element={<HealthOverviewPage />} />
@@ -169,6 +174,10 @@ export default function App() {
         <Route element={<CanvasLayout />}>
           <Route path="canvas/:pluginId/:pageName" element={<CanvasPage />} />
         </Route>
+
+        {/* B358: consent screen AI apps open to sign in. No app shell; AuthGate
+            shows the sign-in form first when needed and keeps this URL. */}
+        <Route path="oauth/authorize" element={<OAuthAuthorizePage />} />
 
         {/* Shared view — no app shell, no auth (password checked by the share API) */}
         <Route path="shared/:shareId" element={<SharedViewPage />} />

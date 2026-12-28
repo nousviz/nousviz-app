@@ -53,6 +53,8 @@ from .plugin_visibility import (
     apply_plugin_access_with_cursor,
     user_can_access_plugin,
     requires_plugin_access,
+    DataAccess,
+    data_access,
 )
 
 __all__ = [
@@ -95,4 +97,6 @@ __all__ = [
     "apply_plugin_access_with_cursor",
     "user_can_access_plugin",
     "requires_plugin_access",
+    "DataAccess",
+    "data_access",
 ]

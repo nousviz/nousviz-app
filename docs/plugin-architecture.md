@@ -324,6 +324,74 @@ permissions:
 
 Plugins that omit `permissions:` fall back to the legacy method-derived defaults (`plugins.read` / `plugins.configure`) — flagged as "legacy" in the matrix UI so the operator knows the plugin author hasn't migrated yet.
 
+### AI access — the ai: field
+
+AI apps connected to NousViz ([AI Integrations](ai-integrations.md)) can read
+plugin data, but only of plugins that allow it. You, the plugin's author,
+allow it with the `ai:` block, which also hides tables and columns from
+**every** AI app. A superadmin then picks whose AI may use the plugin, and
+nobody's AI sees more than that person may:
+
+```yaml
+ai:
+  allowed: true                         # required: the default is false
+  exclude_tables:                       # hidden tables, as many as you need
+    - hubspot_contacts
+    - hubspot_sync_state
+  exclude_columns:                      # hidden columns, for as many tables as you need
+    hubspot_deals: [owner_email, notes]
+    hubspot_companies: [phone]
+```
+
+- **Without `allowed: true` the plugin is never offered to AI**, whatever a
+  superadmin picks. That is the same with no block at all, and with a block
+  that only has lists.
+- **With it, everything you don't hide is readable**, including tables and
+  columns a later version adds. Look at the block again whenever you add one.
+- **A malformed block counts as `allowed: false`.** This includes unknown
+  keys, wrong types, and table or column names that aren't lists. The plugin
+  is then hidden from AI and the problem is shown to admins.
+- **A misspelled table or column name hides nothing**, and the real one stays
+  readable. NousViz logs a warning in System → Logs (source `ai`) when the
+  plugin is installed or updated and when the server starts. Find it before a
+  release with `python -m nousviz_sdk.semantics check .`.
+- **Utility plugins are never offered to AI.**
+- **The database enforces it.** AI SQL runs as the `nousviz_ai` Postgres role.
+  - Core grants that role your tables when the server starts and when your
+    plugin is installed or updated.
+  - Excluded tables get no grant. A table with excluded columns gets
+    column-level grants for the other columns only.
+  - So Postgres refuses any query that touches hidden data, however it is
+    written: `SELECT *`, `WHERE`, `UNION`, subqueries, whole-row references.
+  - You don't write any grants yourself.
+- **Hide personal data and secrets.** Examples are contact emails and phone
+  numbers, free-text notes, tokens, and raw payloads. Also hide anything
+  that is only meaningful after your plugin converts it.
+- **Free text can carry instructions.** Text written by outsiders, such as
+  email bodies or CRM notes, can contain instructions aimed at the AI
+  (prompt injection). Excluding columns like that is the reliable defence.
+- **The block covers plugin tables in NousViz's Postgres.** For data your
+  plugin keeps in ClickHouse or MySQL, AI apps read through a connection
+  that a superadmin picked. What they can read there is set by that
+  connection's database user.
+
+Your `datasets:` entries help an AI read your data correctly.
+`nousviz_list_tables` shows each dataset's `label` and `grain`, and
+`nousviz_describe_table` also shows `description` and `freshness`. Say in
+`description` which rows to leave out and how to read amounts, as you would
+tell a new analyst:
+
+```yaml
+datasets:
+  - name: hubspot_deals
+    label: HubSpot deals
+    grain: one row per deal
+    freshness: synced every 30 minutes
+    description: >
+      Leave out archived deals (archived = true). amount is in the deal's
+      currency (currency column); won deals have stage_id 'closedwon'.
+```
+
 ### Infrastructure requirements — the requires: field
 
 `requires:` declares what the plugin needs from the platform before it can install or run. Three kinds of requirement are supported:

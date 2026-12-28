@@ -1,4 +1,10 @@
 activity_events
+ai_oauth_clients
+ai_oauth_codes
+ai_oauth_grants
+ai_oauth_tokens
+ai_rate_counts
+ai_running_queries
 alert_events
 alert_rules
 alert_triggers
@@ -7,6 +13,7 @@ annotations
 api_keys
 app_logs
 auth_audit
+connection_grants
 connections
 credential_audit_log
 credential_usage_daily

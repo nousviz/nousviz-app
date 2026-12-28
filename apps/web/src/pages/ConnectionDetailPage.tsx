@@ -11,6 +11,7 @@ import {
 import { apiFetch } from "@/lib/api";
 import { cn, formatNumber } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import ConnectionGrantsCard from "@/components/connections/ConnectionGrantsCard";
 
 interface TableEntry {
   name: string;
@@ -133,6 +134,9 @@ export default function ConnectionDetailPage() {
           </button>
         </div>
       </div>
+
+      {/* B358: who besides admins may query it (MySQL, ClickHouse). */}
+      {id && <ConnectionGrantsCard connectionId={id} />}
 
       {/* Error states */}
       {error && error.status === 501 && (

@@ -15,10 +15,10 @@ import urllib.request
 from pathlib import Path
 
 import yaml
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from ..db import get_pg_conn
-from ..rbac import requires, register_route
+from ..rbac import data_access, requires, register_route
 from ..models import ErrorDetail, RBACErrorDetail
 from ..models.insights import InsightsListResponse
 
@@ -148,10 +148,13 @@ def _run_plugin_insights() -> list[dict]:
         try:
             resp = urllib.request.urlopen(url, timeout=5)
             data = json.loads(resp.read())
-            if isinstance(data, list):
-                results.extend(data)
-            elif isinstance(data, dict) and "insights" in data:
-                results.extend(data["insights"])
+            items = data if isinstance(data, list) else (
+                data.get("insights") if isinstance(data, dict) else None) or []
+            for item in items:
+                # B355: every card names its plugin, so access can be checked.
+                if isinstance(item, dict):
+                    item.setdefault("plugin", slug)
+                    results.append(item)
         except Exception:
             # Plugin doesn't expose /insights — skip silently
             pass
@@ -172,6 +175,7 @@ def _run_plugin_insights() -> list[dict]:
 )
 def get_insights(
     limit: int = Query(20, ge=1, le=100),
+    request: Request = None,
     _: None = Depends(requires("dashboards.read")),
 ):
     """Aggregate insights from all installed plugins (Tier 1 YAML + Tier 2 plugin endpoints).
@@ -183,7 +187,9 @@ def get_insights(
     yaml_insights = _run_yaml_insights()
     plugin_insights = _run_plugin_insights()
 
-    all_insights = yaml_insights + plugin_insights
+    # B355: only insights from plugins this user may see.
+    access = data_access(request)
+    all_insights = [i for i in yaml_insights + plugin_insights if access.can_access_plugin(i.get("plugin"))]
 
     severity_order = {"critical": 0, "warning": 1, "info": 2, "good": 3, "tip": 4}
     all_insights.sort(key=lambda x: severity_order.get(x.get("severity", "tip"), 5))

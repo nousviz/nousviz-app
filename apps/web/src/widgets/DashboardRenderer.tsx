@@ -17,6 +17,8 @@ import {
 import PluginActions, { type PluginAction } from "@/components/plugins/PluginActions";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { AlertCircle } from "lucide-react";
+import { DashboardDatesContext, DEFAULT_PRESET, applyDates, presetRange, usesDates } from "@/lib/dateFilter";
+import DateFilterBar, { useDashboardDates } from "./DateFilterBar";
 
 // P119: small wrapper that fetches a plugin's manifest to read `actions:`
 // for the dashboard_header slot. Keeps DashboardRenderer's main state
@@ -101,6 +103,9 @@ export interface DashboardSpec {
   // P109: dashboard-level default for panels that set live:true without
   // their own refresh_seconds
   refresh_seconds?: number;
+  // The period picker's opening preset. Shown when this is set or when any
+  // widget's SQL uses {{date_from}} / {{date_to}} (lib/dateFilter.ts).
+  date_filter?: { default?: string } | null;
 }
 
 interface DashboardRendererProps {
@@ -438,7 +443,16 @@ function DataWidgetRenderer({
 }) {
   const publicView = useContext(PublicViewContext);
   // Pre-compute SQL + polling config so they can drive the query key + opts.
-  const sql = buildQuery(widget, dbEngine);
+  // A widget whose SQL runs on a ClickHouse / MySQL connection (picked
+  // in the dashboard builder) carries its own engine and connection;
+  // every other widget uses the dashboard's engine.
+  const connectionId = widget.config?.connection_id as string | undefined;
+  const engine = (connectionId && (widget.config?.db_engine as string | undefined)) || dbEngine;
+  // Date placeholders: the period picked above the dashboard, else the
+  // default period (the builder's preview, a widget shown on its own).
+  const dates = useContext(DashboardDatesContext);
+  const built = buildQuery(widget, engine);
+  const sql = built ? applyDates(built, dates ?? presetRange(DEFAULT_PRESET)) : null;
   const live = widget.config?.live as boolean | undefined;
   const refreshSec = clampRefreshSeconds(
     widget.config?.refresh_seconds as number | undefined,
@@ -451,8 +465,8 @@ function DataWidgetRenderer({
     error: queryError,
   } = useQuery({
     // Cache key is the SQL itself — widgets with identical SQL share data.
-    queryKey: ["widget-query", dbEngine || "postgres", sql || "__empty__"],
-    queryFn: () => query(sql!, undefined, dbEngine),
+    queryKey: ["widget-query", engine || "postgres", connectionId || "", sql || "__empty__"],
+    queryFn: () => query(sql!, undefined, engine, connectionId),
     enabled: !!sql,                             // skip when buildQuery returned null
     refetchInterval: live ? refreshSec * 1000 : false,
     // TanStack v5 default: refetchIntervalInBackground = false → no
@@ -628,6 +642,7 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
   const [loading, setLoading] = useState(!preloadedSpec);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const dates = useDashboardDates(spec?.date_filter?.default);
 
   // If a preloaded spec is provided, normalise and use it directly
   useEffect(() => {
@@ -710,6 +725,17 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
 
   if (!spec) return null;
 
+  // A period picker when the dashboard asks for one or a widget uses the
+  // date placeholders; every widget below runs for the period picked.
+  const dated = !!spec.date_filter || spec.widgets.some((w) => usesDates(w.config?.custom_sql));
+  const withDates = (body: React.ReactNode) =>
+    dated ? (
+      <DashboardDatesContext.Provider value={dates.range}>
+        <DateFilterBar dates={dates} />
+        {body}
+      </DashboardDatesContext.Provider>
+    ) : body;
+
   // v0.10.1.0: if any widget has an explicit `layout` field, render the
   // whole dashboard with react-grid-layout in read-only mode (no drag/
   // resize for view). Legacy dashboards without layout fall back to the
@@ -724,7 +750,7 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
       h: w.layout?.h ?? 4,
       static: true,
     }));
-    return (
+    return withDates(
       <div>
         <DashboardHeaderActions pluginId={pluginId} />
         <ReadOnlyGridLayout
@@ -751,7 +777,7 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
     rows.get(row)!.push(widget);
   }
 
-  return (
+  return withDates(
     <div className="space-y-4">
       {/* P119: plugin dashboard_header actions */}
       <DashboardHeaderActions pluginId={pluginId} />

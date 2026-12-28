@@ -4,7 +4,7 @@ import { apiFetch } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
-import { Plus, LayoutDashboard, Trash2, Pencil, Clock, Layers, Shield, X } from "lucide-react";
+import { Plus, LayoutDashboard, Trash2, Pencil, Clock, Layers, Shield, X, Sparkles } from "lucide-react";
 import { AccessTab } from "@/components/access/AccessTab";
 
 interface UserDashboard {
@@ -17,6 +17,7 @@ interface UserDashboard {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  made_by_ai?: string;
 }
 
 // v0.10.0.7.3 (Phase 14 / P14.1): exported cache key for cross-page invalidation.
@@ -146,6 +147,12 @@ export default function DashboardManagerPage() {
                   <Clock className="w-3 h-3" />
                   {new Date(d.updated_at).toLocaleDateString()}
                 </span>
+                {d.made_by_ai && (
+                  <span className="flex items-center gap-1" title={`Made by the AI app ${d.made_by_ai}`}>
+                    <Sparkles className="w-3 h-3" />
+                    {d.made_by_ai}
+                  </span>
+                )}
               </div>
             </div>
           ))}
