@@ -20,6 +20,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - `GET /api/system/resources` has a new `databases` list. The other fields
     are unchanged.
 
+### Security
+
+- **Plugin permissions are enforced on every plugin route.** The level a
+  plugin declares in `permissions:`, or the admin-only default for actions of
+  plugins without that block, was not applied to signed-in users in some
+  cases. Routes with `step_up: true` or `reveal_secrets` were not affected.
+  - **Before updating:** actions of a plugin with no `permissions:` block now
+    need an admin. To let analysts use them, the plugin declares
+    `level: write`, or a superadmin changes the role in System → Permissions.
+  - API keys keep their instance-wide access.
+  - Contributed by Ravi Kumar Avula.
+
 ### Fixed
 
 - **Saved dashboards list, save and chart again in local development.**

@@ -408,11 +408,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
             _update_last_seen(request)
 
         # B247 (v0.9.10.6): plugin-route permission enforcement.
-        # Plugin routes registered via _auto_register_plugin_routes get a
-        # `plugin.<slug>.<level>` permission string in ROUTE_PERMISSIONS.
-        # Check it here for authenticated requests — core routes use the
+        # Plugin routes get their permission from plugin.yaml, or a default,
+        # in _auto_register_plugin_routes. Check it here — core routes use the
         # per-handler `Depends(requires(...))` pattern and are unaffected.
-        rbac_decision = _check_plugin_route_permission(request, method, path)
+        rbac_decision = _check_plugin_route_permission(request, method)
         if rbac_decision is not None:
             return rbac_decision
 
@@ -514,7 +513,7 @@ async def _dispatch_guarded_plugin_route(request: Request, call_next, guard):
 
     # A plugin may have registered this exact route itself with another
     # permission; that permission must hold as well.
-    rbac_decision = _check_plugin_route_permission(request, method, path)
+    rbac_decision = _check_plugin_route_permission(request, method)
     if rbac_decision is not None:
         return rbac_decision
 
@@ -571,39 +570,52 @@ async def _dispatch_guarded_plugin_route(request: Request, call_next, guard):
     return response
 
 
-def _check_plugin_route_permission(request: Request, method: str, path: str):
-    """B247: gate plugin-prefixed routes by their `plugin.<slug>.<level>`
-    permission. Returns a 403 JSONResponse on deny; None on allow / N/A.
-
-    Only plugin routes are checked here — core routes use `Depends(requires(...))`
-    and are not double-checked. Detection rule: the route's permission
-    string starts with "plugin." (the static-catalog prefix is "plugins.",
-    so the dot-vs-s distinction is unambiguous).
-    """
-    # Late imports — avoid pulling RBAC plumbing at module import time.
-    from ..rbac import ROUTE_PERMISSIONS
-    from ..rbac.permissions import role_has_permission
-
-    # Plugin auto-register stores `(METHOD, concrete_path)` keys. Look up
-    # by the request's raw path; if the route was templated (e.g.
-    # /api/plugins/{plugin_id}), the lookup misses and we fall through.
-    permission = ROUTE_PERMISSIONS.get((method, path))
-    if permission is None or not permission.startswith("plugin."):
+def _session_role(request: Request, identity: str) -> str | None:
+    """Role of the signed-in user behind `identity`, or None if unknown."""
+    from fastapi import HTTPException
+    from ..routes.auth import get_me
+    try:
+        try:
+            return get_me(request).get("role")
+        except HTTPException:
+            pass  # B304 admin-proxy cookie: no session token to look up.
+        from ..db import get_pg_conn
+        with get_pg_conn() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT role FROM users WHERE email = %s AND is_active = true",
+                (identity.removeprefix("session:"),),
+            )
+            row = cur.fetchone()
+        return row[0] if row else None
+    except Exception:
+        logger.exception("role lookup for a plugin route failed (request denied)")
         return None
 
-    # Resolve user role from the session row metadata stashed during
-    # auth check above.
-    role = None
-    try:
-        from ..routes.auth import get_me
-        user = get_me(request)
-        role = user.get("role")
-    except Exception:
-        # Unauthenticated requests would already have been blocked by
-        # the auth check above; this branch only fires on transient
-        # session-lookup errors. Deny to fail safe.
-        pass
 
+def _check_plugin_route_permission(request: Request, method: str):
+    """B247: gate a plugin's own routes by the permission its manifest gives
+    them (`plugin.<slug>.<level>`), or by the `plugins.*` default when it has
+    no `permissions:` block. Returns a 403 JSONResponse on deny; None on
+    allow / N/A.
+
+    Core routes use `Depends(requires(...))` and are not checked here. API
+    keys have instance-wide access and no role, so they pass.
+    """
+    # Late imports — avoid pulling RBAC plumbing at module import time.
+    from ..rbac import match_plugin_route_permission
+    from ..rbac.permissions import role_has_permission
+
+    # The decoded path, as the router matches it.
+    permission = match_plugin_route_permission(method, request.scope["path"])
+    if permission is None:
+        return None
+
+    identity = request.state.user_identity
+    if identity.startswith("apikey:"):
+        return None
+
+    role = _session_role(request, identity)
     if role and role_has_permission(role, permission):
         return None  # Allowed.
 

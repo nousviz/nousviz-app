@@ -111,6 +111,37 @@ def match_plugin_route_guard(method: str, path: str) -> Optional[PluginRouteGuar
 
 
 # ─────────────────────────────────────────────────────────────────────
+# Plugin-owned routes, for the auth middleware.
+#
+# Core routes check themselves with Depends(requires(...)); plugin routes
+# are checked by the middleware, which only has the request path. This
+# holds each plugin's routes in the order the router tries them, so the
+# first match is the route that will run, path parameters included.
+# ─────────────────────────────────────────────────────────────────────
+_PLUGIN_ROUTES: Dict[str, Dict[Tuple[str, str], "re.Pattern[str]"]] = {}
+
+
+def register_plugin_route(slug: str, method: str, path: str) -> None:
+    """Have the auth middleware enforce the permission that `method path`
+    has in ROUTE_PERMISSIONS. Keeps the first registration's place."""
+    _PLUGIN_ROUTES.setdefault(slug, {}).setdefault((method.upper(), path), _compile_template(path))
+
+
+def match_plugin_route_permission(method: str, path: str) -> Optional[str]:
+    """The permission a request to a plugin-owned route needs, or None if
+    `path` isn't one. `path` is the decoded request path."""
+    method = method.upper()
+    if path.startswith("/api/plugins/"):
+        slug = path.split("/", 4)[3]
+        for key, pattern in _PLUGIN_ROUTES.get(slug, {}).items():
+            if key[0] == method and pattern.match(path):
+                return ROUTE_PERMISSIONS.get(key)
+    # Registered by the plugin itself with a `plugin.<slug>.<level>` permission.
+    permission = ROUTE_PERMISSIONS.get((method, path))
+    return permission if permission and permission.startswith("plugin.") else None
+
+
+# ─────────────────────────────────────────────────────────────────────
 # PUBLIC_ROUTES: explicit allowlist of unauthenticated routes.
 #
 # Add to this set ONLY when the route truly needs to be reachable without
