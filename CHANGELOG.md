@@ -22,6 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Fixed
 
+- The updater now reports success only when the API returns HTTP 200 and a healthy status.
+
 - **Saved dashboards list, save and chart again in local development.**
   The Dashboards page listed nothing and a new dashboard could not be
   saved when the web app and the API ran on different ports. A chart built
