@@ -210,7 +210,7 @@ jobs:
     permissions:
       id-token: write  # Trusted Publishing: PyPI accepts this workflow's identity, no token
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sdk-dist
           path: dist/
@@ -233,7 +233,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: client-dist
           path: dist/
@@ -255,12 +255,12 @@ jobs:
     permissions:
       contents: write  # required by softprops/action-gh-release to create the release
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sdk-dist
           path: dist/
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sdk-release-notes
           path: sdk-release-notes/
