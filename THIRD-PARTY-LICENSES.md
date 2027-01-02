@@ -1,28 +1,35 @@
 # Third-Party Licenses
 
-NousViz includes third-party open-source software. Below is a summary of licenses used.
+NousViz's own code is MIT (see [LICENSE](LICENSE)). The packages below are installed from their official sources when NousViz is set up, and are not part of this repository. [NOTICE](NOTICE) lists them one by one.
 
 ## Frontend (apps/web/)
 
 | License | Package Count |
 |---------|--------------|
-| MIT | ~310 |
-| ISC | ~21 |
-| Apache-2.0 | ~9 |
-| BSD-3-Clause | ~5 |
-| CC-BY-4.0 | 1 |
-| 0BSD | 1 |
+| MIT (including MIT-0) | ~370 |
+| ISC | ~26 |
+| Apache-2.0 | ~20 |
+| BSD-2-Clause, BSD-3-Clause | ~7 |
+| OFL-1.1 (fonts) | 4 |
+| CC-BY-4.0, CC0-1.0, BlueOak-1.0.0 | 1 each, used only to build |
 
 Key dependencies: React (MIT), Vite (MIT), Tailwind CSS (MIT), Lucide React (ISC), Recharts (MIT).
+
+Fonts: Geist Mono, Instrument Sans, Inter and Manrope, under the SIL Open Font License 1.1 (OFL-1.1). Your own server sends them to its users.
 
 ## Backend (apps/api/)
 
 | License | Package |
 |---------|---------|
-| MIT | FastAPI, Uvicorn, python-dotenv |
-| BSD-3-Clause | psycopg2 |
-| Apache-2.0 | bcrypt, cryptography |
+| MIT | FastAPI, Gunicorn, Pydantic, PyYAML, croniter, PyMySQL |
+| BSD | Uvicorn, HTTPX, python-dotenv, Jinja2, Markdown |
+| Apache-2.0 | bcrypt, cryptography (or BSD), python-multipart |
+| LGPL-3.0-or-later (with exceptions) | psycopg2 (installed as psycopg2-binary) |
 | PSF | Python standard library |
+
+The `psycopg2-binary` wheel also bundles libpq (PostgreSQL License), OpenSSL (Apache-2.0), MIT Kerberos (MIT) and OpenLDAP (OpenLDAP Public License); see `psycopg2_binary.libs/` in the installed package.
+
+The ClickHouse utility plugin downloads the ClickHouse server (Apache-2.0) when an operator installs it.
 
 ## ML Runtime utility (installed on demand)
 

@@ -1,31 +1,65 @@
 NOTICE — Third-Party Software
 
-NousViz includes or depends on the following open-source software.
-Each retains its original license. NousViz does not modify or redistribute
-these packages — they are installed by end users via npm and pip.
+NousViz depends on the following open-source software. Each package retains
+its original license. NousViz does not modify these packages, and this
+repository does not contain them: they are installed from npm and PyPI when
+NousViz is set up. Building the web app puts the frontend packages and fonts
+into the files your own server sends to its users.
 
 ================================================================================
 JAVASCRIPT / FRONTEND
 ================================================================================
 
-React 18.3                  MIT License       Copyright (c) Meta Platforms, Inc.
-React DOM 18.3              MIT License       Copyright (c) Meta Platforms, Inc.
-React Router DOM 6.30       MIT License       Copyright (c) Remix Software, Inc.
+React 18.3                  MIT License       Copyright (c) Facebook, Inc. and its
+                                              affiliates
+React DOM 18.3              MIT License       Copyright (c) Facebook, Inc. and its
+                                              affiliates
+React Router DOM 7.18       MIT License       Copyright (c) React Training LLC, Remix
+                                              Software Inc., Shopify Inc.
+TanStack React Query 5      MIT License       Copyright (c) Tanner Linsley
+React Grid Layout 2.3       MIT License       Copyright (c) Samuel Reed
 React Markdown 10.1         MIT License       Copyright (c) Espen Hovlandsdal
-Vite 6.4                    MIT License       Copyright (c) Evan You
-Tailwind CSS 3.4            MIT License       Copyright (c) Tailwind Labs, Inc.
-Recharts 2.15               MIT License       Copyright (c) Recharts Group
-Lucide React 0.462+         ISC License       Copyright (c) Lucide Contributors
+Recharts 2.15               MIT License       Copyright (c) recharts
+Lucide React 0.462+         ISC License       Copyright (c) Lucide Contributors;
+                                              portions Cole Bemis (Feather, MIT)
 clsx 2.1                    MIT License       Copyright (c) Luke Edwards
-tailwind-merge 2.6          MIT License       Copyright (c) Dany Abramov
-class-variance-authority     Apache 2.0       Copyright (c) Joe Bell
-date-fns 3.6                MIT License       Copyright (c) Sasha Koss
-@tailwindcss/typography      MIT License       Copyright (c) Tailwind Labs, Inc.
-tailwindcss-animate 1.0      MIT License       Copyright (c) Jamie Kyle
-@vitejs/plugin-react-swc     MIT License       Copyright (c) Vite Contributors
+tailwind-merge 2.6          MIT License       Copyright (c) Dany Castillo
+class-variance-authority    Apache 2.0        Copyright (c) Joe Bell
+date-fns 3.6                MIT License       Copyright (c) Sasha Koss and Lesha Koss
+github-slugger 2.0          ISC License       Copyright (c) Dan Flettre
 rehype-highlight 7.0        MIT License       Copyright (c) Titus Wormer
 rehype-slug 6.0             MIT License       Copyright (c) Titus Wormer
 remark-gfm 4.0              MIT License       Copyright (c) Titus Wormer
+
+Used only to develop and build:
+
+Vite 6.4                    MIT License       Copyright (c) VoidZero Inc. and Vite
+                                              contributors
+@vitejs/plugin-react-swc    MIT License       Copyright (c) Arnaud Barré
+Vitest 4                    MIT License       Copyright (c) VoidZero Inc. and Vitest
+                                              contributors
+Tailwind CSS 3.4            MIT License       Copyright (c) Tailwind Labs, Inc.
+@tailwindcss/typography     MIT License       Copyright (c) Tailwind Labs, Inc.
+tailwindcss-animate 1.0     MIT License       Copyright (c) Jamie Kyle
+PostCSS 8                   MIT License       Copyright (c) Andrey Sitnik
+Autoprefixer 10             MIT License       Copyright (c) Andrey Sitnik
+TypeScript 5                Apache 2.0        Copyright (c) Microsoft Corporation
+jsdom 29                    MIT License       Copyright (c) Elijah Insua
+react-grab 0.2              MIT License       Copyright (c) Aiden Bai
+Type definitions (@types/*) MIT License       Copyright (c) Microsoft Corporation
+
+================================================================================
+FONTS (served by your own server; SIL Open Font License 1.1)
+================================================================================
+
+Geist Mono                  OFL 1.1           Copyright The Geist Project Authors
+Instrument Sans             OFL 1.1           Copyright The Instrument Sans Project
+                                              Authors
+Inter                       OFL 1.1           Copyright The Inter Project Authors
+Manrope                     OFL 1.1           Copyright The Manrope Project Authors
+
+Installed as @fontsource-variable/* packages. Each carries the full license
+text. The fonts may be used and bundled freely, but not sold on their own.
 
 ================================================================================
 PYTHON / BACKEND
@@ -35,7 +69,11 @@ FastAPI 0.135               MIT License       Copyright (c) Sebastian Ramirez
 uvicorn 0.41                BSD License       Copyright (c) Encode OSS Ltd.
 gunicorn 21.2               MIT License       Copyright (c) Benoit Chesneau
 Pydantic 2.12               MIT License       Copyright (c) Samuel Colvin
-psycopg2 2.9                LGPL License      Copyright (c) Federico Di Gregorio
+psycopg2 2.9                LGPL-3.0-or-later Copyright (c) Federico Di Gregorio
+  (psycopg2-binary wheel)   (with exceptions) The wheel also bundles libpq
+                                              (PostgreSQL License), OpenSSL
+                                              (Apache 2.0), MIT Kerberos (MIT) and
+                                              OpenLDAP (OpenLDAP Public License)
 httpx 0.28                  BSD License       Copyright (c) Encode OSS Ltd.
 PyYAML 6.0                  MIT License       Copyright (c) Kirill Simonov
 python-dotenv 1.2           BSD License       Copyright (c) Saurabh Kumar
@@ -45,13 +83,20 @@ bcrypt 4.0                  Apache 2.0        Copyright (c) The Python Cryptogra
 Jinja2 3.1                  BSD License       Copyright (c) Pallets Projects
 Markdown 3.7               BSD License       Copyright (c) Waylan Limberg
 python-multipart 0.0.12     Apache 2.0        Copyright (c) Andrew Frankel
+croniter 2                  MIT License       Copyright (c) Matsumoto Taichi
+PyMySQL 1.1                 MIT License       Copyright (c) PyMySQL Contributors
 
 ================================================================================
 OPTIONAL RUNTIME DEPENDENCIES (installed on-demand by plugins)
 ================================================================================
 
 clickhouse-connect 0.14     Apache 2.0        Copyright (c) ClickHouse, Inc.
-PyMySQL 1.1                 MIT License       Copyright (c) PyMySQL Contributors
+ClickHouse server           Apache 2.0        Copyright (c) ClickHouse, Inc.
+                                              Downloaded by the ClickHouse utility
+                                              plugin
+LightGBM                    MIT License       Installed by the ML Runtime utility
+scikit-learn, NumPy, SciPy, BSD 3-Clause      Installed by the ML Runtime utility
+joblib, threadpoolctl
 
 ================================================================================
 DATABASES (auto-installed by setup.sh)
