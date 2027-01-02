@@ -84,7 +84,7 @@ export default function ImpersonationBanner() {
           type="button"
           onClick={exit}
           disabled={exiting}
-          className="inline-flex items-center gap-1.5 h-7 px-3 rounded bg-amber-950 text-amber-50 text-xs font-medium hover:bg-amber-950/90 disabled:opacity-50 shrink-0"
+          className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md bg-amber-950 text-amber-50 text-xs font-medium hover:bg-amber-950/90 disabled:opacity-50 shrink-0"
         >
           <LogOut className="w-3.5 h-3.5" />
           {exiting ? "Exiting…" : "Exit"}

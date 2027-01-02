@@ -97,7 +97,7 @@ export default function EmbedWidgetPage() {
   if (!widgetSpec || loading) {
     return (
       <div className="bg-card rounded-lg border border-border p-5 animate-pulse">
-        <div className="h-[250px] bg-secondary/30 rounded" />
+        <div className="h-[250px] bg-secondary/30 rounded-md" />
       </div>
     );
   }

@@ -22,11 +22,16 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Settings,
+  Settings, SearchX
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { cn, formatNumber, formatRelativeTime } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { badgeVariants } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 type SourceKind = "operator" | "plugin";
 
@@ -44,9 +49,9 @@ interface UnifiedSource {
 }
 
 const TYPE_CHIP: Record<string, string> = {
-  postgres: "bg-blue-500/10 text-info-foreground",
-  mysql: "bg-orange-500/10 text-warning-foreground",
-  clickhouse: "bg-yellow-500/10 text-warning-foreground",
+  postgres: "bg-info/10 text-info-foreground",
+  mysql: "bg-warning/10 text-warning-foreground",
+  clickhouse: "bg-warning/10 text-warning-foreground",
   plugin: "bg-purple-500/10 text-purple-700 dark:text-purple-400",
 };
 
@@ -177,29 +182,29 @@ export default function DataPage() {
   }, [sources, search, typeFilter]);
 
   return (
-    <div className="max-w-[1200px] space-y-5">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-muted-foreground font-body">
-          Every data source this instance can read from — databases and plugins.
-        </p>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/connections"
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors"
-            title="Manage connection credentials"
-          >
-            <Settings className="w-3 h-3" /> Manage connections
-          </Link>
-          <button
-            onClick={load}
-            disabled={loading}
-            className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-          </button>
-        </div>
-      </div>
+    <div className="max-w-[1200px] space-y-6">
+      <PageHeader
+        description="Every data source this instance can read from — databases and plugins."
+        actions={
+          <>
+            <Link
+              to="/connections"
+              className={buttonVariants({ variant: "secondary", size: "sm" })}
+              title="Manage connection credentials"
+            >
+              <Settings className="w-3 h-3" /> Manage connections
+            </Link>
+            <button
+              onClick={load}
+              disabled={loading}
+              className={buttonVariants({ variant: "secondary", size: "icon" })}
+              title="Refresh"
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+            </button>
+          </>
+        }
+      />
 
       {/* Type filter + search */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -246,7 +251,7 @@ export default function DataPage() {
             placeholder="Filter sources…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-8 pl-8 pr-3 w-56 rounded-md bg-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className={cn(inputVariants({ size: "sm" }), "pl-8 pr-3 w-56")}
           />
         </div>
       </div>
@@ -262,26 +267,32 @@ export default function DataPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-border rounded-lg">
-          <Database className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
-          {sources.length === 0 ? (
-            <>
-              <p className="text-sm text-muted-foreground mb-3">
-                No data sources yet.
-              </p>
-              <Link
-                to="/connections"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs"
-              >
+        sources.length === 0 ? (
+          <EmptyState
+            icon={<Database />}
+            title="No data sources yet"
+            description="Add a database connection or install a plugin, and its data shows up here."
+            action={
+              <Link to="/connections" className={buttonVariants({ variant: "primary", size: "sm" })}>
                 <Plus className="w-3 h-3" /> Add a connection
               </Link>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No sources match your filter.
-            </p>
-          )}
-        </div>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<SearchX />}
+            title="No sources match"
+            description="Try a different search or source type."
+            action={
+              <button
+                onClick={() => { setSearch(""); setTypeFilter("all"); }}
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                Clear filters
+              </button>
+            }
+          />
+        )
       ) : (
         <div className="space-y-1.5">
           {filtered.map((s) => (
@@ -309,14 +320,14 @@ export default function DataPage() {
                   </span>
                   <span
                     className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded-full font-mono-deck uppercase tracking-wider",
+                      "text-[11px] px-1.5 py-0.5 rounded-full uppercase font-medium tracking-wider",
                       TYPE_CHIP[s.type] ?? "bg-secondary text-muted-foreground",
                     )}
                   >
                     {TYPE_LABEL[s.type] ?? s.type}
                   </span>
                   {s.isDefault && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-warning-foreground">
+                    <span className={badgeVariants({ tone: "warning" })}>
                       default
                     </span>
                   )}
@@ -330,7 +341,7 @@ export default function DataPage() {
                   )}
                 </p>
               </div>
-              <span className="text-muted-foreground text-[10px] uppercase tracking-wider shrink-0">
+              <span className="text-muted-foreground text-[11px] uppercase tracking-wider shrink-0">
                 Browse →
               </span>
             </Link>

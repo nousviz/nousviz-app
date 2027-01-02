@@ -69,11 +69,11 @@ export default function ParametersTable({
                     </td>
                     <td className="px-3 py-1.5 align-top">
                       {p.required ? (
-                        <span className="text-[10px] text-danger-foreground uppercase tracking-wide">
+                        <span className="text-[11px] text-danger-foreground uppercase tracking-wide">
                           required
                         </span>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground">optional</span>
+                        <span className="text-[11px] text-muted-foreground">optional</span>
                       )}
                     </td>
                     <td className="px-3 py-1.5 align-top text-muted-foreground">

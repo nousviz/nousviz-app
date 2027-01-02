@@ -178,7 +178,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
               <>
                 {/* Dependents warning */}
                 {step.check.has_dependents && (
-                  <div className="rounded-md border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
+                  <div className="rounded-md border border-warning/30 bg-warning/5 p-3 space-y-2">
                     <div className="flex items-center gap-2 text-sm font-body text-warning-foreground">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       Dependent plugins will also be uninstalled
@@ -208,7 +208,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                     <ul className="space-y-1 pl-6 max-h-40 overflow-y-auto">
                       {step.check.references.map(ref => (
                         <li key={`${ref.kind}-${ref.id}`} className="text-xs text-muted-foreground">
-                          <span className="text-[10px] uppercase tracking-wider font-display text-destructive/80 mr-1.5">{ref.kind}</span>
+                          <span className="text-[11px] uppercase tracking-wider font-display text-destructive/80 mr-1.5">{ref.kind}</span>
                           <span className="text-foreground">{ref.display_name}</span>
                           {ref.reason && <span className="ml-1">— {ref.reason}</span>}
                         </li>
@@ -218,7 +218,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                         Ticking this satisfies the references gate (no
                         manual ack required because the backend will
                         clean them up). */}
-                    <label className="flex items-start gap-2 pt-2 text-xs text-foreground cursor-pointer rounded border border-border bg-card/50 p-2">
+                    <label className="flex items-start gap-2 pt-2 text-xs text-foreground cursor-pointer rounded-md border border-border bg-card/50 p-2">
                       <input
                         type="checkbox"
                         checked={removeReferences}
@@ -405,7 +405,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                     Show what was actually dropped (and what failed) instead of
                     just echoing the operator's intent flag. */}
                 {step.result.data_tables_dropped && step.result.data_tables_dropped.length > 0 && (
-                  <div className="rounded-md border border-green-500/30 bg-green-500/5 p-3 space-y-2">
+                  <div className="rounded-md border border-success/30 bg-success/5 p-3 space-y-2">
                     <div className="flex items-center gap-2 text-sm text-success-foreground">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       Tables dropped ({step.result.data_tables_dropped.length})
@@ -427,7 +427,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                 {/* B278: per-table failure surface — operator gets the SQL
                     they need to manually clean up anything we couldn't drop. */}
                 {step.result.data_tables_drop_failed && step.result.data_tables_drop_failed.length > 0 && (
-                  <div className="rounded-md border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
+                  <div className="rounded-md border border-warning/30 bg-warning/5 p-3 space-y-2">
                     <div className="flex items-center gap-2 text-sm text-warning-foreground">
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       Some tables didn't drop ({step.result.data_tables_drop_failed.length})
@@ -435,7 +435,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                     <p className="text-xs text-muted-foreground">
                       Manual cleanup required. Run on the server:
                     </p>
-                    <pre className="rounded bg-background border border-border p-2 text-[10px] font-mono-deck text-foreground overflow-x-auto">
+                    <pre className="rounded-md bg-background border border-border p-2 text-[11px] font-mono-deck text-foreground overflow-x-auto">
 {step.result.data_tables_drop_failed.map(f =>
   `DROP TABLE IF EXISTS ${f.table} CASCADE;`
 ).join("\n")}
@@ -467,7 +467,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                   return (
                     <>
                       {totalCleaned > 0 && (
-                        <div className="rounded-md border border-green-500/30 bg-green-500/5 p-3 space-y-1">
+                        <div className="rounded-md border border-success/30 bg-success/5 p-3 space-y-1">
                           <div className="flex items-center gap-2 text-sm text-success-foreground">
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
                             References cleaned up
@@ -497,7 +497,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                         </div>
                       )}
                       {failedCount > 0 && (
-                        <div className="rounded-md border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
+                        <div className="rounded-md border border-warning/30 bg-warning/5 p-3 space-y-2">
                           <div className="flex items-center gap-2 text-sm text-warning-foreground">
                             <AlertTriangle className="w-4 h-4 shrink-0" />
                             {failedCount} reference cleanup{failedCount !== 1 ? "s" : ""} failed
@@ -508,7 +508,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                           <ul className="pl-6 space-y-1">
                             {c.failed!.map((f, i) => (
                               <li key={`${f.kind}-${f.id}-${i}`} className="text-xs text-muted-foreground">
-                                <span className="text-[10px] uppercase tracking-wider font-display text-warning-foreground mr-1.5">{f.kind}</span>
+                                <span className="text-[11px] uppercase tracking-wider font-display text-warning-foreground mr-1.5">{f.kind}</span>
                                 <span className="text-foreground">{f.id}</span>
                                 <span className="ml-1">— {f.error}</span>
                               </li>
@@ -521,7 +521,7 @@ export default function UninstallPluginModal({ pluginId, pluginName, onClose, on
                 })()}
 
                 {step.result.restart_required && (
-                  <div className="rounded-md border border-orange-500/30 bg-orange-500/5 p-3">
+                  <div className="rounded-md border border-warning/30 bg-warning/5 p-3">
                     <div className="flex items-center gap-2 text-sm text-warning-foreground">
                       <RefreshCw className="w-4 h-4 shrink-0" />
                       API restart required

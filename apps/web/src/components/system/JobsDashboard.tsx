@@ -47,6 +47,7 @@ import {
 import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import ScheduledJobs from "@/widgets/ScheduledJobs";
+import { buttonVariants } from "@/components/ui/Button";
 
 // ── Response shape (mirrors JobsDashboardResponse on the backend) ────
 
@@ -539,7 +540,7 @@ export default function JobsDashboard() {
           <button
             onClick={() => load(true)}
             disabled={refreshing}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors disabled:opacity-50"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             {refreshing ? "Refreshing…" : "Refresh"}
@@ -548,14 +549,14 @@ export default function JobsDashboard() {
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-2 flex items-center gap-2">
+        <div className="bg-danger/10 border border-danger/20 rounded-lg px-4 py-2 flex items-center gap-2">
           <XCircle className="w-3.5 h-3.5 text-danger-foreground shrink-0" />
           <p className="text-xs text-danger-foreground">Failed to load dashboard: {error}</p>
         </div>
       )}
 
       {actionToast && (
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg px-4 py-2">
+        <div className="bg-info/10 border border-info/20 rounded-lg px-4 py-2">
           <p className="text-xs text-info-foreground">{actionToast}</p>
         </div>
       )}
@@ -814,13 +815,13 @@ function Section({
     <div
       className={cn(
         "bg-card border rounded-lg overflow-hidden",
-        isStuck ? "border-red-500/30" : "border-border",
+        isStuck ? "border-danger/30" : "border-border",
       )}
     >
       <div
         className={cn(
           "px-4 py-2.5 border-b flex items-center gap-2",
-          isStuck ? "border-red-500/20 bg-red-500/5" : "border-border/50",
+          isStuck ? "border-danger/20 bg-danger/5" : "border-border/50",
         )}
       >
         <div className="h-7 w-7 rounded-md bg-secondary/40 flex items-center justify-center shrink-0">
@@ -831,11 +832,11 @@ function Section({
             {title}
             <span
               className={cn(
-                "text-[10px] font-mono-deck px-1.5 py-0.5 rounded tabular-nums",
+                "text-[11px] font-mono-deck px-1.5 py-0.5 rounded-md tabular-nums",
                 rows.length === 0
                   ? "bg-secondary text-muted-foreground"
                   : isStuck
-                  ? "bg-red-500/15 text-danger-foreground"
+                  ? "bg-danger/15 text-danger-foreground"
                   : "bg-secondary text-foreground",
               )}
             >
@@ -896,7 +897,7 @@ function KpiCard({
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+        <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
           {label}
         </p>
         <p className={cn("text-sm font-display truncate", tone)}>{value}</p>
@@ -962,7 +963,7 @@ function PluginRollupRow({
   const runNowKey = plugin.plugin_id ? `run-${plugin.plugin_id}` : null;
 
   return (
-    <div className={cn(isStuck && "bg-red-500/5")}>
+    <div className={cn(isStuck && "bg-danger/5")}>
       <button
         onClick={onToggle}
         className="w-full px-4 py-2.5 flex items-start gap-3 text-left hover:bg-secondary/20 transition-colors"
@@ -1022,7 +1023,7 @@ function PluginRollupRow({
           {/* Activity summary line */}
           <div className="flex items-center gap-3 flex-wrap text-[11px]">
             {sparkRuns.length > 0 && (
-              <span className="font-mono-deck flex items-center gap-px text-[10px] leading-none">
+              <span className="font-mono-deck flex items-center gap-px text-[11px] leading-none">
                 {sparkRuns.map((r) => {
                   const g = statusGlyph(r.status);
                   return (
@@ -1089,7 +1090,7 @@ function PluginRollupRow({
             <button
               onClick={() => onStopAll(plugin.running, true)}
               disabled={actionInFlight === stopAllForceKey}
-              className="text-[11px] px-2 py-1 rounded border border-red-500/30 bg-red-500/10 text-danger-foreground hover:bg-red-500/20 flex items-center gap-1 disabled:opacity-50"
+              className="text-[11px] px-2 py-1 rounded-md border border-danger/30 bg-danger/10 text-danger-foreground hover:bg-danger/20 flex items-center gap-1 disabled:opacity-50"
               title="Worker(s) confirmed gone (no heartbeat) — force-mark these runs cancelled. Server gates this on liveness, so the action is safe."
             >
               <AlertOctagon className="w-3 h-3" />
@@ -1100,7 +1101,7 @@ function PluginRollupRow({
             <button
               onClick={() => onStopAll(plugin.running, false)}
               disabled={actionInFlight === stopAllSoftKey}
-              className="text-[11px] px-2 py-1 rounded border border-border bg-secondary/40 hover:bg-secondary text-foreground flex items-center gap-1 disabled:opacity-50"
+              className="text-[11px] px-2 py-1 rounded-md border border-border bg-secondary/40 hover:bg-secondary text-foreground flex items-center gap-1 disabled:opacity-50"
               title="Cooperative cancel — worker exits at its next checkpoint"
             >
               <Square className="w-3 h-3" />
@@ -1112,7 +1113,7 @@ function PluginRollupRow({
             <button
               onClick={() => onStopAll(plugin.running, false)}
               disabled={actionInFlight === stopAllSoftKey}
-              className="text-[11px] px-2 py-1 rounded border border-border bg-secondary/40 hover:bg-secondary text-foreground flex items-center gap-1 disabled:opacity-50"
+              className="text-[11px] px-2 py-1 rounded-md border border-border bg-secondary/40 hover:bg-secondary text-foreground flex items-center gap-1 disabled:opacity-50"
               title="Cooperative cancel — heartbeat data unavailable"
             >
               <Square className="w-3 h-3" />
@@ -1124,7 +1125,7 @@ function PluginRollupRow({
             <button
               onClick={() => onRunNow(plugin.plugin_id!)}
               disabled={actionInFlight === runNowKey}
-              className="text-[11px] px-2 py-1 rounded border border-border bg-secondary/40 hover:bg-secondary text-foreground flex items-center gap-1 disabled:opacity-50"
+              className="text-[11px] px-2 py-1 rounded-md border border-border bg-secondary/40 hover:bg-secondary text-foreground flex items-center gap-1 disabled:opacity-50"
               title={
                 plugin.running.length > 0
                   ? "Trigger a new run alongside the existing one"
@@ -1168,7 +1169,7 @@ function PluginRollupRow({
         <div className="bg-secondary/20 border-t border-border/50 px-4 py-3 space-y-3">
           {(plugin.running.length > 0 || plugin.queued.length > 0) && (
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
                 In flight
               </p>
               <div className="space-y-1">
@@ -1198,7 +1199,7 @@ function PluginRollupRow({
 
           {plugin.recent_runs.length > 0 && (
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
                 Recent runs (last 12h)
               </p>
               <div className="space-y-0.5">
@@ -1214,7 +1215,7 @@ function PluginRollupRow({
                 ))}
               </div>
               {plugin.recent_runs.length > 10 && (
-                <p className="text-[10px] text-muted-foreground mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   Showing 10 of {plugin.recent_runs.length} runs — open Logs ↗ for the full history.
                 </p>
               )}
@@ -1223,17 +1224,17 @@ function PluginRollupRow({
 
           {plugin.errors_summary?.last_error && (
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-danger-foreground font-semibold mb-1.5">
+              <p className="text-[11px] uppercase tracking-wider text-danger-foreground font-semibold mb-1.5">
                 Most recent error
               </p>
               <p
-                className="text-[11px] font-mono-deck text-danger-foreground whitespace-pre-wrap break-words bg-red-500/5 border border-red-500/20 rounded px-2 py-1.5"
+                className="text-[11px] font-mono-deck text-danger-foreground whitespace-pre-wrap break-words bg-danger/5 border border-danger/20 rounded-md px-2 py-1.5"
                 title={plugin.errors_summary.last_error}
               >
                 {plugin.errors_summary.last_error}
               </p>
               {plugin.errors_summary.last_error_at && (
-                <p className="text-[10px] text-muted-foreground mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   {formatRelativeTime(plugin.errors_summary.last_error_at)} ·{" "}
                   {formatAbsoluteTime(plugin.errors_summary.last_error_at)}
                 </p>
@@ -1287,11 +1288,11 @@ function InFlightRow({
       {kind === "running" && (
         <span
           className={cn(
-            "text-[10px] font-mono-deck shrink-0 px-1.5 py-0.5 rounded",
+            "text-[11px] font-mono-deck shrink-0 px-1.5 py-0.5 rounded-md",
             item.worker_alive
-              ? "text-success-foreground bg-green-500/10"
+              ? "text-success-foreground bg-success/10"
               : item.worker_alive === false
-              ? "text-danger-foreground bg-red-500/10"
+              ? "text-danger-foreground bg-danger/10"
               : "text-muted-foreground bg-secondary/40",
           )}
           title={
@@ -1317,7 +1318,7 @@ function InFlightRow({
         <button
           onClick={() => onStopRun(item.id, true)}
           disabled={actionInFlight === `cancel-${item.id}-force`}
-          className="text-[10px] px-1.5 py-0.5 rounded border border-red-500/30 bg-red-500/10 text-danger-foreground hover:bg-red-500/20 flex items-center gap-1 disabled:opacity-50"
+          className="text-[11px] px-1.5 py-0.5 rounded-md border border-danger/30 bg-danger/10 text-danger-foreground hover:bg-danger/20 flex items-center gap-1 disabled:opacity-50"
           title="Worker confirmed dead — force-mark cancelled"
         >
           <AlertOctagon className="w-2.5 h-2.5" />
@@ -1327,7 +1328,7 @@ function InFlightRow({
         <button
           onClick={() => onStopRun(item.id, false)}
           disabled={actionInFlight === `cancel-${item.id}-soft`}
-          className="text-[10px] px-1.5 py-0.5 rounded border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
+          className="text-[11px] px-1.5 py-0.5 rounded-md border border-border hover:bg-secondary text-muted-foreground hover:text-foreground flex items-center gap-1 disabled:opacity-50"
           title="Cooperative cancel — worker exits at next checkpoint"
         >
           <Square className="w-2.5 h-2.5" />
@@ -1365,8 +1366,8 @@ function RecentRunRow({
     <div
       ref={anchorRef}
       className={cn(
-        "flex items-center gap-2 text-[11px] rounded px-1 py-0.5",
-        highlight && "ring-1 ring-amber-400/60 bg-amber-400/5",
+        "flex items-center gap-2 text-[11px] rounded-md px-1 py-0.5",
+        highlight && "ring-1 ring-warning/60 bg-warning/5",
       )}
     >
       <Icon className={cn("w-3 h-3 shrink-0", tone)} />

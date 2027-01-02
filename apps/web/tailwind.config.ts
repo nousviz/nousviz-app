@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import { PLUGIN_COMPAT_CLASSES } from "./tailwind.plugin-compat";
 
 export default {
   darkMode: ["class"],
@@ -17,6 +18,9 @@ export default {
     "../../plugins/utilities/*/widget/**/*.{js,jsx,ts,tsx}",
     "../../plugins/official/*/widget/**/*.{js,jsx,ts,tsx}",
   ],
+  // Plugins installed after the last build still get the classes the app
+  // used to ship (see tailwind.plugin-compat.ts).
+  safelist: PLUGIN_COMPAT_CLASSES,
   theme: {
     container: {
       center: true,

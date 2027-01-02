@@ -17,6 +17,7 @@
  *   <span>{maskValue("341355", "player_id")}</span>
  */
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
+import { buttonVariants } from "@/components/ui/Button";
 
 // ── Types ───────────────────────────────────────────────────────────────
 
@@ -184,7 +185,7 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
           const next: PrivacyMode = mode === "visible" ? "blur" : mode === "blur" ? "obfuscate" : "visible";
           setMode(next);
         }}
-        className="h-8 px-3 rounded-md bg-secondary text-xs flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+        className={buttonVariants({ variant: "secondary", size: "sm" })}
         title={`Privacy: ${mode}`}
       >
         {mode === "visible" ? "👁" : mode === "blur" ? "🔒" : "🔐"}
@@ -199,7 +200,7 @@ export function PrivacyToggle({ compact = false }: { compact?: boolean }) {
         <button
           key={m}
           onClick={() => setMode(m)}
-          className={`h-7 px-3 rounded-md text-[10px] font-medium transition-colors capitalize ${
+          className={`h-7 px-3 rounded-md text-[11px] font-medium transition-colors capitalize ${
             mode === m
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"

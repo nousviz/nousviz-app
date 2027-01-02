@@ -90,7 +90,7 @@ export default function OperationDetail({ spec, method, path, op }: Props) {
           {op.tags?.map((t) => (
             <span
               key={t}
-              className="px-2 py-0.5 rounded bg-secondary border border-border font-mono-deck text-[10px] uppercase tracking-wide"
+              className="px-2 py-0.5 rounded-md bg-secondary border border-border text-[11px] uppercase font-medium tracking-wide"
             >
               {t}
             </span>
@@ -110,7 +110,7 @@ export default function OperationDetail({ spec, method, path, op }: Props) {
             className="prose prose-invert prose-sm max-w-none
               prose-p:text-muted-foreground prose-p:leading-relaxed
               prose-a:text-primary prose-a:no-underline hover:prose-a:underline
-              prose-code:text-primary prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-[0.85em] prose-code:font-mono-deck prose-code:before:content-none prose-code:after:content-none
+              prose-code:text-primary prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-[0.85em] prose-code:font-mono-deck prose-code:before:content-none prose-code:after:content-none
               prose-pre:bg-[hsl(var(--secondary))] prose-pre:border prose-pre:border-border prose-pre:rounded-md
               prose-strong:text-foreground
               prose-li:text-muted-foreground"
@@ -204,7 +204,7 @@ export default function OperationDetail({ spec, method, path, op }: Props) {
 
       {/* Curl reference */}
       <Section label="Curl">
-        <pre className="text-xs font-mono-deck bg-background/60 border border-border rounded p-3 overflow-x-auto">
+        <pre className="text-xs font-mono-deck bg-background/60 border border-border rounded-md p-3 overflow-x-auto">
           <code>{curl}</code>
         </pre>
       </Section>

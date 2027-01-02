@@ -7,6 +7,8 @@
 
 import { useMemo } from "react";
 import { AlertCircle } from "lucide-react";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface Props {
   name: string;
@@ -45,7 +47,7 @@ export default function UrlInput({ name, value, onChange, scheme, required }: Pr
         onChange={(e) => onChange(e.target.value)}
         placeholder={scheme ? `${scheme}://host:port/path` : "https://example.com"}
         required={required}
-        className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-80"
+        className={cn(inputVariants({ size: "sm" }), "w-full sm:w-80")}
       />
       {error && (
         <p className="text-[11px] text-danger-foreground inline-flex items-center gap-1">
