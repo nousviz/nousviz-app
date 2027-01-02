@@ -2,6 +2,7 @@ import { apiFetch } from "@/lib/api";
 import { useState, useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import FavouriteStarButton from "@/components/plugins/FavouriteStarButton";
 import { Link } from "react-router-dom";
 import {
   Package,
@@ -338,6 +339,10 @@ export default function PluginsPage() {
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
+                {/* Utilities have their own sidebar section, so only user-facing plugins can be starred. */}
+                {plugin.type !== "utility" && (
+                  <FavouriteStarButton pluginId={plugin.id} pluginName={plugin.display_name || plugin.id} />
+                )}
                 <button
                   onClick={() => setUninstallTarget({ id: plugin.id, name: plugin.display_name || plugin.id })}
                   className="h-8 w-8 rounded-md bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-danger-foreground hover:opacity-80 transition-colors"

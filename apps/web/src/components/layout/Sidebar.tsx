@@ -4,6 +4,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useFavouritePlugins } from "@/hooks/useFavouritePlugins";
 import {
   LayoutDashboard,
   Store,
@@ -17,6 +18,7 @@ import {
   Clock,
   MessageSquareText,
   Puzzle,
+  Star,
   Search,
   Users,
   Link2,
@@ -255,7 +257,25 @@ interface InstalledPlugin {
 
 // ── Collapsible plugin navigation group ──────────────────────────────
 
-function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed?: boolean }) {
+/** Small filled star shown beside a starred plugin's name. Hidden when the sidebar is collapsed. */
+function FavouriteMark() {
+  return (
+    <Star
+      aria-label="Favourite"
+      className="w-3 h-3 shrink-0 fill-warning text-warning sidebar-label"
+    />
+  );
+}
+
+function PluginGroup({
+  plugin,
+  collapsed,
+  isFavourite,
+}: {
+  plugin: InstalledPlugin;
+  collapsed?: boolean;
+  isFavourite?: boolean;
+}) {
   const location = useLocation();
   const queryClient = useQueryClient();
   const isInPlugin = plugin.navigation.some(n => location.pathname.startsWith(n.path));
@@ -295,6 +315,7 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
       >
         <span className="w-4 h-4 shrink-0"><EntryIcon className="w-4 h-4" /></span>
         <span className="flex-1 font-body truncate sidebar-label">{plugin.name}</span>
+        {isFavourite && <FavouriteMark />}
       </NavLink>
     );
   }
@@ -314,6 +335,7 @@ function PluginGroup({ plugin, collapsed }: { plugin: InstalledPlugin; collapsed
       >
         <span className="w-4 h-4 shrink-0"><GroupIcon className="w-4 h-4" /></span>
         <span className="flex-1 font-body text-left sidebar-label">{plugin.name}</span>
+        {isFavourite && <FavouriteMark />}
         {open ? (
           <ChevronDown className="w-3 h-3 opacity-40 sidebar-label" />
         ) : (
@@ -356,6 +378,7 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
   const location = useLocation();
   const { hasPermission } = useCurrentUser();
   const queryClient = useQueryClient();
+  const { favourites } = useFavouritePlugins();
 
   // v0.10.0.15: plugin + health fetches go through TanStack Query so they
   // (a) share cache with PluginsPage / DashboardPage and (b) DO NOT refetch
@@ -447,11 +470,26 @@ export default function Sidebar({ open, collapsed = false, onClose, onToggleColl
           <NavItem to="/annotations" icon={<MessageSquareText className="w-4 h-4" />} label="Annotations" />
         </NavSection>
 
+        {/* Favourites — the plugins this user starred (installed, non-utility only).
+            Starred plugins also stay in "Your Plugins", marked with a star. */}
+        {plugins.some(p => !p.isUtility && favourites.has(p.id)) && (
+          <NavSection label="Favourites">
+            {plugins.filter(p => !p.isUtility && favourites.has(p.id)).map((plugin) => (
+              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} isFavourite />
+            ))}
+          </NavSection>
+        )}
+
         {/* Plugins — installed user-facing instances (excludes utilities) */}
         {plugins.filter(p => !p.isUtility).length > 0 && (
           <NavSection label="Your Plugins">
             {plugins.filter(p => !p.isUtility).map((plugin) => (
-              <PluginGroup key={plugin.id} plugin={plugin} collapsed={collapsed} />
+              <PluginGroup
+                key={plugin.id}
+                plugin={plugin}
+                collapsed={collapsed}
+                isFavourite={favourites.has(plugin.id)}
+              />
             ))}
           </NavSection>
         )}

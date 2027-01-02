@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import FavouriteStarButton from "@/components/plugins/FavouriteStarButton";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -268,6 +269,10 @@ function PluginCard({
             <span className="text-xs font-mono-deck text-success-foreground flex items-center gap-1">
               <CheckCircle2 className="w-3 h-3" /> Installed
             </span>
+            {/* Utilities have their own sidebar section, so only user-facing plugins can be starred. */}
+            {plugin.type !== "utility" && (
+              <FavouriteStarButton pluginId={plugin.id} pluginName={plugin.display_name} size="sm" />
+            )}
             <button
               onClick={(e) => { e.stopPropagation(); onUninstallClick(plugin); }}
               className="text-xs font-body px-2 py-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors flex items-center gap-1"
