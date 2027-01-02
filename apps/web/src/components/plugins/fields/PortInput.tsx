@@ -7,6 +7,8 @@
  */
 
 import { ShieldAlert } from "lucide-react";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 interface Props {
   name: string;
@@ -38,7 +40,7 @@ export default function PortInput({ name, value, onChange, required }: Props) {
           }
         }}
         required={required}
-        className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-32"
+        className={cn(inputVariants({ size: "sm" }), "w-32")}
       />
       {privileged && (
         <p className="text-[11px] text-warning-foreground inline-flex items-center gap-1">

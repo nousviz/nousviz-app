@@ -4,6 +4,8 @@ import { cn, formatRelativeTime } from "@/lib/utils";
 import { UserPlus, Copy, Check, Trash2, Shield, ChevronDown, UserCheck, Puzzle, X } from "lucide-react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import PluginAccessPicker, { PluginAccessValue } from "@/widgets/PluginAccessPicker";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 const BUILTIN_ROLE_RANK: Record<string, number> = {
   viewer: 1,
@@ -46,8 +48,8 @@ function onlineStatus(lastSeen: string | null): "online" | "away" | "offline" {
 }
 
 const STATUS_DOT: Record<string, string> = {
-  online: "bg-green-400",
-  away: "bg-yellow-400",
+  online: "bg-success",
+  away: "bg-warning",
   offline: "bg-muted-foreground/30",
 };
 
@@ -64,8 +66,8 @@ interface Invite {
 
 const ROLE_COLORS: Record<string, string> = {
   superadmin: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30",
-  admin: "bg-blue-500/10 text-info-foreground border-blue-500/30",
-  analyst: "bg-green-500/10 text-success-foreground border-green-500/30",
+  admin: "bg-info/10 text-info-foreground border-info/30",
+  analyst: "bg-success/10 text-success-foreground border-success/30",
   viewer: "bg-secondary text-muted-foreground border-border",
 };
 
@@ -296,22 +298,22 @@ export default function UsersPanel() {
         </h4>
         <div className="flex items-end gap-3 flex-wrap">
           <div className="flex-1 min-w-[200px]">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Email</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Email</label>
             <input
               type="email"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="user@example.com"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "md" }), "w-full")}
             />
           </div>
           <div className="w-32">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Role</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Role</label>
             <div className="relative">
               <select
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value)}
-                className="w-full h-9 px-3 pr-8 rounded-md bg-background border border-border text-sm text-foreground appearance-none focus:outline-none focus:ring-2 focus:ring-primary/50"
+                className={cn(inputVariants({ size: "md" }), "w-full pr-8 appearance-none")}
               >
                 <option value="admin">Admin</option>
                 <option value="analyst">Analyst</option>
@@ -323,7 +325,7 @@ export default function UsersPanel() {
           <button
             onClick={handleInvite}
             disabled={inviting || !inviteEmail}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2 shrink-0"
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}
           >
             {inviting ? "Sending..." : "Send Invite"}
           </button>
@@ -342,7 +344,7 @@ export default function UsersPanel() {
         )}
 
         {inviteResult && (
-          <div className={cn("mt-3 px-3 py-2 rounded-md text-xs", inviteResult.error ? "bg-red-500/10 text-danger-foreground" : "bg-green-500/10 text-success-foreground")}>
+          <div className={cn("mt-3 px-3 py-2 rounded-md text-xs", inviteResult.error ? "bg-danger/10 text-danger-foreground" : "bg-success/10 text-success-foreground")}>
             {inviteResult.error ? (
               inviteResult.error
             ) : inviteResult.sent ? (
@@ -351,7 +353,7 @@ export default function UsersPanel() {
               <div className="space-y-1">
                 <p>{inviteResult.emailError || "Email could not be sent"} — copy this invite link and send it manually:</p>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 bg-background px-2 py-1 rounded text-foreground font-mono-deck text-[11px] truncate">
+                  <code className="flex-1 bg-background px-2 py-1 rounded-md text-foreground font-mono-deck text-[11px] truncate">
                     {inviteResult.url}
                   </code>
                   <button
@@ -375,7 +377,7 @@ export default function UsersPanel() {
             {invites.map(inv => (
               <div key={inv.id} className="flex items-center gap-3 px-3 py-2 rounded-md bg-secondary/20 text-xs">
                 <span className="text-foreground flex-1 truncate">{inv.email}</span>
-                <span className={cn("px-1.5 py-0.5 rounded-full border text-[10px]", ROLE_COLORS[inv.role] || ROLE_COLORS.viewer)}>
+                <span className={cn("px-1.5 py-0.5 rounded-full border text-[11px]", ROLE_COLORS[inv.role] || ROLE_COLORS.viewer)}>
                   {inv.role}
                 </span>
                 <span className="text-muted-foreground font-mono-deck">Expires {formatRelativeTime(inv.expires_at)}</span>
@@ -409,7 +411,7 @@ export default function UsersPanel() {
                 </div>
                 <p className="text-muted-foreground truncate">{u.email}</p>
               </div>
-              <span className={cn("px-1.5 py-0.5 rounded-full border text-[10px] shrink-0", ROLE_COLORS[u.role] || ROLE_COLORS.viewer)}>
+              <span className={cn("px-1.5 py-0.5 rounded-full border text-[11px] shrink-0", ROLE_COLORS[u.role] || ROLE_COLORS.viewer)}>
                 {u.role}
               </span>
               {/* B253 (v0.9.10.0.4): show Last Active (last_seen_at —
@@ -449,12 +451,12 @@ export default function UsersPanel() {
                       : "Edit plugin access"
                   }
                   className={cn(
-                    "shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border",
+                    "shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] border",
                     u.plugin_access_summary.unrestricted_by_role
                       ? "bg-secondary text-muted-foreground border-border cursor-not-allowed"
                       : u.plugin_access_summary.mode === "all"
                         ? "bg-secondary text-muted-foreground border-border hover:text-foreground"
-                        : "bg-amber-500/10 text-warning-foreground border-amber-500/30 hover:bg-amber-500/20",
+                        : "bg-warning/10 text-warning-foreground border-warning/30 hover:bg-warning/20",
                   )}
                 >
                   <Puzzle className="w-3 h-3" />
@@ -468,7 +470,7 @@ export default function UsersPanel() {
                   <select
                     value={u.role}
                     onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                    className="h-7 px-2 rounded bg-background border border-border text-[10px] text-foreground appearance-none"
+                    className={cn(inputVariants({ size: "xs" }), "appearance-none")}
                   >
                     <option value="admin">Admin</option>
                     <option value="analyst">Analyst</option>
@@ -552,14 +554,14 @@ export default function UsersPanel() {
               <button
                 onClick={() => setEditingAccess(null)}
                 disabled={editingAccess.saving}
-                className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveAccess}
                 disabled={editingAccess.saving || editingAccess.loading}
-                className="h-8 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 {editingAccess.saving ? "Saving..." : "Save"}
               </button>
@@ -586,7 +588,7 @@ export default function UsersPanel() {
                 </span>
                 <button
                   onClick={() => handleReactivate(u.id)}
-                  className="h-7 px-2.5 rounded bg-primary/10 text-primary text-[10px] font-medium hover:bg-primary/20 transition-colors shrink-0"
+                  className="h-7 px-2.5 rounded-md bg-primary/10 text-primary text-[11px] font-medium hover:bg-primary/20 transition-colors shrink-0"
                 >
                   Reactivate
                 </button>

@@ -43,7 +43,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Delete", b
             Cancel
           </button>
           <button onClick={onConfirm} disabled={busy} autoFocus
-                  className="h-8 px-3 rounded-md bg-red-700 text-white text-xs hover:bg-red-800 disabled:opacity-50 flex items-center gap-1.5">
+                  className="h-8 px-3 rounded-md bg-destructive text-destructive-foreground text-xs hover:bg-destructive/90 disabled:opacity-50 flex items-center gap-1.5">
             <Trash2 className="w-3 h-3" />
             {busy ? "Deleting…" : confirmLabel}
           </button>

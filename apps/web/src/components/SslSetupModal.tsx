@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { X, Shield, Globe, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
@@ -225,7 +228,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-      <div className="bg-card border border-border rounded-2xl w-full max-w-[480px] shadow-2xl">
+      <div className="bg-card border border-border rounded-lg w-full max-w-[480px] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border">
           <div className="flex items-center gap-2">
@@ -287,7 +290,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                   value={domain}
                   onChange={e => setDomain(e.target.value)}
                   placeholder="app.example.com"
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
                 <p className="text-[11px] text-muted-foreground mt-1">
                   The domain's A record must point to this server's IP.
@@ -300,20 +303,20 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="admin@example.com (optional)"
-                  className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  className={cn(inputVariants({ size: "md" }), "w-full")}
                 />
               </div>
               <div className="flex items-center gap-3 pt-1">
                 <button
                   onClick={() => setMode("choose")}
-                  className="h-9 px-4 rounded-lg bg-secondary text-sm text-foreground hover:bg-secondary/80 transition-colors"
+                  className={buttonVariants({ variant: "secondary", size: "md" })}
                 >
                   Back
                 </button>
                 <button
                   onClick={runSetup}
                   disabled={!domain.trim()}
-                  className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  className={buttonVariants({ variant: "primary", size: "md" })}
                 >
                   Set up HTTPS
                 </button>
@@ -333,7 +336,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
 
           {mode === "done" && (
             <div className="py-6 text-center space-y-4">
-              <div className="h-14 w-14 rounded-2xl bg-green-500/10 flex items-center justify-center mx-auto">
+              <div className="h-14 w-14 rounded-lg bg-success/10 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-7 h-7 text-success-foreground" />
               </div>
               <div>
@@ -353,7 +356,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                   onClose();
                   window.location.href = `https://${domain}/`;
                 }}
-                className="h-9 px-5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+                className={buttonVariants({ variant: "primary", size: "md" })}
               >
                 Go to https://{domain}
               </button>
@@ -366,7 +369,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
               <div className="py-6 space-y-4">
                 {scenario ? (
                   <div className="space-y-3">
-                    <div className="flex items-start gap-3 p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-warning/10 border border-warning/20">
                       <AlertTriangle className="w-5 h-5 text-warning-foreground shrink-0 mt-0.5" />
                       <div>
                         <p className="text-sm font-medium text-warning-foreground">{scenario.title}</p>
@@ -405,7 +408,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                     </details>
                   </div>
                 ) : (
-                  <div className="flex items-start gap-3 p-4 rounded-lg bg-red-500/10 border border-red-500/20">
+                  <div className="flex items-start gap-3 p-4 rounded-lg bg-danger/10 border border-danger/20">
                     <AlertTriangle className="w-5 h-5 text-danger-foreground shrink-0 mt-0.5" />
                     <div>
                       <p className="text-sm font-medium text-danger-foreground">SSL setup failed</p>
@@ -418,7 +421,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => setMode("choose")}
-                    className="h-9 px-4 rounded-lg bg-secondary text-sm text-foreground hover:bg-secondary/80 transition-colors"
+                    className={buttonVariants({ variant: "secondary", size: "md" })}
                   >
                     Try again
                   </button>
@@ -431,7 +434,7 @@ export default function SslSetupModal({ onClose, onComplete }: SslSetupModalProp
                 </div>
                 <p className="text-xs text-muted-foreground">
                   You can also run SSL setup from the command line:{" "}
-                  <code className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded">./scripts/ssl-setup.sh</code>
+                  <code className="font-mono-deck bg-secondary px-1.5 py-0.5 rounded-md">./scripts/ssl-setup.sh</code>
                 </p>
               </div>
             );

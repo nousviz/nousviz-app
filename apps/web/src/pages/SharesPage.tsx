@@ -4,6 +4,10 @@ import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import { Share2, Lock, Trash2, Clock, Eye, ChevronDown, ChevronUp, Shield, X as XIcon } from "lucide-react";
 import { AccessTab } from "@/components/access/AccessTab";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface ShareLink {
   share_id: string;
@@ -69,9 +73,7 @@ export default function SharesPage() {
 
   return (
     <div className="max-w-[1000px] space-y-6">
-      <p className="text-sm text-muted-foreground font-body">
-        Dashboard links shared outside this instance. Active shares bypass authentication.
-      </p>
+      <PageHeader description="Dashboard links shared outside this instance. Active shares bypass authentication." />
 
       {/* Filter tabs */}
       <div className="flex items-center gap-1">
@@ -117,8 +119,8 @@ export default function SharesPage() {
           {filtered.map(link => (
             <div key={link.share_id} className={cn(
               "bg-card rounded-lg border p-4",
-              link.revoked ? "border-red-500/20" :
-              link.expired ? "border-yellow-500/20" :
+              link.revoked ? "border-danger/20" :
+              link.expired ? "border-warning/20" :
               "border-border"
             )}>
               {/* Header row */}
@@ -127,21 +129,21 @@ export default function SharesPage() {
                   <Share2 className="w-4 h-4 text-muted-foreground" />
                   <span className="font-display text-sm text-foreground">{link.title}</span>
                   {link.has_password && <Lock className="w-3 h-3 text-warning-foreground" />}
-                  {link.revoked && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500/10 text-danger-foreground">Revoked</span>}
-                  {link.expired && !link.revoked && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-500/10 text-warning-foreground">Expired</span>}
-                  {!link.expired && !link.revoked && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/10 text-success-foreground">Active</span>}
+                  {link.revoked && <span className={badgeVariants({ tone: "danger" })}>Revoked</span>}
+                  {link.expired && !link.revoked && <span className={badgeVariants({ tone: "warning" })}>Expired</span>}
+                  {!link.expired && !link.revoked && <span className={badgeVariants({ tone: "success" })}>Active</span>}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleExpand(link.share_id)}
-                    className="h-8 px-2 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
                   >
                     <Eye className="w-3 h-3" />
                     {expanded === link.share_id ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                   </button>
                   <button
                     onClick={() => setAccessShareId(link.share_id)}
-                    className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                    className={buttonVariants({ variant: "secondary", size: "icon" })}
                     title="Access"
                   >
                     <Shield className="w-3.5 h-3.5" />
@@ -149,7 +151,7 @@ export default function SharesPage() {
                   {!link.revoked && !link.expired && (
                     <button
                       onClick={() => handleRevoke(link.share_id, link.access_count)}
-                      className="h-8 w-8 rounded-md bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center text-danger-foreground transition-colors"
+                      className={buttonVariants({ variant: "danger", size: "icon" })}
                       title="Revoke"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -173,7 +175,7 @@ export default function SharesPage() {
               {/* Expanded: access log */}
               {expanded === link.share_id && (
                 <div className="mt-3 border-t border-border pt-3">
-                  <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-2">Access Log</p>
+                  <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mb-2">Access Log</p>
                   {accessLog.length === 0 ? (
                     <p className="text-xs text-muted-foreground">No access recorded.</p>
                   ) : (
@@ -198,7 +200,7 @@ export default function SharesPage() {
                       type="text"
                       readOnly
                       value={`${window.location.origin}/shared/${link.share_id}`}
-                      className="flex-1 h-7 px-2 rounded bg-background border border-border text-[11px] font-mono-deck text-foreground"
+                      className={cn(inputVariants({ size: "xs" }), "flex-1 font-mono-deck")}
                     />
                   </div>
                 </div>

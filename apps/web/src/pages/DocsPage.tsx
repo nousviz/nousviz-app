@@ -6,6 +6,9 @@ import DocsNav, { flatDocList, groupBySection, SECTION_ORDER, SECTION_LABELS, ty
 import DocsContent from "@/components/docs/DocsContent";
 import DocsToc from "@/components/docs/DocsToc";
 import DocsNavPrevNext from "@/components/docs/DocsNavPrevNext";
+import { inputVariants } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 interface DocContent {
   slug: string;
@@ -26,6 +29,7 @@ interface DocContent {
  * delegated to the four components under components/docs/.
  */
 export default function DocsPage() {
+  useMarkBootReadyOnMount();
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
 
@@ -88,7 +92,7 @@ export default function DocsPage() {
             <select
               value={slug || ""}
               onChange={e => navigate(`/docs/${e.target.value}`)}
-              className="w-full h-10 px-3 pr-8 rounded-lg bg-card border border-border text-sm text-foreground appearance-none focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "lg" }), "w-full pr-8 appearance-none")}
             >
               {SECTION_ORDER.map(section => {
                 const sectionDocs = groups[section];
@@ -107,7 +111,7 @@ export default function DocsPage() {
         )}
 
         {error ? (
-          <div className="flex items-center gap-3 p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-danger-foreground">
+          <div className="flex items-center gap-3 p-4 rounded-lg bg-danger/10 border border-danger/20 text-danger-foreground">
             <AlertCircle className="w-5 h-5 shrink-0" />
             <span className="text-sm">{error}</span>
           </div>

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { refreshDocumentTitle } from "@/lib/documentTitle";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useState, useEffect, useRef } from "react";
 import { Database, Key, Globe, Server, Sun, Moon, BarChart3, Pipette, Eye, EyeOff, Rocket, Copy, Check, Trash2, Plus, Shield, Mail, ChevronRight, User, BookOpen, ExternalLink, Wrench } from "lucide-react";
@@ -13,6 +14,8 @@ import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 import SetupWizard, { SETUP_KEY } from "@/components/SetupWizard";
 import { ScrollableTabs } from "@/components/ui/ScrollableTabs";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Palette definitions ──────────────────────────────────────────────
 
@@ -108,7 +111,7 @@ function PasswordInput({ placeholder, value, onChange }: { placeholder?: string;
         type={show ? "text" : "password"}
         placeholder={placeholder ?? "••••••••"}
         {...(controlled ? { value, onChange: e => onChange?.(e.target.value) } : {})}
-        className="h-8 pl-3 pr-9 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56 font-body"
+        className={cn(inputVariants({ size: "sm" }), "pl-3 pr-9 w-full sm:w-56")}
       />
       <button
         type="button"
@@ -202,15 +205,15 @@ function ApiKeysSection() {
 
       {/* Revealed key banner */}
       {revealed && (
-        <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-3 space-y-2">
+        <div className="rounded-lg border border-success/30 bg-success/10 p-3 space-y-2">
           <p className="text-xs font-body text-success-foreground font-medium">Key created — copy it now. It won't be shown again.</p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 text-xs font-mono-deck text-foreground bg-background rounded px-2 py-1.5 border border-border truncate">
+            <code className="flex-1 text-xs font-mono-deck text-foreground bg-background rounded-md px-2 py-1.5 border border-border truncate">
               {revealed.key}
             </code>
             <button
               onClick={() => copy(revealed.key)}
-              className="h-7 px-2.5 rounded bg-secondary flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-success-foreground" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? "Copied" : "Copy"}
@@ -243,9 +246,9 @@ function ApiKeysSection() {
                 onClick={() => revoke(k.id)}
                 onBlur={() => setConfirmRevoke(null)}
                 className={cn(
-                  "text-xs font-body px-2 py-1 rounded transition-colors shrink-0 flex items-center gap-1",
+                  "text-xs font-body px-2 py-1 rounded-md transition-colors shrink-0 flex items-center gap-1",
                   confirmRevoke === k.id
-                    ? "bg-red-500/10 text-danger-foreground border border-red-500/30"
+                    ? "bg-danger/10 text-danger-foreground border border-danger/30"
                     : "text-muted-foreground hover:text-danger-foreground"
                 )}
                 title={confirmRevoke === k.id ? "Click again to confirm" : "Revoke key"}
@@ -267,12 +270,12 @@ function ApiKeysSection() {
           onChange={e => setNewName(e.target.value)}
           onKeyDown={e => e.key === "Enter" && create()}
           placeholder="Key name (e.g. MCP Server)"
-          className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary flex-1 font-body"
+          className={cn(inputVariants({ size: "sm" }), "flex-1")}
         />
         <button
           onClick={create}
           disabled={creating || !newName.trim()}
-          className="h-8 px-3 rounded-md bg-primary text-xs text-primary-foreground font-body flex items-center gap-1.5 hover:bg-primary/90 transition-colors disabled:opacity-50 shrink-0"
+          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "shrink-0")}
         >
           <Plus className="w-3.5 h-3.5" />{creating ? "Creating…" : "Create"}
         </button>
@@ -339,7 +342,7 @@ function DatabaseSection() {
             value={cfg[key]}
             onChange={e => { setCfg(p => ({ ...p, [key]: e.target.value })); setResult(null); }}
             placeholder={opts?.placeholder}
-            className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56 font-body"
+            className={cn(inputVariants({ size: "sm" }), "w-full sm:w-56")}
           />
         )}
       </Field>
@@ -363,7 +366,7 @@ function DatabaseSection() {
         <button
           onClick={save}
           disabled={saving}
-          className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors disabled:opacity-50"
+          className={buttonVariants({ variant: "primary", size: "sm" })}
         >
           {saving ? "Saving…" : "Save & reconnect"}
         </button>
@@ -383,8 +386,8 @@ const INSTANCE_NAME_KEY = "nousviz:instance_name";
 
 function applyInstanceName(name: string) {
   const trimmed = name.trim() || "NousViz";
-  document.title = `${trimmed} — Data Intelligence Platform`;
   localStorage.setItem(INSTANCE_NAME_KEY, trimmed);
+  refreshDocumentTitle();
 }
 
 // Settings tab bar — config only. v0.8.3 (P113): Connections removed from
@@ -529,7 +532,7 @@ function ProfilePanel() {
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                className={buttonVariants({ variant: "primary", size: "sm" })}
               >
                 {uploading ? "Uploading..." : "Upload Photo"}
               </button>
@@ -537,13 +540,13 @@ function ProfilePanel() {
                 <button
                   onClick={handleRemoveAvatar}
                   disabled={uploading}
-                  className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-danger-foreground disabled:opacity-50 transition-colors"
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}
                 >
                   Remove
                 </button>
               )}
             </div>
-            <p className="text-[10px] text-muted-foreground">JPEG, PNG, WebP, or GIF. Max 2MB. Saves automatically.</p>
+            <p className="text-[11px] text-muted-foreground">JPEG, PNG, WebP, or GIF. Max 2MB. Saves automatically.</p>
             {avatarResult && (
               <p className={cn("text-[11px]", avatarResult.ok ? "text-success-foreground" : "text-danger-foreground")}>{avatarResult.message}</p>
             )}
@@ -557,22 +560,22 @@ function ProfilePanel() {
         <h4 className="font-display text-sm text-foreground">Account</h4>
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Email</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Email</label>
             <p className="text-sm text-foreground">{email}</p>
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Role</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Role</label>
             <span className={cn(
               "inline-block px-2 py-0.5 rounded-full border text-[11px]",
               role === "superadmin" ? "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30"
-              : role === "admin" ? "bg-blue-500/10 text-info-foreground border-blue-500/30"
-              : role === "analyst" ? "bg-green-500/10 text-success-foreground border-green-500/30"
+              : role === "admin" ? "bg-info/10 text-info-foreground border-info/30"
+              : role === "analyst" ? "bg-success/10 text-success-foreground border-success/30"
               : "bg-secondary text-muted-foreground border-border"
             )}>{role}</span>
           </div>
           {createdAt && (
             <div>
-              <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Member Since</label>
+              <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Member Since</label>
               <p className="text-sm text-foreground">{new Date(createdAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</p>
             </div>
           )}
@@ -588,13 +591,13 @@ function ProfilePanel() {
               value={name}
               onChange={e => setName(e.target.value)}
               placeholder="Your name"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "md" }), "w-full")}
             />
           </div>
           <button
             onClick={handleSaveName}
             disabled={saving || !name.trim()}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             {saving ? "Saving..." : "Save"}
           </button>
@@ -615,7 +618,7 @@ function ProfilePanel() {
               onChange={e => { setNewPassword(e.target.value); setPwResult(null); }}
               placeholder="New password"
               autoComplete="new-password"
-              className="w-full h-9 px-3 pr-10 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "md" }), "w-full pr-10")}
             />
             <button type="button" onClick={() => setShowNewPw(p => !p)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
               {showNewPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -628,7 +631,7 @@ function ProfilePanel() {
             onChange={e => { setConfirmPassword(e.target.value); setPwResult(null); }}
             placeholder="Confirm new password"
             autoComplete="new-password"
-            className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className={cn(inputVariants({ size: "md" }), "w-full")}
           />
           {pwNoMatch && <p className="text-[11px] text-warning-foreground ml-1">Passwords don't match</p>}
         </div>
@@ -698,11 +701,11 @@ function GitTokenSection() {
               onChange={e => { setNewToken(e.target.value); setResult(null); }}
               placeholder={tokenSet ? "Replace token..." : "ghp_... or github_pat_..."}
               autoComplete="off"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              className={cn(inputVariants({ size: "md" }), "w-full")}
             />
           </div>
           <button onClick={handleSave} disabled={saving || !newToken.trim()}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0">
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}>
             {saving ? "Saving..." : "Save"}
           </button>
         </div>
@@ -793,37 +796,37 @@ function DeployKeysSection() {
         {/* Generate form */}
         <div className="flex items-end gap-2 flex-wrap">
           <div className="flex-1 min-w-[150px]">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Name</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Name</label>
             <input value={createName} onChange={e => setCreateName(e.target.value)} placeholder="e.g. GitHub Deploy" autoComplete="off"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+              className={cn(inputVariants({ size: "md" }), "w-full")} />
           </div>
           <div className="w-40">
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Host</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Host</label>
             <select value={createHost} onChange={e => setCreateHost(e.target.value)}
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50">
+              className={cn(inputVariants({ size: "md" }), "w-full")}>
               <option value="github.com">github.com</option>
               <option value="gitlab.com">gitlab.com</option>
               <option value="bitbucket.org">bitbucket.org</option>
             </select>
           </div>
           <button onClick={handleCreate} disabled={creating || !createName.trim()}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors shrink-0">
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}>
             {creating ? "Generating..." : "Generate Key"}
           </button>
         </div>
 
         {/* Newly generated key — show public key for copying */}
         {newKey && (
-          <div className="bg-green-500/5 border border-green-500/20 rounded-lg p-3 space-y-2">
+          <div className="bg-success/5 border border-success/20 rounded-lg p-3 space-y-2">
             <p className="text-xs text-success-foreground font-medium">Key generated! Copy the public key below and add it as a deploy key on your repository.</p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 bg-background px-2 py-1.5 rounded text-[11px] font-mono-deck text-foreground truncate select-all">{newKey.public_key}</code>
+              <code className="flex-1 bg-background px-2 py-1.5 rounded-md text-[11px] font-mono-deck text-foreground truncate select-all">{newKey.public_key}</code>
               <button onClick={() => copyKey(newKey.public_key)}
-                className="shrink-0 h-7 px-2.5 rounded bg-secondary text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1">
+                className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
                 {copied ? <><Check className="w-3 h-3 text-success-foreground" /> Copied</> : <><Copy className="w-3 h-3" /> Copy</>}
               </button>
             </div>
-            <button onClick={() => setNewKey(null)} className="text-[10px] text-muted-foreground hover:text-foreground">Dismiss</button>
+            <button onClick={() => setNewKey(null)} className="text-[11px] text-muted-foreground hover:text-foreground">Dismiss</button>
           </div>
         )}
 
@@ -852,14 +855,14 @@ function DeployKeysSection() {
                     <span className="flex-1" />
                     <button
                       onClick={() => handleTest(k.id)}
-                      className="text-muted-foreground hover:text-foreground text-[10px]"
+                      className="text-muted-foreground hover:text-foreground text-[11px]"
                     >
                       Test
                     </button>
                     {testResult?.id === k.id && (
                       <span
                         className={cn(
-                          "text-[10px]",
+                          "text-[11px]",
                           testResult.ok ? "text-success-foreground" : "text-danger-foreground"
                         )}
                       >
@@ -868,7 +871,7 @@ function DeployKeysSection() {
                     )}
                     <button
                       onClick={() => copyKey(k.public_key)}
-                      className="text-muted-foreground hover:text-foreground text-[10px]"
+                      className="text-muted-foreground hover:text-foreground text-[11px]"
                     >
                       Copy Key
                     </button>
@@ -881,10 +884,10 @@ function DeployKeysSection() {
                   </div>
 
                   {/* Detail row: repo URL · creator · created */}
-                  <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
                     {hostOnly ? (
                       <span
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-warning-foreground"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-warning/30 bg-warning/10 text-warning-foreground"
                         title="This key isn't reachable by the resolver since v0.9.5.9. Add a repo_url to use it, or delete it."
                       >
                         Host-only — unused
@@ -994,7 +997,7 @@ function EmailSettingsPanel() {
       {/* Status */}
       <div className={cn(
         "flex items-center gap-3 px-4 py-3 rounded-lg border",
-        configured ? "bg-green-500/5 border-green-500/20" : "bg-yellow-500/5 border-yellow-500/20"
+        configured ? "bg-success/5 border-success/20" : "bg-warning/5 border-warning/20"
       )}>
         <Mail className={cn("w-4 h-4 shrink-0", configured ? "text-success-foreground" : "text-warning-foreground")} />
         <div>
@@ -1015,62 +1018,62 @@ function EmailSettingsPanel() {
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Host</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Host</label>
             <input value={host} onChange={e => setHost(e.target.value)} placeholder="smtp.example.com"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+              className={cn(inputVariants({ size: "md" }), "w-full")} />
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Port</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Port</label>
             <input value={port} onChange={e => setPort(e.target.value)} placeholder="587"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+              className={cn(inputVariants({ size: "md" }), "w-full")} />
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Username</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Username</label>
             <input value={username} onChange={e => setUsername(e.target.value)} placeholder="apikey or username"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+              className={cn(inputVariants({ size: "md" }), "w-full")} />
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Password</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Password</label>
             <div className="relative">
               <input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)}
                 placeholder={configured ? "••••••• (unchanged)" : "SMTP password or API key"}
-                className="w-full h-9 px-3 pr-10 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                className={cn(inputVariants({ size: "md" }), "w-full pr-10")} />
               <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                 {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               </button>
             </div>
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">From Address</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">From Address</label>
             <input value={fromAddress} onChange={e => setFromAddress(e.target.value)} placeholder="noreply@yourdomain.com"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+              className={cn(inputVariants({ size: "md" }), "w-full")} />
           </div>
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">From Name</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">From Name</label>
             <input value={fromName} onChange={e => setFromName(e.target.value)} placeholder="NousViz"
-              className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+              className={cn(inputVariants({ size: "md" }), "w-full")} />
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <input type="checkbox" id="smtp-tls" checked={useTls} onChange={e => setUseTls(e.target.checked)}
-            className="rounded border-border" />
+            className="rounded-md border-border" />
           <label htmlFor="smtp-tls" className="text-xs text-muted-foreground">Use TLS (STARTTLS on port 587; implicit TLS on port 465)</label>
         </div>
 
         {result && (
-          <div className={cn("px-3 py-2 rounded-md text-xs", result.ok ? "bg-green-500/10 text-success-foreground" : "bg-red-500/10 text-danger-foreground")}>
+          <div className={cn("px-3 py-2 rounded-md text-xs", result.ok ? "bg-success/10 text-success-foreground" : "bg-danger/10 text-danger-foreground")}>
             {result.message}
           </div>
         )}
 
         <div className="flex items-center gap-3">
           <button onClick={handleSave} disabled={saving || !host || !fromAddress}
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            className={buttonVariants({ variant: "primary", size: "md" })}>
             {saving ? "Saving..." : "Save"}
           </button>
           <button onClick={handleTest} disabled={testing || !configured}
-            className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors">
+            className={buttonVariants({ variant: "secondary", size: "md" })}>
             {testing ? "Sending..." : "Send Test Email"}
           </button>
         </div>
@@ -1133,8 +1136,8 @@ function EmailSettingsPanel() {
           { id: "postfix", name: "Self-Hosted (Postfix)", free: "Unlimited · Advanced",
             fill: { host: "localhost", port: "25", username: "", tls: false },
             steps: [
-              <><code className="font-mono-deck bg-secondary px-1 rounded">sudo apt-get install -y postfix</code> — choose &ldquo;Internet Site&rdquo;, enter your domain</>,
-              <>Add DNS records: SPF (<code className="font-mono-deck bg-secondary px-1 rounded">v=spf1 ip4:&lt;your-ip&gt; -all</code>), DKIM (opendkim), DMARC</>,
+              <><code className="font-mono-deck bg-secondary px-1 rounded-md">sudo apt-get install -y postfix</code> — choose &ldquo;Internet Site&rdquo;, enter your domain</>,
+              <>Add DNS records: SPF (<code className="font-mono-deck bg-secondary px-1 rounded-md">v=spf1 ip4:&lt;your-ip&gt; -all</code>), DKIM (opendkim), DMARC</>,
               <>Click <strong className="text-foreground">Save</strong>, then <strong className="text-foreground">Send Test Email</strong> — check spam folder</>,
             ],
             note: "Emails from a VPS IP without SPF/DKIM/DMARC are frequently flagged as spam. External providers handle this for you." },
@@ -1159,7 +1162,7 @@ function EmailSettingsPanel() {
                   <ChevronRight className={cn("w-3 h-3 text-muted-foreground transition-transform", isOpen && "rotate-90")} />
                   <span className="text-xs font-display text-foreground">{provider.name}</span>
                 </div>
-                <span className="text-[10px] text-success-foreground font-mono-deck">{provider.free}</span>
+                <span className="text-[11px] text-success-foreground font-mono-deck">{provider.free}</span>
               </button>
               {isOpen && (
                 <div className="px-4 py-3 border-t border-border space-y-2 text-xs text-muted-foreground">
@@ -1252,7 +1255,7 @@ export default function SettingsPage() {
         action={
           <button
             onClick={() => setShowWizard(true)}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors w-full sm:w-auto justify-center"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "w-full sm:w-auto")}
           >
             <Rocket className="w-3.5 h-3.5" /> Wizard
           </button>
@@ -1277,18 +1280,18 @@ export default function SettingsPage() {
                   onChange={e => { setInstanceName(e.target.value); setInstanceNameSaved(false); }}
                   onKeyDown={e => e.key === "Enter" && saveInstanceName()}
                   placeholder="NousViz"
-                  className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-44 font-body"
+                  className={cn(inputVariants({ size: "sm" }), "w-full sm:w-44")}
                 />
                 <button
                   onClick={saveInstanceName}
-                  className="h-8 px-3 rounded-md bg-secondary text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
                 >
                   {instanceNameSaved ? "Saved" : "Save"}
                 </button>
               </div>
             </Field>
             <Field label="Timezone" desc="Used for all date displays and scheduled jobs">
-              <select className="h-8 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary w-full sm:w-56">
+              <select className={cn(inputVariants({ size: "sm" }), "w-full sm:w-56")}>
                 <option>UTC</option>
                 <option>Europe/London</option>
                 <option>America/New_York</option>
@@ -1379,7 +1382,7 @@ export default function SettingsPage() {
                       key={p.id}
                       onClick={() => setPalette(p.id)}
                       className={cn(
-                        "rounded-xl border-2 p-3 text-left transition-all hover:scale-[1.02]",
+                        "rounded-lg border-2 p-3 text-left transition-all hover:scale-[1.02]",
                         palette === p.id ? "border-primary ring-1 ring-primary/30" : "border-border hover:border-primary/40"
                       )}
                     >
@@ -1393,7 +1396,7 @@ export default function SettingsPage() {
                         )}
                       </div>
                       <p className="text-xs font-display text-foreground leading-tight">{p.label}</p>
-                      <p className="text-[10px] text-muted-foreground font-body mt-0.5 leading-tight">{p.sub}</p>
+                      <p className="text-[11px] text-muted-foreground font-body mt-0.5 leading-tight">{p.sub}</p>
                     </button>
                   ))}
                 </div>
@@ -1404,12 +1407,12 @@ export default function SettingsPage() {
                       <label key={key} className="flex items-center justify-between gap-3">
                         <span className="text-xs text-muted-foreground font-body">{label}</span>
                         <div className="flex items-center gap-2">
-                          <div className="w-5 h-5 rounded border border-border shrink-0" style={{ background: customColors[key] }} />
+                          <div className="w-5 h-5 rounded-md border border-border shrink-0" style={{ background: customColors[key] }} />
                           <input
                             type="color"
                             value={customColors[key]}
                             onChange={e => setCustomColors({ ...customColors, [key]: e.target.value })}
-                            className="w-8 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
+                            className="w-8 h-6 rounded-md cursor-pointer bg-transparent border-0 p-0"
                           />
                           <input
                             type="text"
@@ -1418,7 +1421,7 @@ export default function SettingsPage() {
                               const v = e.target.value;
                               if (/^#[0-9a-fA-F]{0,6}$/.test(v)) setCustomColors({ ...customColors, [key]: v });
                             }}
-                            className="w-20 h-6 px-1.5 rounded bg-secondary border border-border text-[10px] font-mono-deck text-foreground"
+                            className="w-20 h-6 px-1.5 rounded-md bg-secondary border border-border text-[11px] font-mono-deck text-foreground"
                             maxLength={7}
                           />
                         </div>
@@ -1471,12 +1474,12 @@ export default function SettingsPage() {
           <Section icon={Shield} label="Authentication">
             <Field label="Auth required" desc="Require login to access the dashboard">
               <div className="flex items-center gap-2">
-                <input type="checkbox" checked={!!authRequired} readOnly className="rounded opacity-60 cursor-not-allowed" />
+                <input type="checkbox" checked={!!authRequired} readOnly className="rounded-md opacity-60 cursor-not-allowed" />
                 <span className="text-xs text-muted-foreground font-body">{authRequired ? "Enabled" : "Disabled"}</span>
               </div>
             </Field>
             <p className="text-[11px] text-muted-foreground">
-              Change via the Setup Wizard or set <code className="font-mono-deck bg-secondary px-1 rounded">AUTH_REQUIRED=true</code> in <code className="font-mono-deck bg-secondary px-1 rounded">.env</code>.
+              Change via the Setup Wizard or set <code className="font-mono-deck bg-secondary px-1 rounded-md">AUTH_REQUIRED=true</code> in <code className="font-mono-deck bg-secondary px-1 rounded-md">.env</code>.
             </p>
           </Section>
 
@@ -1511,7 +1514,7 @@ export default function SettingsPage() {
                 </p>
                 <button
                   onClick={() => setShowSslSetup(true)}
-                  className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground font-body hover:bg-primary/90 transition-colors"
+                  className={buttonVariants({ variant: "primary", size: "sm" })}
                 >
                   Configure HTTPS
                 </button>

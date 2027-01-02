@@ -34,7 +34,7 @@ export default function EmbedLayout() {
           href="https://nousviz.com"
           target="_blank"
           rel="noopener noreferrer"
-          className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-card/80 border border-border/50 backdrop-blur-sm text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+          className="pointer-events-auto flex items-center gap-1.5 px-3 py-1 rounded-full bg-card/80 border border-border/50 backdrop-blur-sm text-[11px] text-muted-foreground hover:text-foreground transition-colors"
         >
           <span className="font-display font-semibold text-primary text-[11px]">NV</span>
           <span>Built with</span>

@@ -118,7 +118,7 @@ export default function RestartRequiredBanner() {
     : "A plugin was removed. Its API routes will stop working after the next restart.";
 
   return (
-    <div className="bg-orange-500/10 border-b border-orange-500/20 px-4 py-2 text-sm text-warning-foreground flex items-center gap-2 shrink-0">
+    <div className="bg-warning/10 border-b border-warning/20 px-4 py-2 text-sm text-warning-foreground flex items-center gap-2 shrink-0">
       <RefreshCw className="w-4 h-4 shrink-0" />
       <span className="flex-1">{message}</span>
       <button

@@ -17,6 +17,8 @@ import {
   type HealthData,
   type ConfigData,
 } from "@/lib/health-checks";
+import { buttonVariants } from "@/components/ui/Button";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -86,7 +88,7 @@ function SectionCard({ title, icon: Icon, to, badge, children }: {
           <Icon className="w-4 h-4 text-muted-foreground" />
           <h3 className="font-display text-sm text-foreground">{title}</h3>
           {badge && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono-deck">
+            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
               {badge}
             </span>
           )}
@@ -225,19 +227,21 @@ export default function DashboardPage() {
   return (
     <div className="max-w-[1200px] space-y-6">
       {/* Page header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground font-body">Your NousViz instance at a glance.</p>
-        </div>
-        <button
-          onClick={load}
-          disabled={refreshing}
-          className="h-9 px-4 rounded-md bg-secondary text-sm text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        description="Your NousViz instance at a glance."
+        actions={
+          <>
+            <button
+              onClick={load}
+              disabled={refreshing}
+              className={buttonVariants({ variant: "secondary", size: "md" })}
+            >
+              <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
+              Refresh
+            </button>
+          </>
+        }
+      />
 
       {/* ── Needs Attention (top — most urgent) ──────────────────── */}
       {lp.needs_attention.length > 0 && (
@@ -245,7 +249,7 @@ export default function DashboardPage() {
           {lp.needs_attention.map((item, i) => (
             <div key={i} className={cn(
               "flex items-start gap-3 px-4 py-3 rounded-lg border",
-              item.severity === "warning" ? "bg-yellow-500/5 border-yellow-500/20" : "bg-blue-500/5 border-blue-500/20"
+              item.severity === "warning" ? "bg-warning/5 border-warning/20" : "bg-info/5 border-info/20"
             )}>
               {item.severity === "warning"
                 ? <AlertTriangle className="w-4 h-4 text-warning-foreground mt-0.5 shrink-0" />
@@ -274,7 +278,7 @@ export default function DashboardPage() {
             <div key={c.id} className="flex items-center gap-2 px-3 py-2 rounded-md bg-secondary/30 text-xs">
               <StatusIcon status={c.status} />
               <span className="text-foreground font-body flex-1 truncate">{c.label}</span>
-              <span className="text-muted-foreground font-mono-deck truncate max-w-[140px]">{c.detail}</span>
+              <span className="text-muted-foreground tabular-nums truncate max-w-[140px]">{c.detail}</span>
             </div>
           ))}
         </div>
@@ -297,7 +301,7 @@ export default function DashboardPage() {
                 <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-md bg-secondary/30 text-xs">
                   <Bell className="w-3 h-3 text-warning-foreground shrink-0" />
                   <span className="text-foreground flex-1 truncate">{t.alert_name}</span>
-                  <span className="text-muted-foreground font-mono-deck" title={formatAbsoluteTime(t.triggered_at)}>
+                  <span className="text-muted-foreground tabular-nums" title={formatAbsoluteTime(t.triggered_at)}>
                     {formatRelativeTime(t.triggered_at)}
                   </span>
                 </div>
@@ -322,10 +326,10 @@ export default function DashboardPage() {
                   <Plug className="w-3 h-3 text-muted-foreground shrink-0" />
                   <span className="text-foreground flex-1 truncate">{d.display_name || d.plugin_id}</span>
                   {d.total_rows !== undefined && (
-                    <span className="text-muted-foreground font-mono-deck">{d.total_rows.toLocaleString()} rows</span>
+                    <span className="text-muted-foreground tabular-nums">{d.total_rows.toLocaleString()} rows</span>
                   )}
                   {d.last_sync && (
-                    <span className="text-muted-foreground font-mono-deck" title={formatAbsoluteTime(d.last_sync)}>
+                    <span className="text-muted-foreground tabular-nums" title={formatAbsoluteTime(d.last_sync)}>
                       {formatRelativeTime(d.last_sync)}
                     </span>
                   )}
@@ -352,7 +356,7 @@ export default function DashboardPage() {
                   {e.plugin_id && <span className="text-muted-foreground"> · {e.plugin_id}</span>}
                   {e.user_name && <span className="text-muted-foreground"> · {e.user_name}</span>}
                 </span>
-                <span className="text-muted-foreground font-mono-deck shrink-0" title={formatAbsoluteTime(e.created_at)}>
+                <span className="text-muted-foreground tabular-nums shrink-0" title={formatAbsoluteTime(e.created_at)}>
                   {formatRelativeTime(e.created_at)}
                 </span>
               </div>

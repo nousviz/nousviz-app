@@ -53,8 +53,8 @@ export default function ConnectionHealthBanner({ onVisibleChange }: { onVisibleC
     <div
       className={`fixed top-[calc(var(--topbar-h)+var(--banner-h,0px))] right-0 left-0 md:left-[var(--sidebar-w)] z-20 px-4 py-2.5 flex items-center gap-3 text-sm border-b ${
         isError
-          ? "bg-red-500/10 border-red-500/20 text-danger-foreground"
-          : "bg-orange-500/10 border-orange-500/20 text-warning-foreground"
+          ? "bg-danger/10 border-danger/20 text-danger-foreground"
+          : "bg-warning/10 border-warning/20 text-warning-foreground"
       }`}
     >
       <AlertTriangle className="w-4 h-4 flex-shrink-0" />
@@ -65,7 +65,7 @@ export default function ConnectionHealthBanner({ onVisibleChange }: { onVisibleC
             <span className="font-display text-xs font-semibold">{issue.plugin_name}:</span>
             <span className="text-xs font-body">{issue.message}</span>
             {issue.hours_since > 0 && (
-              <span className="text-[10px] opacity-60">({issue.hours_since}h ago)</span>
+              <span className="text-[11px] opacity-60">({issue.hours_since}h ago)</span>
             )}
           </span>
         ))}
@@ -80,7 +80,7 @@ export default function ConnectionHealthBanner({ onVisibleChange }: { onVisibleC
         </Link>
         <button
           onClick={() => checkHealth()}
-          className="p-1 rounded hover:bg-white/10 transition-colors"
+          className="p-1 rounded-md hover:bg-white/10 transition-colors"
           title="Re-check connections"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
@@ -91,7 +91,7 @@ export default function ConnectionHealthBanner({ onVisibleChange }: { onVisibleC
             visibleIssues.forEach((i) => newDismissed.add(i.plugin_id + i.type));
             setDismissed(newDismissed);
           }}
-          className="p-1 rounded hover:bg-white/10 transition-colors"
+          className="p-1 rounded-md hover:bg-white/10 transition-colors"
           title="Dismiss"
         >
           <X className="w-3.5 h-3.5" />

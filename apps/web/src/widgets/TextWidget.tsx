@@ -45,7 +45,7 @@ export function TextWidget({ text }: { text: string }) {
           }
           if (p.startsWith("`") && p.endsWith("`")) {
             return (
-              <code key={j} className="font-mono-deck text-foreground bg-secondary/40 px-1 rounded text-xs">
+              <code key={j} className="font-mono-deck text-foreground bg-secondary/40 px-1 rounded-md text-xs">
                 {p.slice(1, -1)}
               </code>
             );

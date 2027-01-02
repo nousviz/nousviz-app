@@ -80,7 +80,7 @@ export default function SetupChecklist({ pluginId, checklist }: Props) {
 
   if (allDone && checklist.show_until === "all_done") {
     return (
-      <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-4 py-2.5 flex items-center justify-between">
+      <div className="bg-success/10 border border-success/20 rounded-lg px-4 py-2.5 flex items-center justify-between">
         <p className="text-xs text-success-foreground inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5" /> Setup complete
         </p>
