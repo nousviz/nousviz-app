@@ -37,10 +37,10 @@ export default function TableWidget({ title, columns, rows, loading }: TableWidg
   if (loading) {
     return (
       <div className="bg-card rounded-lg border border-border overflow-hidden animate-pulse">
-        {title && <div className="p-4 border-b border-border"><div className="h-4 w-32 bg-secondary rounded" /></div>}
+        {title && <div className="p-4 border-b border-border"><div className="h-4 w-32 bg-secondary rounded-md" /></div>}
         <div className="p-4 space-y-3">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-4 bg-secondary rounded" />
+            <div key={i} className="h-4 bg-secondary rounded-md" />
           ))}
         </div>
       </div>

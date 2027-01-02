@@ -41,6 +41,8 @@ import {
   userMessage,
   type BackgroundStatus,
 } from "@/lib/background-jobs";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -390,8 +392,8 @@ export default function SyncStatusCard({
           className={cn(
             "rounded-lg border px-4 py-3 text-xs font-body flex items-center gap-2",
             completionBanner.kind === "success"
-              ? "bg-emerald-500/10 border-emerald-500/20 text-success-foreground"
-              : "bg-red-500/10 border-red-500/20 text-danger-foreground"
+              ? "bg-success/10 border-success/20 text-success-foreground"
+              : "bg-danger/10 border-danger/20 text-danger-foreground"
           )}
         >
           {completionBanner.kind === "success" ? (
@@ -416,11 +418,11 @@ export default function SyncStatusCard({
           <h3 className="font-display text-sm text-foreground">Sync</h3>
           {schedule && (
             schedule.scheduler_alive ? (
-              <span className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-success-foreground border border-emerald-500/20">
+              <span className="text-[11px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-success/10 text-success-foreground border border-success/20">
                 scheduler online
               </span>
             ) : (
-              <span className="text-[10px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/10 text-warning-foreground border border-amber-500/20">
+              <span className="text-[11px] font-display uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-warning/10 text-warning-foreground border border-warning/20">
                 scheduler not running
               </span>
             )
@@ -433,7 +435,7 @@ export default function SyncStatusCard({
           <div
             role="alert"
             data-testid="sync-card-background-jobs"
-            className="rounded border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-warning-foreground"
+            className="rounded-md border border-warning/20 bg-warning/10 px-3 py-2 text-xs text-warning-foreground"
           >
             {isAdmin ? (
               <>
@@ -485,7 +487,7 @@ export default function SyncStatusCard({
                     <code className="font-mono-deck text-[11px]">{schedule.effective_cron}</code>
                   )}
                 </span>
-                <span className="ml-2 text-[10px] uppercase tracking-wider">
+                <span className="ml-2 text-[11px] uppercase tracking-wider">
                   {schedule.source === "override" ? (
                     <span className="text-info-foreground">Custom override</span>
                   ) : (
@@ -589,11 +591,11 @@ function IdleRow({
               </span>
             </div>
             {lastFailure.error_details && (
-              <details className="ml-4 text-[10px] text-muted-foreground">
+              <details className="ml-4 text-[11px] text-muted-foreground">
                 <summary className="cursor-pointer hover:text-foreground transition-colors select-none">
                   Show traceback
                 </summary>
-                <pre className="mt-1 p-2 rounded bg-secondary/30 whitespace-pre-wrap break-all font-mono-deck text-[10px] max-h-60 overflow-y-auto">
+                <pre className="mt-1 p-2 rounded-md bg-secondary/30 whitespace-pre-wrap break-all font-mono-deck text-[11px] max-h-60 overflow-y-auto">
                   {lastFailure.error_details}
                 </pre>
               </details>
@@ -603,7 +605,7 @@ function IdleRow({
       </div>
       <button
         onClick={onTrigger}
-        className="h-8 px-4 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-secondary/80 transition-colors flex items-center gap-2 shrink-0"
+        className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
       >
         <RefreshCw className="w-3.5 h-3.5" />
         Sync Now
@@ -630,10 +632,10 @@ function ActiveRunRow({
     hbAge === null
       ? "bg-muted-foreground"
       : hbAge < 30
-        ? "bg-emerald-400"
+        ? "bg-success"
         : hbAge < 120
-          ? "bg-amber-400"
-          : "bg-red-400";
+          ? "bg-warning"
+          : "bg-danger";
   const hbTip =
     hbAge === null
       ? "No heartbeat yet"
@@ -676,7 +678,7 @@ function ActiveRunRow({
         {current.status !== "cancelling" && (
           <button
             onClick={() => onCancel(current.run_id)}
-            className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground font-body hover:bg-red-500/20 hover:text-danger-foreground transition-colors flex items-center gap-1.5 shrink-0"
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}
           >
             <XCircle className="w-3.5 h-3.5" />
             Cancel
@@ -686,7 +688,7 @@ function ActiveRunRow({
 
       {/* Progress bar — determinate when pct known, indeterminate otherwise */}
       {current.status === "running" && (
-        <div className="w-full h-1.5 bg-secondary rounded overflow-hidden">
+        <div className="w-full h-1.5 bg-secondary rounded-md overflow-hidden">
           {pct !== null ? (
             <div
               className="h-full bg-primary transition-all duration-300 ease-out"
@@ -844,13 +846,13 @@ function ScheduleEditor({
             max={intervalUnit === "minutes" ? 59 : intervalUnit === "hours" ? 23 : 31}
             value={intervalValue}
             onChange={(e) => setIntervalValue(Math.max(1, parseInt(e.target.value, 10) || 1))}
-            className="w-16 h-7 px-2 rounded-md bg-background border border-border text-center text-foreground"
+            className={cn(inputVariants({ size: "xs" }), "w-16 text-center")}
             disabled={saving}
           />
           <select
             value={intervalUnit}
             onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)}
-            className="h-7 px-2 rounded-md bg-background border border-border text-foreground"
+            className={inputVariants({ size: "xs" })}
             disabled={saving}
           >
             <option value="minutes">Minutes</option>
@@ -866,9 +868,9 @@ function ScheduleEditor({
             onChange={(e) => setCronText(e.target.value)}
             placeholder={schedule.manifest_cron || "0 */6 * * *"}
             disabled={saving}
-            className="w-full h-7 px-2 rounded-md bg-background border border-border text-foreground font-mono-deck"
+            className={cn(inputVariants({ size: "xs" }), "w-full font-mono-deck")}
           />
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             5-field cron expression. Leave empty + save to clear the override.
           </p>
         </div>
@@ -879,7 +881,7 @@ function ScheduleEditor({
           type="button"
           onClick={save}
           disabled={saving}
-          className="h-7 px-3 rounded-md bg-primary text-xs text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
+          className={buttonVariants({ variant: "primary", size: "sm" })}
         >
           {saving ? "Saving…" : "Save"}
         </button>
@@ -888,7 +890,7 @@ function ScheduleEditor({
             type="button"
             onClick={resetToDefault}
             disabled={saving}
-            className="h-7 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground transition-colors"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
             Reset to default
           </button>
@@ -896,7 +898,7 @@ function ScheduleEditor({
         {schedule.registry?.last_run_id && (
           <a
             href={`/system/jobs`}
-            className="ml-auto text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1"
+            className="ml-auto text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1"
             title={`Last enqueued ${formatRelative(schedule.registry.last_enqueued_at)}`}
           >
             <ExternalLink className="w-3 h-3" />

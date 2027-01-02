@@ -4,6 +4,7 @@ import { CheckCircle, AlertTriangle, XCircle, Copy, Check, Info, Play } from "lu
 import { cn, formatRelativeTime, formatAbsoluteTime } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 import JobLiveProgress from "./JobLiveProgress";
+import { badgeVariants } from "@/components/ui/Badge";
 
 const API = import.meta.env.VITE_API_URL ?? "";
 
@@ -55,8 +56,8 @@ type CronSource = "pm2" | "crontab" | "both" | "none";
 // `status: stale` classification (2× the declared schedule) but labels
 // it "Overdue" in the UI — "stale" was jargon that wasn't clear to operators.
 const STATUS_CONFIG = {
-  ok:    { icon: CheckCircle,    color: "text-success-foreground",          bg: "bg-green-500/10" },
-  stale: { icon: AlertTriangle,  color: "text-warning-foreground",         bg: "bg-yellow-500/10" },
+  ok:    { icon: CheckCircle,    color: "text-success-foreground",          bg: "bg-success/10" },
+  stale: { icon: AlertTriangle,  color: "text-warning-foreground",         bg: "bg-warning/10" },
   never: { icon: XCircle,        color: "text-muted-foreground",   bg: "bg-secondary" },
 };
 
@@ -75,12 +76,12 @@ function scheduleLabel(job: Job): string {
 
 function scheduleLabelClasses(job: Job): string {
   if (job.status === "stale") {
-    return "bg-yellow-500/15 text-warning-foreground border-yellow-500/30";
+    return "bg-warning/15 text-warning-foreground border-warning/30";
   }
   if (job.cron_active) {
-    return "bg-green-500/15 text-success-foreground border-green-500/30";
+    return "bg-success/15 text-success-foreground border-success/30";
   }
-  return "bg-blue-500/10 text-info-foreground border-blue-500/20";
+  return "bg-info/10 text-info-foreground border-info/20";
 }
 
 export default function ScheduledJobs() {
@@ -199,7 +200,7 @@ export default function ScheduledJobs() {
     <div className="space-y-4">
       {/* P108 UI: transient toast for fire-now outcome */}
       {actionMessage && (
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg px-4 py-2">
+        <div className="bg-info/10 border border-info/20 rounded-lg px-4 py-2">
           <p className="text-xs text-info-foreground">{actionMessage}</p>
         </div>
       )}
@@ -207,12 +208,12 @@ export default function ScheduledJobs() {
       {/* B209: banner shown when arriving via /system/logs run-chip and the
           run_id is older than each job's latest run. */}
       {olderRunBanner && (
-        <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg px-4 py-2 flex items-start gap-2">
+        <div className="bg-warning/10 border border-warning/20 rounded-lg px-4 py-2 flex items-start gap-2">
           <Info className="w-3.5 h-3.5 text-warning-foreground mt-0.5 shrink-0" />
           <p className="text-xs text-warning-foreground flex-1">{olderRunBanner}</p>
           <button
             onClick={() => setOlderRunBanner(null)}
-            className="text-warning-foreground hover:opacity-80 text-[10px]"
+            className="text-warning-foreground hover:opacity-80 text-[11px]"
           >
             Dismiss
           </button>
@@ -221,7 +222,7 @@ export default function ScheduledJobs() {
 
       {/* Status banner — only show "no cron" warning on bare-metal deploys without PM2 */}
       {cronSource === "none" && (
-        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-4 py-3 flex items-start gap-3">
+        <div className="bg-warning/10 border border-warning/20 rounded-lg px-4 py-3 flex items-start gap-3">
           <AlertTriangle className="w-4 h-4 text-warning-foreground mt-0.5 shrink-0" />
           <div>
             <p className="text-sm text-foreground font-medium">No cron jobs configured</p>
@@ -249,15 +250,15 @@ export default function ScheduledJobs() {
             <p className="text-sm text-foreground font-medium">How scheduling works</p>
             <p className="text-xs text-muted-foreground">
               <span className="text-foreground">Plugin syncs</span> are scheduled by NousViz from each plugin&apos;s{" "}
-              <code className="font-mono-deck bg-secondary px-1 rounded">plugin.yaml</code>. To change a plugin&apos;s schedule, open its{" "}
+              <code className="font-mono-deck bg-secondary px-1 rounded-md">plugin.yaml</code>. To change a plugin&apos;s schedule, open its{" "}
               <span className="text-foreground">Settings tab → Sync schedule</span> and save an override.
             </p>
             <p className="text-xs text-muted-foreground">
               <span className="text-foreground">Core jobs</span> (alert runner, health monitor) run under PM2.
               To edit one, update its{" "}
-              <code className="font-mono-deck bg-secondary px-1 rounded">cron_restart</code> in{" "}
-              <code className="font-mono-deck bg-secondary px-1 rounded">ecosystem.config.js</code> and run{" "}
-              <code className="font-mono-deck bg-secondary px-1 rounded">pm2 reload ecosystem.config.js --update-env</code>.
+              <code className="font-mono-deck bg-secondary px-1 rounded-md">cron_restart</code> in{" "}
+              <code className="font-mono-deck bg-secondary px-1 rounded-md">ecosystem.config.js</code> and run{" "}
+              <code className="font-mono-deck bg-secondary px-1 rounded-md">pm2 reload ecosystem.config.js --update-env</code>.
             </p>
           </div>
         </div>
@@ -291,13 +292,13 @@ export default function ScheduledJobs() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-sm font-medium text-foreground">{job.name}</h4>
                     <span className={cn(
-                      "text-[10px] px-1.5 py-0.5 rounded-full border",
+                      "text-[11px] px-1.5 py-0.5 rounded-full border",
                       scheduleLabelClasses(job),
                     )}>
                       {scheduleLabel(job)}
                     </span>
                     {job.owner && (
-                      <span className="text-[10px] text-muted-foreground px-1.5 py-0.5 rounded-full bg-secondary/50 border border-border">
+                      <span className={badgeVariants({ tone: "neutral" })}>
                         {job.owner}
                       </span>
                     )}
@@ -360,10 +361,10 @@ export default function ScheduledJobs() {
                 <div className="flex items-center gap-3 shrink-0">
                   <div className="text-right">
                     <p className="text-xs text-muted-foreground font-mono-deck">{job.recommended_schedule}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{job.recommended_label}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{job.recommended_label}</p>
                     {job.next_run_at && (
                       <p
-                        className="text-[10px] text-muted-foreground mt-0.5"
+                        className="text-[11px] text-muted-foreground mt-0.5"
                         title={formatAbsoluteTime(job.next_run_at)}
                       >
                         Next: {formatRelativeTime(job.next_run_at)}
@@ -377,7 +378,7 @@ export default function ScheduledJobs() {
                         fireNow(job.id);
                       }}
                       disabled={actionInFlight === job.id}
-                      className="flex items-center gap-1.5 text-[11px] px-2 py-1 rounded border border-border hover:bg-secondary/60 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-md border border-border hover:bg-secondary/60 disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Trigger this sync now"
                     >
                       {actionInFlight === job.id ? (
@@ -425,12 +426,12 @@ export default function ScheduledJobs() {
 
                   {/* Command */}
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-xs font-mono-deck bg-secondary/50 border border-border rounded px-3 py-2 text-foreground overflow-x-auto">
+                    <code className="flex-1 text-xs font-mono-deck bg-secondary/50 border border-border rounded-md px-3 py-2 text-foreground overflow-x-auto">
                       {job.command}
                     </code>
                     <button
                       onClick={() => copyCommand(job.id, job.command)}
-                      className="p-2 rounded border border-border hover:bg-secondary shrink-0"
+                      className="p-2 rounded-md border border-border hover:bg-secondary shrink-0"
                       title="Copy command"
                     >
                       {copiedId === job.id ? <Check className="w-3.5 h-3.5 text-success-foreground" /> : <Copy className="w-3.5 h-3.5 text-muted-foreground" />}
@@ -439,11 +440,11 @@ export default function ScheduledJobs() {
 
                   {/* Crontab line */}
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Crontab entry</p>
-                    <p className="text-[10px] text-muted-foreground mb-1.5">
-                      Add to your server's crontab with <code className="font-mono-deck bg-secondary px-1 rounded">crontab -e</code>. Replace <code className="font-mono-deck bg-secondary px-1 rounded">~/nousviz</code> with your install path.
+                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Crontab entry</p>
+                    <p className="text-[11px] text-muted-foreground mb-1.5">
+                      Add to your server's crontab with <code className="font-mono-deck bg-secondary px-1 rounded-md">crontab -e</code>. Replace <code className="font-mono-deck bg-secondary px-1 rounded-md">~/nousviz</code> with your install path.
                     </p>
-                    <code className="block text-xs font-mono-deck bg-secondary/50 border border-border rounded px-3 py-2 text-muted-foreground overflow-x-auto whitespace-pre">
+                    <code className="block text-xs font-mono-deck bg-secondary/50 border border-border rounded-md px-3 py-2 text-muted-foreground overflow-x-auto whitespace-pre">
 {`${job.recommended_schedule} cd ~/nousviz && .venv/bin/python3 ${job.command} >> logs/${job.id}.log 2>&1`}
                     </code>
                   </div>
@@ -451,10 +452,10 @@ export default function ScheduledJobs() {
                   {/* Source breakdown for complaints */}
                   {job.sources && job.sources.length > 0 && (
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Sources</p>
+                      <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Sources</p>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                         {job.sources.map(s => (
-                          <div key={s.slug} className="bg-secondary/30 rounded px-3 py-2">
+                          <div key={s.slug} className="bg-secondary/30 rounded-md px-3 py-2">
                             <p className="text-xs font-medium text-foreground">{s.name}</p>
                             <p className="text-xs font-mono-deck text-muted-foreground">
                               {s.total.toLocaleString()} complaints
@@ -488,10 +489,10 @@ export default function ScheduledJobs() {
           </div>
           <p className="text-xs text-muted-foreground mb-3">
             On the server running NousViz, open your crontab with{" "}
-            <code className="font-mono-deck bg-secondary/50 px-1.5 py-0.5 rounded">crontab -e</code>{" "}
-            and paste the block below. Update <code className="font-mono-deck bg-secondary/50 px-1.5 py-0.5 rounded">~/nousviz</code> to match your install path.
+            <code className="font-mono-deck bg-secondary/50 px-1.5 py-0.5 rounded-md">crontab -e</code>{" "}
+            and paste the block below. Update <code className="font-mono-deck bg-secondary/50 px-1.5 py-0.5 rounded-md">~/nousviz</code> to match your install path.
           </p>
-          <pre className="text-xs font-mono-deck bg-secondary/50 border border-border rounded px-3 py-3 text-muted-foreground overflow-x-auto whitespace-pre">
+          <pre className="text-xs font-mono-deck bg-secondary/50 border border-border rounded-md px-3 py-3 text-muted-foreground overflow-x-auto whitespace-pre">
 {fullCrontab}
           </pre>
         </div>

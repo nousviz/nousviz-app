@@ -17,6 +17,7 @@ import {
 import PluginActions, { type PluginAction } from "@/components/plugins/PluginActions";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { AlertCircle } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 // P119: small wrapper that fetches a plugin's manifest to read `actions:`
 // for the dashboard_header slot. Keeps DashboardRenderer's main state
@@ -363,13 +364,13 @@ function WidgetRenderer({ widget, dbEngine, pluginId, dashboardName, dashboardRe
         // visual handoff than literal "Loading widget…" text.
         return (
           <div className="bg-card rounded-lg border border-border p-4 animate-pulse space-y-3">
-            <div className="h-3 w-24 bg-secondary rounded" />
-            <div className="h-24 bg-secondary/40 rounded" />
+            <div className="h-3 w-24 bg-secondary rounded-md" />
+            <div className="h-24 bg-secondary/40 rounded-md" />
           </div>
         );
       }
       return (
-        <div className="bg-card rounded-lg border border-red-500/30 p-4 text-xs text-danger-foreground">
+        <div className="bg-card rounded-lg border border-danger/30 p-4 text-xs text-danger-foreground">
           Unknown custom component: {componentName}
         </div>
       );
@@ -385,7 +386,7 @@ function WidgetRenderer({ widget, dbEngine, pluginId, dashboardName, dashboardRe
       <ErrorBoundary
         context={`plugin-widget:${pluginId}/${componentName}`}
         fallback={(error, reset) => (
-          <div className="bg-card rounded-lg border border-amber-500/30 p-4 text-xs space-y-2">
+          <div className="bg-card rounded-lg border border-warning/30 p-4 text-xs space-y-2">
             <div className="text-warning-foreground font-medium">
               Widget failed to render: {componentName}
             </div>
@@ -404,8 +405,8 @@ function WidgetRenderer({ widget, dbEngine, pluginId, dashboardName, dashboardRe
       >
         <Suspense fallback={
           <div className="bg-card rounded-lg border border-border p-4 animate-pulse space-y-3">
-            <div className="h-3 w-24 bg-secondary rounded" />
-            <div className="h-24 bg-secondary/40 rounded" />
+            <div className="h-3 w-24 bg-secondary rounded-md" />
+            <div className="h-24 bg-secondary/40 rounded-md" />
           </div>
         }>
           <Component pluginId={pluginId} dashboardName={dashboardName} config={widget.config} />
@@ -512,12 +513,12 @@ function DataWidgetRenderer({
 
   if (error) {
     return (
-      <div className="bg-card rounded-lg border border-red-500/20 p-4">
+      <div className="bg-card rounded-lg border border-danger/20 p-4">
         <div className="flex items-center gap-2 text-danger-foreground text-xs">
           <AlertCircle className="w-4 h-4" />
           <span>{error}</span>
         </div>
-        <p className="text-[10px] font-mono-deck text-muted-foreground mt-2 break-all">
+        <p className="text-[11px] font-mono-deck text-muted-foreground mt-2 break-all">
           {buildQuery(widget)}
         </p>
       </div>
@@ -668,11 +669,11 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="bg-card rounded-lg border border-border p-4 animate-pulse">
-              <div className="h-3 w-20 bg-secondary rounded mb-3" />
-              <div className="h-7 w-24 bg-secondary rounded" />
+              <div className="h-3 w-20 bg-secondary rounded-md mb-3" />
+              <div className="h-7 w-24 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
@@ -697,7 +698,7 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
 
   if (error) {
     return (
-      <div className="bg-card rounded-lg border border-orange-500/20 p-6 text-center">
+      <div className="bg-card rounded-lg border border-warning/20 p-6 text-center">
         <AlertCircle className="w-8 h-8 text-warning-foreground mx-auto mb-3" />
         <h3 className="font-display text-lg text-foreground mb-2">Dashboard unavailable</h3>
         <p className="text-sm text-muted-foreground font-body mb-1">{error}</p>
@@ -762,7 +763,11 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
           return (
             <div
               key={rowNum}
-              className="grid gap-4"
+              className={cn(
+                "grid gap-4 sm:[grid-template-columns:var(--row-cols)]",
+                // Phones: number tiles two per row, anything else full width.
+                widgets.length > 1 && widgets.every((w) => w.type === "kpi") ? "grid-cols-2" : "grid-cols-1",
+              )}
               style={{
                 // B324: minmax(0, Nfr), not bare Nfr. A bare fr track is
                 // minmax(auto, Nfr) and lets a widget with wide content
@@ -770,7 +775,7 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
                 // past the pane, where AppLayout clips it. With a 0 minimum
                 // the widget stays in its column and its own overflow-x-auto
                 // wrapper scrolls.
-                gridTemplateColumns: widgets
+                ["--row-cols" as string]: widgets
                   .map((w) => `minmax(0, ${w.position?.width ?? 1}fr)`)
                   .join(" "),
               }}
@@ -784,6 +789,9 @@ export default function DashboardRenderer({ pluginId, dashboardName, preloadedSp
     </div>
   );
 }
+
+/** Below this content width a dashboard stacks its widgets (Tailwind `sm`). */
+const PHONE_MAX_WIDTH = 640;
 
 // v0.10.1.0: read-only grid renderer for layout-based dashboards.
 // `static: true` on every layout entry disables drag + resize.
@@ -815,6 +823,37 @@ function ReadOnlyGridLayout({
     setWidth(Math.max(320, el.clientWidth));
     return () => ro.disconnect();
   }, []);
+  // Phones: twelve columns leave each widget a sliver, so stack them in
+  // reading order (top to bottom, then left to right), number tiles two per
+  // row, each keeping its grid height.
+  if (width < PHONE_MAX_WIDTH) {
+    const order = layouts
+      .map((l, i) => ({ l, widget: widgets[i] as any, i }))
+      .sort((a, b) => a.l.y - b.l.y || a.l.x - b.l.x);
+    return (
+      <div ref={containerRef} className="w-full grid grid-cols-2 gap-4">
+        {order.map(({ l, widget, i }) => {
+          const isKpi = widget?.type === "kpi";
+          return (
+            <div
+              key={widget?.id ?? String(i)}
+              className={isKpi ? "col-span-1" : "col-span-2"}
+              style={isKpi ? undefined : { height: l.h * 60 + (l.h - 1) * 16 }}
+            >
+              <WidgetRenderer
+                widget={widget}
+                dbEngine={dbEngine}
+                pluginId={pluginId}
+                dashboardName={dashboardName}
+                dashboardRefreshSeconds={refreshSeconds}
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div ref={containerRef} className="w-full">
       <GridLayoutLib

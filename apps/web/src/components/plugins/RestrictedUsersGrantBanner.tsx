@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { Users, Check } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
 
 interface RestrictedUser {
   user_id: string;
@@ -67,7 +68,7 @@ export default function RestrictedUsersGrantBanner({ pluginSlug }: Props) {
   if (loading) return null;
   if (error) {
     return (
-      <div className="mt-3 flex items-start gap-3 px-3 py-2.5 rounded-md bg-amber-500/5 border border-amber-500/20 text-xs text-warning-foreground">
+      <div className="mt-3 flex items-start gap-3 px-3 py-2.5 rounded-md bg-warning/5 border border-warning/20 text-xs text-warning-foreground">
         <span>Could not check restricted-user access: {error}</span>
       </div>
     );
@@ -132,7 +133,7 @@ export default function RestrictedUsersGrantBanner({ pluginSlug }: Props) {
   }
 
   return (
-    <div className="mt-3 px-3 py-3 rounded-md bg-amber-500/5 border border-amber-500/20 text-xs">
+    <div className="mt-3 px-3 py-3 rounded-md bg-warning/5 border border-warning/20 text-xs">
       <div className="flex items-start gap-2 text-warning-foreground">
         <Users className="w-4 h-4 shrink-0 mt-0.5" />
         <div className="flex-1">
@@ -141,7 +142,7 @@ export default function RestrictedUsersGrantBanner({ pluginSlug }: Props) {
             {users.length === 1 ? "s" : "ve"} restricted plugin access — they can't see this
             plugin yet.
           </p>
-          <div className="mt-2 flex items-center gap-3 text-[10px] text-muted-foreground">
+          <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
             <button type="button" onClick={tickAll} className="hover:text-foreground">
               Select all
             </button>
@@ -162,13 +163,13 @@ export default function RestrictedUsersGrantBanner({ pluginSlug }: Props) {
                     className="accent-primary"
                   />
                   <span className="truncate">{u.email}</span>
-                  <span className="text-muted-foreground text-[10px]">({u.role})</span>
+                  <span className="text-muted-foreground text-[11px]">({u.role})</span>
                 </label>
                 {perUserStatus[u.user_id] === "ok" && (
                   <Check className="w-3.5 h-3.5 text-success-foreground shrink-0" />
                 )}
                 {perUserStatus[u.user_id] === "err" && (
-                  <span className="text-danger-foreground text-[10px] shrink-0">failed</span>
+                  <span className="text-danger-foreground text-[11px] shrink-0">failed</span>
                 )}
               </li>
             ))}
@@ -178,12 +179,12 @@ export default function RestrictedUsersGrantBanner({ pluginSlug }: Props) {
               type="button"
               onClick={grantTicked}
               disabled={saving || picked.size === 0}
-              className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
+              className={buttonVariants({ variant: "primary", size: "sm" })}
             >
               {saving ? "Granting..." : `Grant access (${picked.size})`}
             </button>
             {done && (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 {Object.values(perUserStatus).filter((v) => v === "ok").length} granted
               </span>
             )}

@@ -39,12 +39,12 @@ function clamp(n: number, lo: number, hi: number): number {
 }
 
 const STATUS_COLORS: Record<ProgressStatus, { fill: string; text: string }> = {
-  running:   { fill: "bg-blue-500",   text: "text-info-foreground" },
-  success:   { fill: "bg-green-500",  text: "text-success-foreground" },
-  error:     { fill: "bg-red-500",    text: "text-danger-foreground" },
-  cancelled: { fill: "bg-gray-500",   text: "text-gray-400" },
-  skipped:   { fill: "bg-gray-500",   text: "text-gray-400" },
-  timeout:   { fill: "bg-amber-500",  text: "text-warning-foreground" },
+  running:   { fill: "bg-info",   text: "text-info-foreground" },
+  success:   { fill: "bg-success",  text: "text-success-foreground" },
+  error:     { fill: "bg-danger",    text: "text-danger-foreground" },
+  cancelled: { fill: "bg-muted-foreground",   text: "text-muted-foreground" },
+  skipped:   { fill: "bg-muted-foreground",   text: "text-muted-foreground" },
+  timeout:   { fill: "bg-warning",  text: "text-warning-foreground" },
 };
 
 export default function ProgressBar({
@@ -74,7 +74,7 @@ export default function ProgressBar({
           )}
         </div>
       )}
-      <div className="h-2 w-full bg-secondary rounded overflow-hidden">
+      <div className="h-2 w-full bg-secondary rounded-md overflow-hidden">
         {loading || calculating ? (
           <div className="h-full w-full bg-secondary animate-pulse" />
         ) : (
@@ -89,13 +89,13 @@ export default function ProgressBar({
         )}
       </div>
       <div className="flex items-center justify-between mt-2">
-        <span className="text-[10px] text-muted-foreground font-mono-deck">
+        <span className="text-[11px] text-muted-foreground font-mono-deck">
           {calculating
             ? "calculating…"
             : `${v.toLocaleString()} / ${max.toLocaleString()}`}
         </span>
         {status !== "running" && (
-          <span className={cn("text-[10px] uppercase tracking-wider", colors.text)}>
+          <span className={cn("text-[11px] uppercase tracking-wider", colors.text)}>
             {status}
           </span>
         )}

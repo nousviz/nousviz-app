@@ -4,10 +4,15 @@ import { cn } from "@/lib/utils";
 import { Download, Key, Check, Copy, AlertTriangle, CheckCircle2, ArrowLeft, Globe, Lock, RefreshCw, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import RestrictedUsersGrantBanner from "@/components/plugins/RestrictedUsersGrantBanner";
+import { buttonVariants } from "@/components/ui/Button";
+import { inputVariants } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 type Method = "public" | "private-ssh" | "private-https";
 
 export default function InstallPluginPage() {
+  useMarkBootReadyOnMount();
   const [method, setMethod] = useState<Method | null>(null);
   const [repoUrl, setRepoUrl] = useState("");
   const [pluginId, setPluginId] = useState("");
@@ -153,15 +158,14 @@ export default function InstallPluginPage() {
 
   return (
     <div className="max-w-[700px] space-y-6">
-      <div className="flex items-center gap-3">
-        <Link to="/marketplace" className="text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <div>
-          <h1 className="font-display text-lg text-foreground">Install Plugin</h1>
-          <p className="text-sm text-muted-foreground font-body">Install a plugin from a Git repository.</p>
-        </div>
-      </div>
+      <PageHeader
+        description="Install a plugin from a Git repository."
+        actions={
+          <Link to="/marketplace" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <ArrowLeft /> Marketplace
+          </Link>
+        }
+      />
 
       {/* Method selector */}
       <div className="bg-card rounded-lg border border-border p-5 space-y-4">
@@ -179,7 +183,7 @@ export default function InstallPluginPage() {
               )}>
               <opt.icon className={cn("w-5 h-5 mb-2", method === opt.id ? "text-primary" : "text-muted-foreground")} />
               <p className="text-sm font-medium text-foreground">{opt.label}</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">{opt.desc}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">{opt.desc}</p>
             </button>
           ))}
         </div>
@@ -198,13 +202,13 @@ export default function InstallPluginPage() {
           )}
 
           <div>
-            <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Repository URL</label>
+            <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Repository URL</label>
             <input
               value={repoUrl}
               onChange={e => { setRepoUrl(e.target.value); setResult(null); }}
               placeholder={urlPlaceholder()}
               autoComplete="off"
-              className="w-full h-10 px-3 rounded-md bg-background border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 font-mono-deck"
+              className={cn(inputVariants({ size: "lg" }), "w-full font-mono-deck")}
             />
           </div>
 
@@ -212,15 +216,15 @@ export default function InstallPluginPage() {
             <div className="flex items-center gap-2 text-xs">
               <span className="text-muted-foreground">Plugin ID:</span>
               <span className="text-foreground font-medium">{pluginId}</span>
-              <button onClick={() => setPluginIdEditing(true)} className="text-primary hover:underline text-[10px]">edit</button>
+              <button onClick={() => setPluginIdEditing(true)} className="text-primary hover:underline text-[11px]">edit</button>
             </div>
           )}
           {pluginIdEditing && (
             <div>
-              <label className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Plugin ID (override)</label>
+              <label className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold mb-1 block">Plugin ID (override)</label>
               <div className="flex items-center gap-2">
                 <input value={pluginId} onChange={e => setPluginId(e.target.value)} autoComplete="off"
-                  className="w-full sm:w-64 h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50" />
+                  className={cn(inputVariants({ size: "md" }), "w-full sm:w-64")} />
                 <button onClick={() => setPluginIdEditing(false)} className="text-xs text-primary hover:underline">done</button>
               </div>
             </div>
@@ -244,13 +248,13 @@ export default function InstallPluginPage() {
           {/* Key found — repo-scoped (best case) */}
           {keyIsRepoScoped && !newPublicKey && (
             <div className="space-y-3">
-              <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-green-500/5 border border-green-500/20 text-xs">
+              <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-success/5 border border-success/20 text-xs">
                 <CheckCircle2 className="w-4 h-4 text-success-foreground shrink-0" />
                 <span className="text-success-foreground">Deploy key found for this repo: <strong>{keyStatus?.key_name}</strong></span>
               </div>
               {/* Test button */}
               <button onClick={testConnection} disabled={testing}
-                className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 {testing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Key className="w-3 h-3" />}
                 {testing ? "Testing…" : "Test Connection"}
               </button>
@@ -260,7 +264,7 @@ export default function InstallPluginPage() {
           {/* Key found — host-level only (may not work) */}
           {keyIsHostOnly && !newPublicKey && (
             <div className="space-y-3">
-              <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-yellow-500/5 border border-yellow-500/20 text-xs">
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-warning/5 border border-warning/20 text-xs">
                 <AlertTriangle className="w-4 h-4 text-warning-foreground shrink-0" />
                 <div>
                   <p className="text-warning-foreground">A deploy key exists for <strong>{keyStatus?.key_name}</strong>, but it's scoped to a different repo.</p>
@@ -269,12 +273,12 @@ export default function InstallPluginPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={testConnection} disabled={testing}
-                  className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   {testing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Key className="w-3 h-3" />}
                   {testing ? "Testing…" : "Test Connection"}
                 </button>
                 <button onClick={generateKey} disabled={generating}
-                  className="h-8 px-3 rounded-md bg-primary text-xs text-primary-foreground hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                  className={buttonVariants({ variant: "primary", size: "sm" })}>
                   <Key className="w-3 h-3" />
                   {generating ? "Generating…" : "Generate New Key for This Repo"}
                 </button>
@@ -285,12 +289,12 @@ export default function InstallPluginPage() {
           {/* No key found */}
           {keyStatus && !keyStatus.has_key && !newPublicKey && !keyChecking && (
             <div className="space-y-3">
-              <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-yellow-500/5 border border-yellow-500/20 text-xs">
+              <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-warning/5 border border-warning/20 text-xs">
                 <AlertTriangle className="w-4 h-4 text-warning-foreground shrink-0" />
                 <span className="text-warning-foreground">No deploy key found. Generate one to authenticate with this repository.</span>
               </div>
               <button onClick={generateKey} disabled={generating}
-                className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center gap-2">
+                className={buttonVariants({ variant: "primary", size: "md" })}>
                 <Key className="w-3.5 h-3.5" /> {generating ? "Generating…" : "Generate SSH Key"}
               </button>
             </div>
@@ -299,7 +303,7 @@ export default function InstallPluginPage() {
           {/* Test result + inline install */}
           {testResult && (
             <div className={cn("rounded-md text-xs",
-              testResult.ok ? "bg-green-500/5 border border-green-500/20" : "bg-red-500/5 border border-red-500/20"
+              testResult.ok ? "bg-success/5 border border-success/20" : "bg-danger/5 border border-danger/20"
             )}>
               <div className="flex items-center gap-3 px-3 py-2">
                 {testResult.ok ? <CheckCircle2 className="w-4 h-4 text-success-foreground shrink-0" /> : <XCircle className="w-4 h-4 text-danger-foreground shrink-0" />}
@@ -308,14 +312,14 @@ export default function InstallPluginPage() {
               {testResult.ok && !result?.ok && (
                 <div className="px-3 pb-3">
                   <button onClick={install} disabled={installing}
-                    className="h-10 w-full rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
+                    className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}>
                     <Download className="w-4 h-4" /> {installing ? "Installing…" : `Install ${testResult.message.split(" — ")[1] || pluginId}`}
                   </button>
                 </div>
               )}
               {result && (
                 <div className={cn("mx-3 mb-3 flex items-start gap-3 px-3 py-3 rounded-md",
-                  result.ok ? "bg-green-500/10 text-success-foreground" : "bg-red-500/10 text-danger-foreground"
+                  result.ok ? "bg-success/10 text-success-foreground" : "bg-danger/10 text-danger-foreground"
                 )}>
                   {result.ok ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
                   <div>
@@ -338,7 +342,7 @@ export default function InstallPluginPage() {
 
           {/* Newly generated key */}
           {newPublicKey && (
-            <div className="bg-green-500/5 border border-green-500/20 rounded-lg p-4 space-y-3">
+            <div className="bg-success/5 border border-success/20 rounded-lg p-4 space-y-3">
               <p className="text-xs text-success-foreground font-medium">SSH key generated. Add it to your repository:</p>
               <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
                 <li>Copy the public key below</li>
@@ -346,19 +350,19 @@ export default function InstallPluginPage() {
                 <li>Paste the key, name it anything, save (read-only is fine)</li>
               </ol>
               <div className="flex items-center gap-2">
-                <code className="flex-1 bg-background px-2 py-1.5 rounded text-[11px] font-mono-deck text-foreground truncate select-all">{newPublicKey}</code>
+                <code className="flex-1 bg-background px-2 py-1.5 rounded-md text-[11px] font-mono-deck text-foreground truncate select-all">{newPublicKey}</code>
                 <button onClick={() => { navigator.clipboard.writeText(newPublicKey); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-                  className="shrink-0 h-7 px-2.5 rounded bg-secondary text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "shrink-0")}>
                   {copied ? <><Check className="w-3 h-3 text-success-foreground" /> Copied</> : <><Copy className="w-3 h-3" /> Copy</>}
                 </button>
               </div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-                <input type="checkbox" checked={keyAdded} onChange={e => setKeyAdded(e.target.checked)} className="rounded border-border" />
+                <input type="checkbox" checked={keyAdded} onChange={e => setKeyAdded(e.target.checked)} className="rounded-md border-border" />
                 I've added this key to my repository
               </label>
               {keyAdded && (
                 <button onClick={testConnection} disabled={testing}
-                  className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors flex items-center gap-1.5 disabled:opacity-50">
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   {testing ? <RefreshCw className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
                   {testing ? "Verifying…" : "Verify Connection"}
                 </button>
@@ -372,15 +376,15 @@ export default function InstallPluginPage() {
       {method && method !== "private-ssh" && repoUrl && readyToInstall && (
         <div className="bg-card rounded-lg border border-border p-5 space-y-4">
           <button onClick={install} disabled={installing}
-            className="h-10 w-full rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
+            className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}>
             <Download className="w-4 h-4" /> {installing ? "Installing…" : "Install Plugin"}
           </button>
-          <p className="text-[10px] text-muted-foreground text-center">
+          <p className="text-[11px] text-muted-foreground text-center">
             Repo must have a Git tag matching the version in plugin.yaml (e.g. v1.0.0).
           </p>
           {result && (
             <div className={cn("flex items-start gap-3 px-3 py-3 rounded-md text-xs",
-              result.ok ? "bg-green-500/5 border border-green-500/20 text-success-foreground" : "bg-red-500/5 border border-red-500/20 text-danger-foreground"
+              result.ok ? "bg-success/5 border border-success/20 text-success-foreground" : "bg-danger/5 border border-danger/20 text-danger-foreground"
             )}>
               {result.ok ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
               <div>
@@ -400,7 +404,7 @@ export default function InstallPluginPage() {
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground text-center">
+      <p className="text-[11px] text-muted-foreground text-center">
         Need help? Read the <Link to="/docs/private-plugins" className="text-primary hover:underline">Private Plugins Guide</Link>.
       </p>
     </div>

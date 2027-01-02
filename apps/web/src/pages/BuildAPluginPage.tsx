@@ -13,6 +13,8 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/Button";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 // ── Code block with copy button ───────────────────────────────────────────────
 
@@ -27,12 +29,12 @@ function CodeBlock({ code, language = "python" }: { code: string; language?: str
   return (
     <div className="relative group rounded-lg bg-[#0d1117] border border-border overflow-hidden my-3">
       <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-secondary/30">
-        <span className="text-[10px] font-mono-deck text-muted-foreground uppercase tracking-wider">
+        <span className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider">
           {language}
         </span>
         <button
           onClick={copy}
-          className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 text-[10px] font-mono-deck text-muted-foreground hover:text-foreground"
+          className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 text-[11px] font-mono-deck text-muted-foreground hover:text-foreground"
         >
           {copied ? <Check className="w-3 h-3 text-success-foreground" /> : <Copy className="w-3 h-3" />}
           {copied ? "Copied" : "Copy"}
@@ -55,8 +57,8 @@ function Callout({
   children: React.ReactNode;
 }) {
   const styles = {
-    info: "bg-blue-500/5 border-blue-500/20 text-info-foreground",
-    warning: "bg-orange-500/5 border-orange-500/20 text-warning-foreground",
+    info: "bg-info/5 border-info/20 text-info-foreground",
+    warning: "bg-warning/5 border-warning/20 text-warning-foreground",
     rule: "bg-primary/5 border-primary/20 text-primary",
   };
   const Icon = type === "warning" ? AlertTriangle : type === "rule" ? CheckCircle2 : Info;
@@ -94,7 +96,7 @@ function Section({
           <div className="flex items-center gap-2">
             <span className="font-display text-sm text-foreground">{title}</span>
             {badge && (
-              <span className="text-[10px] font-mono-deck px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                 {badge}
               </span>
             )}
@@ -125,12 +127,13 @@ const TOC_ITEMS = [
 ];
 
 export default function BuildAPluginPage() {
+  useMarkBootReadyOnMount();
   return (
     <div className="flex gap-6 max-w-[1200px]">
       {/* Sticky sidebar TOC */}
       <nav className="hidden lg:block w-48 shrink-0">
         <div className="sticky top-[calc(var(--topbar-h)+var(--banner-h,0px)+24px)] space-y-1">
-          <p className="text-[10px] font-mono-deck text-muted-foreground uppercase tracking-wider mb-2">On this page</p>
+          <p className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider mb-2">On this page</p>
           {TOC_ITEMS.map(([href, label]) => (
             <a
               key={href}
@@ -159,7 +162,7 @@ export default function BuildAPluginPage() {
             href="https://github.com/nousviz/nousviz-app/tree/testing/sdk/examples/starter-plugin"
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={cn(buttonVariants({ variant: "primary", size: "md" }), "shrink-0")}
           >
             <GitBranch className="w-4 h-4" />
             Starter Template
@@ -187,15 +190,15 @@ export default function BuildAPluginPage() {
       <Section id="structure" icon={Package} title="1. Package structure" defaultOpen>
         <p className="text-sm text-muted-foreground font-body mb-3">
           A plugin is a self-contained package that lives in its own GitHub repository at{" "}
-          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">
+          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">
             github.com/{"<org>"}/plugin-{"<slug>"}
           </code>
           . The Marketplace installs it by cloning into{" "}
-          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">
+          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">
             plugins/installed/{"{slug}"}/
           </code>{" "}
           — you never commit installed plugins to this repo. Only{" "}
-          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">plugin.yaml</code> is
+          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">plugin.yaml</code> is
           required. Everything else is optional.
         </p>
         <CodeBlock
@@ -343,8 +346,8 @@ settings:
       {/* 3. API routes */}
       <Section id="routes" icon={Zap} title="3. API routes — api/routes.py">
         <p className="text-sm text-muted-foreground font-body mb-3">
-          Export a <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">router</code>{" "}
-          (FastAPI <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">APIRouter</code>).
+          Export a <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">router</code>{" "}
+          (FastAPI <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">APIRouter</code>).
           The plugin loader registers it automatically on install and on startup.
         </p>
         <CodeBlock
@@ -511,7 +514,7 @@ if __name__ == "__main__":
       <Section id="dashboards" icon={FileCode2} title="6. Dashboards — dashboards/*.yaml">
         <p className="text-sm text-muted-foreground font-body mb-3">
           Dashboard specs are rendered by{" "}
-          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">
+          <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">
             DashboardRenderer
           </code>{" "}
           in the frontend. No React code required.
@@ -560,7 +563,7 @@ panels:
             {["stat", "line_chart", "bar_chart", "table", "pie_chart", "heatmap"].map((t) => (
               <code
                 key={t}
-                className="text-[11px] font-mono-deck bg-secondary px-2 py-1 rounded text-foreground"
+                className="text-[11px] font-mono-deck bg-secondary px-2 py-1 rounded-md text-foreground"
               >
                 {t}
               </code>
@@ -572,8 +575,8 @@ panels:
       {/* 7. Plugin settings */}
       <Section id="settings" icon={FileCode2} title="7. Plugin settings">
         <p className="text-sm text-muted-foreground font-body mb-3">
-          Declare a <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">settings:</code>{" "}
-          field in your <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded">plugin.yaml</code>{" "}
+          Declare a <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">settings:</code>{" "}
+          field in your <code className="font-mono-deck text-xs bg-secondary px-1.5 py-0.5 rounded-md">plugin.yaml</code>{" "}
           to get an auto-generated settings form on the Settings tab. No custom routes needed.
         </p>
         <CodeBlock
@@ -685,13 +688,13 @@ POST /api/plugins/{slug}/settings     → { "sync_enabled": false }  → saves t
               </div>
               <div className="grid grid-cols-2 divide-x divide-border">
                 <div>
-                  <div className="px-3 pt-2 pb-1 text-[10px] font-mono-deck text-danger-foreground">wrong</div>
+                  <div className="px-3 pt-2 pb-1 text-[11px] font-mono-deck text-danger-foreground">wrong</div>
                   <pre className="px-3 pb-3 text-[11px] font-mono-deck text-danger-foreground whitespace-pre-wrap">
                     {rule.bad}
                   </pre>
                 </div>
                 <div>
-                  <div className="px-3 pt-2 pb-1 text-[10px] font-mono-deck text-success-foreground">correct</div>
+                  <div className="px-3 pt-2 pb-1 text-[11px] font-mono-deck text-success-foreground">correct</div>
                   <pre className="px-3 pb-3 text-[11px] font-mono-deck text-success-foreground whitespace-pre-wrap">
                     {rule.good}
                   </pre>
@@ -833,7 +836,7 @@ LIMIT 90`}
               <ul className="p-3 space-y-1.5">
                 {(items as string[]).map((item) => (
                   <li key={item} className="flex items-start gap-2 text-xs font-body text-muted-foreground">
-                    <div className="w-3.5 h-3.5 rounded border border-border shrink-0 mt-0.5" />
+                    <div className="w-3.5 h-3.5 rounded-md border border-border shrink-0 mt-0.5" />
                     {item}
                   </li>
                 ))}
@@ -854,7 +857,7 @@ LIMIT 90`}
             href="https://github.com/nousviz/nousviz-app/tree/testing/sdk/examples/starter-plugin"
             target="_blank"
             rel="noopener noreferrer"
-            className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-body hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "primary", size: "md" })}
           >
             <GitBranch className="w-4 h-4" />
             Starter Template
@@ -864,7 +867,7 @@ LIMIT 90`}
             href="https://github.com/nousviz/nousviz-app/tree/testing/docs/plugin-architecture.md"
             target="_blank"
             rel="noopener noreferrer"
-            className="h-9 px-4 rounded-md bg-secondary text-foreground text-sm font-body hover:bg-secondary/80 transition-colors flex items-center gap-2"
+            className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             Full Spec
             <ExternalLink className="w-3 h-3" />

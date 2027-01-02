@@ -1,10 +1,15 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { setPageTitle } from "@/lib/documentTitle";
+import { recordRecentPage } from "@/lib/recentPages";
+import { pageTitle } from "@/lib/navigation";
+import { useApiQuery } from "@/hooks/useApiQuery";
 import { useLocation, Link, NavLink } from "react-router-dom";
 import SidebarLogo from "./SidebarLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User } from "lucide-react";
-import SslSetupModal from "@/components/SslSetupModal";
-import SetupWizard from "@/components/SetupWizard";
+import { Search, Github, MessageSquare, RefreshCw, Menu, Shield, X, CheckCircle2, AlertTriangle, XCircle, LogOut, User, ExternalLink } from "lucide-react";
+// Both dialogs load only when opened, keeping them out of the first download.
+const SslSetupModal = lazy(() => import("@/components/SslSetupModal"));
+const SetupWizard = lazy(() => import("@/components/SetupWizard"));
 import CheckAction from "@/components/health/CheckAction";
 import { evaluateChecks, summarize, type HealthData, type ConfigData } from "@/lib/health-checks";
 import { useCompactNumbers } from "@/hooks/useCompactNumbers";
@@ -14,25 +19,15 @@ import { apiFetch } from "@/lib/api";
 import NotesPanel from "@/widgets/NotesPanel";
 import ShareButton from "@/widgets/ShareButton";
 import CommandPalette from "@/widgets/CommandPalette";
+import { buttonVariants } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
+
+// The palette opens with Cmd+K on a Mac and Ctrl+K elsewhere; show the right one.
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const API_BASE = "/api";
 const TOKEN_KEY = "nousviz_auth_token";
 
-const PAGE_TITLES: Record<string, string> = {
-  "/": "Home",
-  "/marketplace": "Plugin Marketplace",
-  "/connections": "Connections",
-  "/datasets": "Datasets",
-  "/alerts": "Alerts",
-  "/annotations": "Annotations",
-  "/reports": "Reports",
-  "/plugins": "Installed Plugins",
-  "/settings": "Settings",
-  "/analytics": "Usage Analytics",
-  "/shares": "Shared Links",
-  "/system": "System Status",
-  "/health-overview": "System Status",
-};
 
 // P215: the warnings the operator last closed the banner on.
 const BANNER_DISMISSED_KEY = "nousviz:banner_dismissed_sig";
@@ -48,6 +43,9 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
   const [configData, setConfigData] = useState<ConfigData | null>(null);
   const [healthOpen, setHealthOpen] = useState(false);
   const [healthChecking, setHealthChecking] = useState(false);
+  // A manual re-check can finish in a few milliseconds; keep the icon
+  // spinning briefly so the click visibly did something.
+  const [manualCheck, setManualCheck] = useState(false);
   const healthRef = useRef<HTMLDivElement>(null);
   const [healthWarnings, setHealthWarnings] = useState<{ id: string; label: string; detail: string; onClick?: string; href?: string }[]>([]);
   const [showBanner, setShowBanner] = useState(false);
@@ -68,7 +66,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     document.documentElement.style.setProperty("--banner-h", bannerVisible ? "30px" : "0px");
   }, [bannerVisible]);
 
-  // Close health dropdown on outside click
+  // Close health dropdown on outside click or Escape
   useEffect(() => {
     if (!healthOpen) return;
     function handleClick(e: MouseEvent) {
@@ -76,15 +74,39 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
         setHealthOpen(false);
       }
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setHealthOpen(false);
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [healthOpen]);
   const path = location.pathname;
-  const title =
-    PAGE_TITLES[path] ||
-    (path.startsWith("/plugin/")
-      ? path.split("/")[2]?.charAt(0).toUpperCase() + path.split("/")[2]?.slice(1) || "Plugin"
-      : "NousViz");
+  // Same cache entry as the sidebar's plugin list, so this adds no request.
+  const { data: pluginsData } = useApiQuery<{ plugins?: { id: string; display_name?: string; name?: string }[] }>(
+    ["plugins", "list"],
+    "/api/plugins",
+    { staleTime: 60_000 },
+  );
+  const title = pageTitle(path, (id) => {
+    const p = pluginsData?.plugins?.find((x) => x.id === id);
+    return p?.display_name || p?.name;
+  });
+
+  // Browser tab title follows the page (Home keeps the product title).
+  useEffect(() => {
+    setPageTitle(path === "/" ? undefined : title);
+  }, [path, title]);
+
+  // Remember the page for "Recent" in the search palette.
+  useEffect(() => {
+    recordRecentPage(currentUser?.id, { path, title });
+  }, [path, title, currentUser?.id]);
+
+  const openNotes = useCallback(() => setNotesOpen(true), []);
 
   // Cmd+K to open search
   useEffect(() => {
@@ -98,42 +120,51 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Health check polling — every 30 seconds
-  useEffect(() => {
-    const checkHealth = async () => {
-      setHealthChecking(true);
-      try {
-        const bust = `?_=${Date.now()}`;
-        const [healthRes, configRes] = await Promise.all([
-          fetch(`${API_BASE}/health${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
-          fetch(`${API_BASE}/health/config${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
-        ]);
-        let hData: HealthData | null = null;
-        let cData: ConfigData | null = null;
-        if (healthRes.ok) { hData = await healthRes.json(); setHealthData(hData); }
-        if (configRes.ok) { cData = await configRes.json(); setConfigData(cData); }
+  // Health check — polled every 30 seconds, and on demand from the
+  // System Status panel's re-check button.
+  const checkHealth = useCallback(async () => {
+    setHealthChecking(true);
+    try {
+      const bust = `?_=${Date.now()}`;
+      const [healthRes, configRes] = await Promise.all([
+        fetch(`${API_BASE}/health${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
+        fetch(`${API_BASE}/health/config${bust}`, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
+      ]);
+      let hData: HealthData | null = null;
+      let cData: ConfigData | null = null;
+      if (healthRes.ok) { hData = await healthRes.json(); setHealthData(hData); }
+      if (configRes.ok) { cData = await configRes.json(); setConfigData(cData); }
 
-        // Compute warnings for banner
-        const checks = evaluateChecks(hData, cData);
-        const warns = checks.filter(c => c.status === "warn" || c.status === "fail");
-        setHealthWarnings(warns.map(c => ({ id: c.id, label: c.label, detail: c.detail, onClick: c.action?.onClick, href: c.action?.href })));
-        // P215: closing the banner sticks (across tabs and logins) until
-        // the set of warnings changes.
-        const sig = warns.map(c => `${c.id}:${c.status}:${c.detail}`).sort().join("|");
-        bannerSigRef.current = sig;
-        let dismissedSig: string | null = null;
-        try { dismissedSig = localStorage.getItem(BANNER_DISMISSED_KEY); } catch { /* storage blocked */ }
-        setShowBanner(warns.length > 0 && dismissedSig !== sig);
-      } catch {
-        setHealthData(null);
-      } finally {
-        setHealthChecking(false);
-      }
-    };
+      // Compute warnings for banner
+      const checks = evaluateChecks(hData, cData);
+      const warns = checks.filter(c => c.status === "warn" || c.status === "fail");
+      setHealthWarnings(warns.map(c => ({ id: c.id, label: c.label, detail: c.detail, onClick: c.action?.onClick, href: c.action?.href })));
+      // P215: closing the banner sticks (across tabs and logins) until
+      // the set of warnings changes.
+      const sig = warns.map(c => `${c.id}:${c.status}:${c.detail}`).sort().join("|");
+      bannerSigRef.current = sig;
+      let dismissedSig: string | null = null;
+      try { dismissedSig = localStorage.getItem(BANNER_DISMISSED_KEY); } catch { /* storage blocked */ }
+      setShowBanner(warns.length > 0 && dismissedSig !== sig);
+    } catch {
+      setHealthData(null);
+    } finally {
+      setHealthChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
     checkHealth();
     const interval = setInterval(checkHealth, 30_000);
     return () => clearInterval(interval);
-  }, []);
+  }, [checkHealth]);
+
+  const recheckHealth = async () => {
+    const started = Date.now();
+    setManualCheck(true);
+    await checkHealth();
+    setTimeout(() => setManualCheck(false), Math.max(0, 600 - (Date.now() - started)));
+  };
 
   // B230 (v0.9.8.3): currentUser comes from useCurrentUser() context
   // (provided by CurrentUserProvider in App.tsx). No per-component
@@ -176,22 +207,24 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
 
   return (
     <>
-      {showSslModal && (
-        <SslSetupModal
-          onClose={() => setShowSslModal(false)}
-          onComplete={() => { setShowBanner(false); }}
-        />
-      )}
-      {showWizard && (
-        <SetupWizard onClose={() => setShowWizard(false)} />
-      )}
+      <Suspense fallback={null}>
+        {showSslModal && (
+          <SslSetupModal
+            onClose={() => setShowSslModal(false)}
+            onComplete={() => { setShowBanner(false); }}
+          />
+        )}
+        {showWizard && (
+          <SetupWizard onClose={() => setShowWizard(false)} />
+        )}
+      </Suspense>
       <div className={cn(
         "fixed top-0 right-0 left-0 z-30 flex flex-col transition-all duration-200",
         sidebarCollapsed ? "md:left-16" : "md:left-[var(--sidebar-w)]"
       )}>
       {/* Health warning banner — solid bg so scrolled content doesn't bleed through */}
       {showBanner && healthWarnings.length > 0 && (
-        <div className="bg-background border-b border-yellow-500/30 px-4 py-1.5 flex items-center justify-center gap-3 relative before:absolute before:inset-0 before:bg-yellow-500/10 before:pointer-events-none">
+        <div className="bg-background border-b border-warning/30 px-4 py-1.5 flex items-center justify-center gap-3 relative before:absolute before:inset-0 before:bg-warning/10 before:pointer-events-none">
           <Shield className="w-3 h-3 text-warning-foreground shrink-0" />
           <span className="text-[11px] text-warning-foreground">
             {healthWarnings.length === 1
@@ -226,6 +259,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* Hamburger — mobile only */}
           <button
             onClick={onMenuClick}
+            aria-label="Open menu"
             className="md:hidden h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
           >
             <Menu className="h-4 w-4" />
@@ -243,45 +277,39 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* Search */}
           <button
             onClick={() => setSearchOpen(true)}
-            className="h-9 px-3 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-sm text-muted-foreground transition-colors"
+            aria-label="Search"
+            aria-keyshortcuts={IS_MAC ? "Meta+K" : "Control+K"}
+            className={buttonVariants({ variant: "secondary", size: "md" })}
           >
             <Search className="h-4 w-4" />
             <span className="hidden sm:inline">Search</span>
-            <kbd className="hidden sm:inline-flex h-5 items-center gap-0.5 rounded border border-border bg-background px-1.5 font-mono-deck text-[10px] text-muted-foreground">
-              <span className="text-xs">⌘</span>K
+            <kbd className="hidden sm:inline-flex h-5 items-center gap-0.5 rounded-md border border-border bg-background px-1.5 font-mono-deck text-[11px] text-muted-foreground">
+              {IS_MAC ? <><span className="text-xs">⌘</span>K</> : "Ctrl K"}
             </kbd>
           </button>
 
           {/* Notes — hidden on mobile */}
-          <button
-            onClick={() => setNotesOpen(true)}
-            className="hidden sm:flex h-9 px-3 rounded-md bg-secondary hover:bg-secondary/80 items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            title="Page notes"
-          >
-            <MessageSquare className="h-4 w-4" />
-            {noteCount > 0 && (
-              <span className="text-xs font-mono-deck">{noteCount}</span>
-            )}
-          </button>
+          <Tooltip label={noteCount > 0 ? `Notes on this page (${noteCount})` : "Notes on this page"} className="hidden sm:inline-flex">
+            <button
+              onClick={() => setNotesOpen(true)}
+              aria-label={noteCount > 0 ? `Notes on this page, ${noteCount}` : "Notes on this page"}
+              className={buttonVariants({ variant: "secondary", size: "md" })}
+            >
+              <MessageSquare className="h-4 w-4" />
+              {noteCount > 0 && (
+                <span className="text-xs font-mono-deck">{noteCount}</span>
+              )}
+            </button>
+          </Tooltip>
 
           {/* Share — only renders on shareable dashboard pages */}
           <ShareButton />
-
-          {/* GitHub — hidden on mobile */}
-          <a
-            href="https://github.com/nousviz/nousviz-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:flex h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <Github className="h-4 w-4" />
-          </a>
 
           {/* Health indicator */}
           {(() => {
             const checks = evaluateChecks(healthData, configData);
             const { level, label } = summarize(checks);
-            const dotColor = level === "loading" ? "bg-muted-foreground animate-pulse" : level === "healthy" ? "bg-green-400" : level === "warning" ? "bg-yellow-400" : "bg-red-400";
+            const dotColor = level === "loading" ? "bg-muted-foreground animate-pulse" : level === "healthy" ? "bg-success" : level === "warning" ? "bg-warning" : "bg-danger";
             const textColor = level === "loading" ? "text-muted-foreground" : level === "healthy" ? "text-success-foreground" : level === "warning" ? "text-warning-foreground" : "text-danger-foreground";
             const CheckIcon = ({ status }: { status: string }) =>
               status === "pass" ? <CheckCircle2 className="w-3.5 h-3.5 text-success-foreground shrink-0" /> :
@@ -290,24 +318,34 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
 
             return (
               <div className="relative" ref={healthRef}>
+                <Tooltip label="System status" hidden={healthOpen}>
                 <button
                   onClick={() => setHealthOpen(!healthOpen)}
+                  aria-label={`System status: ${label}`}
+                  aria-expanded={healthOpen}
                   className={cn("h-9 px-2.5 rounded-md bg-secondary hover:bg-secondary/80 flex items-center gap-2 text-xs transition-colors", textColor)}
-                  title="System status"
                 >
                   <span className={cn("w-2 h-2 rounded-full", dotColor)} />
-                  <span className="hidden lg:inline font-mono-deck">{healthData ? label : "Checking…"}</span>
+                  <span className="hidden lg:inline font-medium">{healthData ? label : "Checking…"}</span>
                 </button>
+                </Tooltip>
 
                 {healthOpen && (
                   <div className="absolute right-0 top-11 z-50 w-[320px] bg-card border border-border rounded-lg shadow-xl p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="font-display text-sm text-foreground">System Status</h3>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono-deck text-muted-foreground">NousViz v{healthData?.version ?? "—"}</span>
-                        <button onClick={() => setHealthOpen(false)} className="text-muted-foreground hover:text-foreground">
-                          <RefreshCw className={cn("w-3.5 h-3.5", healthChecking && "animate-spin")} />
-                        </button>
+                        <span className="text-[11px] font-mono-deck text-muted-foreground">NousViz v{healthData?.version ?? "—"}</span>
+                        <Tooltip label="Check again" align="end">
+                          <button
+                            onClick={recheckHealth}
+                            disabled={healthChecking || manualCheck}
+                            aria-label="Check again"
+                            className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary disabled:hover:bg-transparent transition-colors"
+                          >
+                            <RefreshCw className={cn("w-3.5 h-3.5", (healthChecking || manualCheck) && "animate-spin")} />
+                          </button>
+                        </Tooltip>
                       </div>
                     </div>
 
@@ -319,14 +357,14 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
                             <div className="text-xs text-foreground truncate">{check.label}</div>
                             {check.detail && !check.action && (
                               <div className={cn(
-                                "text-[10px] font-mono-deck mt-0.5 break-words",
+                                "text-[11px] mt-0.5 break-words",
                                 check.status === "pass" ? "text-success-foreground" : check.status === "warn" ? "text-warning-foreground" : "text-danger-foreground"
                               )}>
                                 {check.detail}
                               </div>
                             )}
                             {check.detail && check.action && (
-                              <div className="text-[10px] text-muted-foreground mt-0.5 break-words">{check.detail}</div>
+                              <div className="text-[11px] text-muted-foreground mt-0.5 break-words">{check.detail}</div>
                             )}
                           </div>
                           {check.action && (
@@ -344,7 +382,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
                     </div>
 
                     <div className="border-t border-border pt-2 flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-[11px] text-muted-foreground">
                         {checks.filter(c => c.status === "pass").length} of {checks.length} checks passing
                       </span>
                       <Link
@@ -372,23 +410,26 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
           {/* User menu */}
           {currentUser && (
             <div className="relative" ref={userMenuRef}>
-              <button
-                onClick={() => setUserMenuOpen(o => !o)}
-                className="h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center transition-colors"
-                title={`${currentUser.name || currentUser.email} (${currentUser.role})`}
-              >
-                <UserAvatar url={currentUser.avatar_url} name={currentUser.name} email={currentUser.email} size={24} />
-              </button>
+              <Tooltip label="Account" align="end" hidden={userMenuOpen}>
+                <button
+                  onClick={() => setUserMenuOpen(o => !o)}
+                  aria-label={`Account menu for ${currentUser.name || currentUser.email}`}
+                  aria-expanded={userMenuOpen}
+                  className="h-9 w-9 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center transition-colors"
+                >
+                  <UserAvatar url={currentUser.avatar_url} name={currentUser.name} email={currentUser.email} size={24} />
+                </button>
+              </Tooltip>
               {userMenuOpen && (
                 <div className="absolute right-0 top-11 z-50 w-56 bg-card border border-border rounded-lg shadow-xl overflow-hidden">
                   <div className="px-3 py-2.5 border-b border-border">
                     <p className="text-xs text-foreground font-medium truncate">{currentUser.name || currentUser.email}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{currentUser.email}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">{currentUser.email}</p>
                     <span className={cn(
-                      "inline-block mt-1 px-1.5 py-0.5 rounded-full border text-[9px]",
+                      "inline-block mt-1 px-1.5 py-0.5 rounded-full border text-[11px]",
                       currentUser.role === "superadmin" ? "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30"
-                      : currentUser.role === "admin" ? "bg-blue-500/10 text-info-foreground border-blue-500/30"
-                      : currentUser.role === "analyst" ? "bg-green-500/10 text-success-foreground border-green-500/30"
+                      : currentUser.role === "admin" ? "bg-info/10 text-info-foreground border-info/30"
+                      : currentUser.role === "analyst" ? "bg-success/10 text-success-foreground border-success/30"
                       : "bg-secondary text-muted-foreground border-border"
                     )}>{currentUser.role}</span>
                   </div>
@@ -400,6 +441,17 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
                     <User className="w-3.5 h-3.5" />
                     Profile
                   </Link>
+                  <a
+                    href="https://github.com/nousviz/nousviz-app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+                  >
+                    <Github className="w-3.5 h-3.5" />
+                    NousViz on GitHub
+                    <ExternalLink className="w-3 h-3 ml-auto opacity-60" />
+                  </a>
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-muted-foreground hover:text-danger-foreground hover:bg-secondary/50 transition-colors"
@@ -420,7 +472,7 @@ export default function Topbar({ sidebarCollapsed, onMenuClick }: { sidebarColla
       <NotesPanel open={notesOpen} onClose={() => setNotesOpen(false)} />
 
       {/* Command palette */}
-      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} onOpenNotes={openNotes} />
     </>
   );
 }

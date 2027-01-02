@@ -82,8 +82,10 @@ export function formatRelativeTime(iso: string | null | undefined): string {
  */
 export function formatStatus(status: string | null | undefined): string {
   if (!status) return "";
-  const s = String(status).trim();
+  let s = String(status).trim();
   if (!s) return "";
+  // Snake-case codes from the API ("not_configured") read as words.
+  if (/^[a-z]+(_[a-z]+)+$/.test(s)) s = s.replace(/_/g, " ");
   const aliases: Record<string, string> = {
     ok:            "OK",
     stale:         "Overdue",

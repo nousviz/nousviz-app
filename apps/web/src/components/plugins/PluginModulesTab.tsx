@@ -5,6 +5,8 @@ import {
   Layers, Database, BarChart3, Plug, Settings, AlertTriangle,
   CheckCircle2, Package, XCircle,
 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/Button";
+import { badgeVariants } from "@/components/ui/Badge";
 
 interface ModuleInfo {
   name: string;
@@ -57,9 +59,9 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="bg-card rounded-lg border border-border p-5 animate-pulse">
-              <div className="h-10 w-10 bg-secondary rounded-xl mb-4" />
-              <div className="h-4 w-24 bg-secondary rounded mb-2" />
-              <div className="h-3 w-40 bg-secondary rounded" />
+              <div className="h-10 w-10 bg-secondary rounded-lg mb-4" />
+              <div className="h-4 w-24 bg-secondary rounded-md mb-2" />
+              <div className="h-3 w-40 bg-secondary rounded-md" />
             </div>
           ))}
         </div>
@@ -86,7 +88,7 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
       </div>
 
       {restartNeeded && (
-        <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-orange-500/10 border border-orange-500/20 text-sm text-warning-foreground">
+        <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-warning/10 border border-warning/20 text-sm text-warning-foreground">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           API restart required to apply module changes.
         </div>
@@ -97,21 +99,21 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
           <div
             key={mod.name}
             className={cn(
-              "bg-card rounded-xl border overflow-hidden transition-all hover:shadow-md",
+              "bg-card rounded-lg border overflow-hidden transition-all hover:shadow-md",
               mod.enabled ? "border-border" : "border-border/50 opacity-70"
             )}
           >
             <div className="p-5 pb-3">
               <div className="flex items-start justify-between mb-3">
                 <div className={cn(
-                  "h-10 w-10 rounded-xl flex items-center justify-center",
+                  "h-10 w-10 rounded-lg flex items-center justify-center",
                   mod.enabled ? "bg-primary/10" : "bg-secondary"
                 )}>
                   <Package className={cn("w-5 h-5", mod.enabled ? "text-primary" : "text-muted-foreground")} />
                 </div>
                 <div className={cn(
-                  "flex items-center gap-1 text-[10px] font-mono-deck px-2 py-0.5 rounded-full",
-                  mod.enabled ? "bg-green-500/10 text-success-foreground" : "bg-secondary text-muted-foreground"
+                  "flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full",
+                  mod.enabled ? "bg-success/10 text-success-foreground" : "bg-secondary text-muted-foreground"
                 )}>
                   {mod.enabled ? <CheckCircle2 className="w-2.5 h-2.5" /> : <XCircle className="w-2.5 h-2.5" />}
                   {mod.enabled ? "Enabled" : "Disabled"}
@@ -119,7 +121,7 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
               </div>
 
               <h3 className="font-display text-sm text-foreground">{mod.display_name}</h3>
-              <p className="text-[10px] font-mono-deck text-muted-foreground mt-0.5">v{mod.version}</p>
+              <p className="text-[11px] font-mono-deck text-muted-foreground mt-0.5">v{mod.version}</p>
 
               {mod.description && (
                 <p className="text-xs text-muted-foreground mt-2 leading-relaxed line-clamp-2">{mod.description}</p>
@@ -129,22 +131,22 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
             <div className="px-5 pb-3">
               <div className="flex flex-wrap gap-2">
                 {mod.dashboards.map((d) => (
-                  <span key={d.name} className="inline-flex items-center gap-1 text-[10px] font-mono-deck text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span key={d.name} className={badgeVariants({ tone: "neutral" })}>
                     <BarChart3 className="w-2.5 h-2.5" />{d.label}
                   </span>
                 ))}
                 {mod.has_routes && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span className={badgeVariants({ tone: "neutral" })}>
                     <Plug className="w-2.5 h-2.5" />API
                   </span>
                 )}
                 {mod.tables.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span className={badgeVariants({ tone: "neutral" })}>
                     <Database className="w-2.5 h-2.5" />{mod.tables.length} table{mod.tables.length > 1 ? "s" : ""}
                   </span>
                 )}
                 {mod.has_settings && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-mono-deck text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
+                  <span className={badgeVariants({ tone: "neutral" })}>
                     <Settings className="w-2.5 h-2.5" />Config
                   </span>
                 )}
@@ -156,18 +158,18 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
                 <>
                   {mod.has_settings && (
                     <a href={`/plugin/${pluginId}/settings`}
-                      className="h-8 px-3 rounded-md bg-secondary text-xs text-foreground hover:bg-secondary/80 transition-colors inline-flex items-center gap-1.5 flex-1 justify-center">
+                      className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "flex-1")}>
                       <Settings className="w-3 h-3" />Configure
                     </a>
                   )}
                   <button onClick={() => setDisableTarget(mod)} disabled={toggling === mod.name}
-                    className={cn("h-8 px-3 rounded-md text-xs transition-colors inline-flex items-center justify-center text-muted-foreground hover:text-danger-foreground hover:bg-red-500/10", !mod.has_settings && "flex-1")}>
+                    className={cn("h-8 px-3 rounded-md text-xs transition-colors inline-flex items-center justify-center text-muted-foreground hover:text-danger-foreground hover:bg-danger/10", !mod.has_settings && "flex-1")}>
                     {toggling === mod.name ? "Disabling…" : "Disable"}
                   </button>
                 </>
               ) : (
                 <button onClick={() => toggle(mod.name, true)} disabled={toggling === mod.name}
-                  className="h-8 px-4 rounded-md bg-primary text-xs text-primary-foreground hover:bg-primary/90 transition-colors flex-1 flex items-center justify-center gap-1.5 disabled:opacity-50">
+                  className={cn(buttonVariants({ variant: "primary", size: "sm" }), "flex-1")}>
                   {toggling === mod.name ? "Enabling…" : "Enable Module"}
                 </button>
               )}
@@ -178,9 +180,9 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
 
       {disableTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDisableTarget(null)}>
-          <div className="bg-card border border-border rounded-xl p-6 max-w-md mx-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card border border-border rounded-lg p-6 max-w-md mx-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
-              <div className="h-10 w-10 rounded-xl bg-red-500/10 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-lg bg-danger/10 flex items-center justify-center">
                 <Package className="w-5 h-5 text-danger-foreground" />
               </div>
               <div>
@@ -208,15 +210,15 @@ export default function PluginModulesTab({ pluginId }: { pluginId: string }) {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-500/5 border border-orange-500/20 text-xs text-warning-foreground mb-5">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-warning/5 border border-warning/20 text-xs text-warning-foreground mb-5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               Requires API restart to take effect
             </div>
             <div className="flex items-center gap-2 justify-end">
               <button onClick={() => setDisableTarget(null)}
-                className="h-9 px-4 rounded-md bg-secondary text-sm text-foreground hover:bg-secondary/80 transition-colors">Cancel</button>
+                className={buttonVariants({ variant: "secondary", size: "md" })}>Cancel</button>
               <button onClick={() => toggle(disableTarget.name, false)} disabled={toggling === disableTarget.name}
-                className="h-9 px-4 rounded-md bg-red-700 text-sm text-white hover:bg-red-800 transition-colors disabled:opacity-50">
+                className={cn(buttonVariants({ variant: "primary", size: "md" }), "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>
                 {toggling === disableTarget.name ? "Disabling…" : "Disable Module"}
               </button>
             </div>

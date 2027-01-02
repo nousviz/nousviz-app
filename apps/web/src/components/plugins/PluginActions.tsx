@@ -12,7 +12,8 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import * as Icons from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { findIcon } from "@/lib/pluginIcons";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -56,20 +57,10 @@ function styleClasses(style?: "primary" | "secondary" | "danger"): string {
     case "primary":
       return "bg-primary text-primary-foreground hover:bg-primary/90";
     case "danger":
-      return "bg-red-700 text-white hover:bg-red-800";
+      return "bg-destructive text-destructive-foreground hover:bg-destructive/90";
     default:
       return "bg-secondary text-foreground hover:bg-secondary/80";
   }
-}
-
-function resolveIcon(name: string | undefined): React.ComponentType<{ className?: string }> | null {
-  if (!name) return null;
-  const pascal = name
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join("");
-  const IconFn = (Icons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[pascal];
-  return typeof IconFn === "function" ? IconFn : null;
 }
 
 export default function PluginActions({ pluginId: _pluginId, actions, slot, onAfterAction }: Props) {
@@ -146,7 +137,7 @@ export default function PluginActions({ pluginId: _pluginId, actions, slot, onAf
     <>
       <div className="flex flex-wrap gap-2 items-center">
         {visibleActions.map((action) => {
-          const IconComp = resolveIcon(action.icon);
+          const IconComp = findIcon(action.icon);
           const isPending = pending === action.id;
           return (
             <button
@@ -162,7 +153,7 @@ export default function PluginActions({ pluginId: _pluginId, actions, slot, onAf
               title={action.disabled ? "Not available yet" : undefined}
             >
               {isPending ? (
-                <Icons.Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : IconComp ? (
                 <IconComp className="w-3.5 h-3.5" />
               ) : null}
@@ -177,10 +168,10 @@ export default function PluginActions({ pluginId: _pluginId, actions, slot, onAf
           className={cn(
             "mt-2 text-xs px-3 py-2 rounded-md",
             toast.level === "error"
-              ? "bg-red-500/10 text-danger-foreground"
+              ? "bg-danger/10 text-danger-foreground"
               : toast.level === "warning"
-              ? "bg-amber-500/10 text-warning-foreground"
-              : "bg-emerald-500/10 text-success-foreground",
+              ? "bg-warning/10 text-warning-foreground"
+              : "bg-success/10 text-success-foreground",
           )}
           role="status"
         >

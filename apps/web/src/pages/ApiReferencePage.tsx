@@ -15,8 +15,10 @@ import OperationDetail from "./ApiReference/OperationDetail";
 import { useHashOperation } from "./ApiReference/useHashOperation";
 import { useOpenApiSpec } from "./ApiReference/useOpenApiSpec";
 import type { HttpMethod, Operation } from "./ApiReference/types";
+import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
 
 export default function ApiReferencePage() {
+  useMarkBootReadyOnMount();
   const { spec, loading, error } = useOpenApiSpec();
   const groups = useMemo(() => (spec ? buildTagGroups(spec) : []), [spec]);
   const [search, setSearch] = useState("");

@@ -85,8 +85,8 @@ export default function DocsContent({ title, content }: DocsContentProps) {
             prose-h4:text-base prose-h4:text-muted-foreground prose-h4:mt-6 prose-h4:mb-2
             prose-p:text-muted-foreground prose-p:leading-relaxed
             prose-a:text-primary prose-a:no-underline hover:prose-a:underline
-            prose-code:text-primary prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-[0.85em] prose-code:font-mono-deck prose-code:before:content-none prose-code:after:content-none
-            prose-pre:bg-[hsl(var(--secondary))] prose-pre:border prose-pre:border-border prose-pre:rounded-xl prose-pre:p-4
+            prose-code:text-primary prose-code:bg-secondary prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:text-[0.85em] prose-code:font-mono-deck prose-code:before:content-none prose-code:after:content-none
+            prose-pre:bg-[hsl(var(--secondary))] prose-pre:border prose-pre:border-border prose-pre:rounded-lg prose-pre:p-4
             prose-strong:text-foreground
             prose-table:text-sm prose-table:border prose-table:border-border prose-table:rounded-lg prose-table:overflow-hidden
             prose-th:text-foreground prose-th:font-medium prose-th:border prose-th:border-border prose-th:px-3 prose-th:py-2 prose-th:bg-secondary/50
