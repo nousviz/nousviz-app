@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
 
 ### Added
 
+- **Plugins can bring their own fields to the Settings tab.** A plugin names one
+  of its components in `frontend.settings_component` and it is shown in place of
+  the built-in credential fields, e.g. to list the models an API key can use.
+  The built-in fields are shown until the plugin is trusted, or if the component
+  can't load.
 - **System → Resources shows every connected database.** Each ClickHouse,
   MySQL or Postgres database on the Connections page has a card with its
   memory against its limit, data size, disk, running queries, how often it

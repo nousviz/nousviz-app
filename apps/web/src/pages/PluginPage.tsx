@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useBootCoordinator } from "@/components/layout/BootCoordinator";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import DashboardRenderer from "@/widgets/DashboardRenderer";
+import PluginComponent from "@/widgets/PluginComponent";
 import PluginAlerts from "@/widgets/PluginAlerts";
 import PluginModulesTab from "@/components/plugins/PluginModulesTab";
 import { DataGuide } from "@/components/datasets/DataGuide";
@@ -231,6 +232,8 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [actions, setActions] = useState<PluginAction[]>([]);
   const [actionsTick, setActionsTick] = useState(0); // bump to trigger refetch
+  // frontend.settings_component: shown in place of the plugin's credential fields
+  const [settingsComponent, setSettingsComponent] = useState<string | null>(null);
   const [checklist, setChecklist] = useState<SetupChecklistData | undefined>(undefined);
   const [shares, setShares] = useState<{ share_id: string; title: string; page_path: string; has_password: boolean; created_at: string; expires_at: string | null; access_count: number; revoked: boolean; expired: boolean }[]>([]);
 
@@ -268,6 +271,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
         const utility = manifest.type === "utility";
         setIsUtility(utility);
         setActions(Array.isArray(manifest.actions) ? manifest.actions : []);
+        setSettingsComponent((manifest.frontend?.trusted && manifest.frontend.settings_component) || null);
         setChecklist(manifest.setup_checklist && typeof manifest.setup_checklist === "object" ? manifest.setup_checklist : undefined);
         const hasConnections = Array.isArray(manifest.connections) && manifest.connections.length > 0;
 
@@ -459,11 +463,7 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
           );
         }
 
-        if (credentialFields.length === 0) return null;
-
-        return (
-          <>
-            {coreCreds.length > 0 && (
+        const credentialsCard = coreCreds.length > 0 && (
               <div className="bg-card rounded-lg border border-border p-5 space-y-4">
                 <h3 className="font-display text-sm text-foreground">Credentials</h3>
                 {coreCreds.map(renderCredField)}
@@ -475,7 +475,13 @@ function PluginSettingsTab({ pluginId }: { pluginId: string }) {
                 </div>
                 <p className="text-[10px] text-muted-foreground">Credentials are stored AES-256 encrypted. Never saved to disk.</p>
               </div>
-            )}
+        );
+
+        return (
+          <>
+            {settingsComponent ? (
+              <PluginComponent name={settingsComponent} pluginId={pluginId} dashboardName="settings" config={{}} missing={credentialsCard} />
+            ) : credentialsCard}
             {[...modCredGroups.entries()].map(([modName, group]) => (
               <div key={modName} className="bg-card rounded-lg border border-border p-5 space-y-4">
                 <h3 className="font-display text-sm text-foreground">{group.label} Credentials</h3>
@@ -743,9 +749,10 @@ function GenericPluginPage({ pluginId }: { pluginId: string }) {
       tabs.push({ slug: "settings", label: "Settings" });
     }
   } else {
-    // Regular plugins: auto-add Settings if they declare settings fields or connections
+    // Regular plugins: auto-add Settings if they declare settings fields, connections or a settings component
     const hasConnections = Array.isArray((manifest as any).connections) && (manifest as any).connections.length > 0;
-    if ((hasSettings || hasConnections) && !tabs.some((t) => t.slug === "settings")) {
+    const hasSettingsComponent = !!(manifest as any).frontend?.settings_component;
+    if ((hasSettings || hasConnections || hasSettingsComponent) && !tabs.some((t) => t.slug === "settings")) {
       tabs.push({ slug: "settings", label: "Settings" });
     }
   }

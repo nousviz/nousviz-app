@@ -1340,6 +1340,25 @@ All installed plugins are rendered by `GenericPluginPage` at `/plugins/{slug}`. 
 
 **No plugin has a custom React page in this repo.** If a plugin needs custom React components, they are served as a widget bundle from the plugin's own package and loaded lazily via `COMPONENT_REGISTRY`.
 
+### A plugin's own fields on the Settings tab
+
+The built-in Settings tab draws the fields declared in `connections:` and
+`settings:`. A plugin that needs more (a list loaded with the key just pasted,
+fields that depend on each other) can name one of its components:
+
+```yaml
+frontend:
+  components:
+    - name: MyPluginAiSettings          # unique across plugins: the registry is shared
+      path: widget/dist/MyPluginAiSettings.js
+  settings_component: MyPluginAiSettings
+```
+
+It is shown in place of the plugin's credential fields; the checklist, sync card,
+shared links and actions stay. The component saves through the plugin's own API
+routes (level `configure`). Keep the secrets declared in `connections:`: until the
+plugin is trusted, or if the component can't load, those fields are shown instead.
+
 ### Sidebar navigation
 
 `Sidebar.tsx` never hardcodes any plugin. Navigation entries come from `plugin.yaml navigation[]`:

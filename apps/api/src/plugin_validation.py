@@ -280,6 +280,9 @@ def validate_frontend_components_block(plugin_id: str, block: Any) -> None:
     Path traversal attempts (`..`) are rejected at install time. Absolute
     paths are rejected. Validation here is the FIRST line of defense; the
     runtime widget-serve endpoint validates again before serving.
+
+    `frontend.settings_component` (optional) names one of these components;
+    the Settings tab shows it in place of the plugin's credential fields.
     """
     if block is None:
         return
@@ -288,8 +291,10 @@ def validate_frontend_components_block(plugin_id: str, block: Any) -> None:
             f"plugin {plugin_id}: `frontend:` must be a mapping, got {type(block).__name__}"
         )
     components = block.get("components")
-    if components is None:
+    settings_component = block.get("settings_component")
+    if components is None and settings_component is None:
         return
+    components = [] if components is None else components
     if not isinstance(components, list):
         raise ManifestValidationError(
             f"plugin {plugin_id}: `frontend.components:` must be a list, got {type(components).__name__}"
@@ -329,6 +334,13 @@ def validate_frontend_components_block(plugin_id: str, block: Any) -> None:
                 f"plugin {plugin_id}: frontend.components[{i}].path must end with .js "
                 f"(plugin authors compile their .tsx; commit the bundled .js), got {path!r}"
             )
+    if settings_component is not None and (
+        not isinstance(settings_component, str) or settings_component not in seen_names
+    ):
+        raise ManifestValidationError(
+            f"plugin {plugin_id}: frontend.settings_component must be the name of one of "
+            f"frontend.components, got {settings_component!r}"
+        )
 
 
 # ── B312 (v0.10.3): oauth: ────────────────────────────────────────────

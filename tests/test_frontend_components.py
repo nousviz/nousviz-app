@@ -194,3 +194,31 @@ def test_extract_components_handles_non_dict_input():
     from apps.api.src.routes.plugins import _frontend_components_from_manifest
     assert _frontend_components_from_manifest(None) == []
     assert _frontend_components_from_manifest("not a dict") == []
+
+
+# ── frontend.settings_component ───────────────────────────────────────
+
+
+def test_settings_component_must_name_a_declared_component():
+    from apps.api.src.plugin_validation import (
+        validate_frontend_components_block, ManifestValidationError,
+    )
+    comps = [{"name": "Foo", "path": "widget/dist/Foo.js"}]
+    validate_frontend_components_block("p", {"components": comps, "settings_component": "Foo"})
+    for block in ({"components": comps, "settings_component": "Bar"},
+                  {"components": comps, "settings_component": ["Foo"]},
+                  {"settings_component": "Foo"}):
+        with pytest.raises(ManifestValidationError, match="settings_component"):
+            validate_frontend_components_block("p", block)
+
+
+def test_settings_component_is_read_only_when_declared():
+    from apps.api.src.models.plugins import FrontendBlock
+    from apps.api.src.routes.plugins import _settings_component_from_manifest as read
+    comps = [{"name": "Foo", "path": "widget/dist/Foo.js"}]
+    assert read({"frontend": {"components": comps, "settings_component": "Foo"}}) == "Foo"
+    assert read({"frontend": {"components": comps, "settings_component": "Bar"}}) is None
+    assert read({"frontend": {"components": comps}}) is None
+    assert read({}) is None
+    block = FrontendBlock(components=comps, trusted=True, needs_consent=False, settings_component="Foo")
+    assert block.model_dump()["settings_component"] == "Foo"     # the response model keeps it
