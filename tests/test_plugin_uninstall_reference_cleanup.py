@@ -86,7 +86,7 @@ def test_annotation_kind_deletes_and_records(monkeypatch):
     from apps.api.src.routes import plugins as plugins_module
 
     refs = [
-        {"kind": "annotation", "id": "abc-123", "display_name": "Sold CasinoBonusesNow"},
+        {"kind": "annotation", "id": "abc-123", "display_name": "Example annotation"},
     ]
     monkeypatch.setattr(plugins_module, "_find_references", lambda pid: refs)
 
@@ -99,7 +99,7 @@ def test_annotation_kind_deletes_and_records(monkeypatch):
     out = plugins_module._cleanup_plugin_references("X")
     assert len(out["annotations_deleted"]) == 1
     assert out["annotations_deleted"][0]["id"] == "abc-123"
-    assert out["annotations_deleted"][0]["title"] == "Sold CasinoBonusesNow"
+    assert out["annotations_deleted"][0]["title"] == "Example annotation"
     assert out["failed"] == []
     # Verify SQL targeted annotations.
     sqls = [s.lower() for (s, _) in conn._cursor.executed]

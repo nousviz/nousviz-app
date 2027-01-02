@@ -20,6 +20,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nou
   - `GET /api/system/resources` has a new `databases` list. The other fields
     are unchanged.
 
+### Changed
+
+- **Licence lists corrected.** psycopg2 is listed as LGPL-3.0-or-later (with
+  exceptions), not BSD, with the libraries its wheel bundles. The four fonts
+  (SIL Open Font License 1.1), the ClickHouse server and the missing direct
+  dependencies are listed. A test fails when a direct dependency is not in
+  `NOTICE`. (D15, D18)
+- **The `nousviz-client` and `@nousviz/client` packages include the MIT
+  licence text** from their next release. (D18)
+
+### Removed
+
+- Cloudflare, Plausible and Google Search Console logo files that nothing
+  used. (D18)
+
 ### Fixed
 
 - **Saved dashboards list, save and chart again in local development.**
