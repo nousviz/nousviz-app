@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import os
+from dataclasses import dataclass
 from typing import Iterable, Optional
 
 from fastapi import HTTPException, Request
@@ -68,11 +69,14 @@ def allowed_plugin_slugs_for_user(user_id: str, role: str) -> Optional[set[str]]
             )
             rows = cur.fetchall()
     except Exception:
+        # B355: fail closed. A viewer or analyst whose allowlist can't be
+        # read sees no plugin data until the database answers again;
+        # failing open showed them every plugin.
         logger.exception(
-            "[plugin_visibility] ACL lookup failed for user=%s — failing open",
+            "[plugin_visibility] ACL lookup failed for user=%s — failing closed",
             user_id,
         )
-        return None
+        return set()
     if not rows:
         return None
     return {row[0] for row in rows}
@@ -145,6 +149,73 @@ def requires_plugin_access(plugin_id_param: str = "plugin_id"):
             raise HTTPException(404, "Not found")
 
     return _dep
+
+
+@dataclass(frozen=True)
+class DataAccess:
+    """What plugin data one request may see (B355).
+
+    `allowed_plugins` None means every plugin. Utility plugins (webhooks,
+    clickhouse, ...) always pass, as in the plugin list.
+    """
+    user_id: Optional[str]
+    role: Optional[str]
+    allowed_plugins: Optional[frozenset[str]]
+    # AUTH_REQUIRED off and nobody signed in: local development, where
+    # every route is open. Treated like an admin.
+    open_mode: bool = False
+
+    @property
+    def is_admin(self) -> bool:
+        return self.open_mode or (self.role or "").lower() in UNRESTRICTED_ROLES
+
+    def has_permission(self, permission: str) -> bool:
+        if self.open_mode:
+            return True
+        from .permissions import role_has_permission
+        return bool(self.role) and role_has_permission(self.role, permission)
+
+    def can_access_plugin(self, slug: Optional[str]) -> bool:
+        if not slug or slug == "core" or self.allowed_plugins is None:
+            return True
+        if slug in self.allowed_plugins:
+            return True
+        return _is_utility_plugin(slug)
+
+
+def data_access(request: Optional[Request]) -> DataAccess:
+    """The DataAccess for `request`'s signed-in user.
+
+    No signed-in user: unrestricted when AUTH_REQUIRED is off (local
+    development, where every route is open anyway), otherwise no plugin
+    data at all."""
+    from ..routes.auth import get_me
+
+    user = None
+    if request is not None:
+        try:
+            user = get_me(request)
+        except HTTPException:
+            user = None
+    if not user:
+        auth_required = os.environ.get("AUTH_REQUIRED", "false").lower() in ("true", "1", "yes")
+        if auth_required:
+            return DataAccess(None, None, frozenset())
+        return DataAccess(None, None, None, open_mode=True)
+    role = user.get("role")
+    allowed = None
+    if is_per_user_filter_enabled():
+        found = allowed_plugin_slugs_for_user(str(user.get("id") or ""), role or "")
+        allowed = frozenset(found) if found is not None else None
+    return DataAccess(str(user.get("id")) if user.get("id") else None, role, allowed)
+
+
+def _is_utility_plugin(slug: str) -> bool:
+    try:
+        from ..routes.plugins import _load_plugin
+        return (_load_plugin(slug, installed_only=True) or {}).get("type") == "utility"
+    except Exception:  # noqa: BLE001 — unknown plugin: not a utility
+        return False
 
 
 def filter_plugins_for_user(plugins: list[dict], user: dict) -> list[dict]:

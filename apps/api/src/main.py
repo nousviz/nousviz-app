@@ -150,6 +150,15 @@ except ImportError as _sdk_err:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # B354: signed-in /api/query runs as nousviz_query; let it read data
+    # schemas created since migration 085. Runs when the server starts,
+    # not on import, so tests and tooling don't change grants.
+    try:
+        from .services.plugin_grants import ensure_data_schema_grants
+        import asyncio
+        await asyncio.to_thread(ensure_data_schema_grants)
+    except Exception as e:  # noqa: BLE001 — never block startup
+        logger.warning(f"Data schema grants skipped: {e}")
     yield
 
 
@@ -508,6 +517,7 @@ def _check_query_role_exists() -> None:
 
 
 _check_query_role_exists()
+
 
 
 if __name__ == "__main__":

@@ -49,7 +49,8 @@ register_route("POST", "/api/settings/email", "settings.write")
 register_route("GET", "/api/settings/git", "settings.read")
 register_route("POST", "/api/settings/git", "settings.write")
 register_route("POST", "/api/settings/email/test", "settings.write")
-register_route("GET", "/api/settings/api-keys", "settings.read")
+# B356: listing keys (names, prefixes, last use) is for admins, like creating them.
+register_route("GET", "/api/settings/api-keys", "settings.write")
 register_route("POST", "/api/settings/api-keys", "settings.write")
 register_route("DELETE", "/api/settings/api-keys/{key_id}", "settings.write")
 register_route("GET", "/api/settings/deploy-keys", "settings.read")
@@ -312,7 +313,9 @@ async def get_git_settings(
     token = os.environ.get("GITHUB_TOKEN", "")
     return {
         "github_token_set": bool(token),
-        "github_token_preview": f"{token[:8]}...{token[-4:]}" if len(token) > 12 else ("••••" if token else ""),
+        # B356: settings.read is a viewer permission; show only the last 4
+        # characters (it showed the first 8 as well).
+        "github_token_preview": f"…{token[-4:]}" if len(token) > 12 else ("••••" if token else ""),
     }
 
 
@@ -432,12 +435,12 @@ def _ensure_api_keys_table():
     summary="List active API keys (no raw keys, ever)",
     responses={
         401: {"model": ErrorDetail, "description": "Missing or invalid session token."},
-        403: {"model": RBACErrorDetail, "description": "Caller lacks the settings.read permission."},
+        403: {"model": RBACErrorDetail, "description": "Caller lacks the settings.write permission."},
     },
 )
 async def list_api_keys(
     request: Request,
-    _: None = Depends(requires("settings.read")),
+    _: None = Depends(requires("settings.write")),
 ):
     """List all active API keys (prefix + metadata only — never the raw key)."""
     _require_auth(request)

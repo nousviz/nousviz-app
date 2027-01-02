@@ -153,8 +153,17 @@ def _verify_api_key(raw_key: str) -> str | None:
         hashed = hashlib.sha256(raw_key.encode()).hexdigest()
         with get_pg_conn() as conn:
             cur = conn.cursor()
+            # B356: a per-user key (name "user:<id>") works only while its
+            # user is active, even if deactivation didn't revoke it.
             cur.execute(
-                "UPDATE api_keys SET last_used_at = now() WHERE key_hash = %s AND revoked_at IS NULL RETURNING name",
+                """
+                UPDATE api_keys k SET last_used_at = now()
+                WHERE k.key_hash = %s AND k.revoked_at IS NULL
+                  AND (k.name NOT LIKE 'user:%%'
+                       OR EXISTS (SELECT 1 FROM users u
+                                  WHERE 'user:' || u.id::text = k.name AND u.is_active))
+                RETURNING k.name
+                """,
                 (hashed,),
             )
             row = cur.fetchone()
@@ -407,6 +416,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if identity.startswith("session:"):
             _update_last_seen(request)
 
+        # B355: per-user plugin access (B305) on every /api/plugins/<slug>/*
+        # route, core and plugin-shipped alike.
+        denied = _plugin_access_denied(request, path)
+        if denied is not None:
+            return denied
+
         # B247 (v0.9.10.6): plugin-route permission enforcement.
         # Plugin routes registered via _auto_register_plugin_routes get a
         # `plugin.<slug>.<level>` permission string in ROUTE_PERMISSIONS.
@@ -445,6 +460,10 @@ def _stash_session_metadata(request: Request, identity: str) -> None:
             if row:
                 request.state.real_user_id = row[0]
                 request.state.acting_as_user_id = row[1]
+                # B357: the effective user (the target while
+                # impersonating), read by handlers that record who acted
+                # (dashboards.created_by, maintenance audit rows).
+                request.state.user_id = row[1] or row[0]
     except Exception:
         # Audit-side metadata is best-effort; don't break the request
         # if the lookup fails.
@@ -512,6 +531,10 @@ async def _dispatch_guarded_plugin_route(request: Request, call_next, guard):
     if identity.startswith("session:"):
         _update_last_seen(request)
 
+    denied = _plugin_access_denied(request, path)
+    if denied is not None:
+        return denied
+
     # A plugin may have registered this exact route itself with another
     # permission; that permission must hold as well.
     rbac_decision = _check_plugin_route_permission(request, method, path)
@@ -569,6 +592,73 @@ async def _dispatch_guarded_plugin_route(request: Request, call_next, guard):
             )
 
     return response
+
+
+_PLUGIN_SCOPED_PATH = re.compile(r"^/api/plugins/([^/]+)(?:/|$)")
+
+
+def _plugin_access_denied(request: Request, path: str):
+    """B355: 404 when a signed-in viewer/analyst with a plugin allowlist
+    calls a route of a plugin outside it. Covers core routes under
+    /api/plugins/<slug>/ (sync, setup, settings, logs, ...) and every
+    route a plugin ships there.
+
+    Denies only when the user is known: a request whose user can't be
+    resolved from a session (an admin-proxy cookie, a lookup error)
+    passes to the checks that already apply to it. Admins, utility
+    plugins, reserved core paths and users without an allowlist pass.
+    """
+    m = _PLUGIN_SCOPED_PATH.match(path)
+    if not m:
+        return None
+    slug = m.group(1)
+    if slug in _RESERVED_PLUGIN_SLUGS:
+        return None
+    try:
+        from ..rbac.plugin_visibility import UNRESTRICTED_ROLES, user_can_access_plugin, _is_utility_plugin
+        from ..routes.auth import get_me
+        user = get_me(request)
+    except Exception:
+        return None
+    if (user.get("role") or "").lower() in UNRESTRICTED_ROLES:
+        return None
+    if user_can_access_plugin(user.get("id"), user.get("role"), slug) or _is_utility_plugin(slug):
+        return None
+    # A core action the role may not do at all (install, update, settings,
+    # ...) answers as it does for every other plugin: 403 with the missing
+    # permission. Only a route the role could otherwise use answers 404.
+    # The marketplace lists every plugin anyway, so nothing is revealed.
+    needed = _core_plugin_route_permission(request.method, path)
+    if needed:
+        from ..rbac.permissions import role_has_permission
+        if not role_has_permission(user.get("role"), needed):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": f"Permission denied: this action requires {needed}."},
+            )
+    return JSONResponse(status_code=404, content={"detail": "Not found"})
+
+
+_core_plugin_templates: tuple[int, list] = (-1, [])
+
+
+def _core_plugin_route_permission(method: str, path: str):
+    """The permission a core /api/plugins/{plugin_id}/... route was
+    registered with (register_route), or None. Plugin-shipped routes are
+    registered by concrete path and are not matched here."""
+    global _core_plugin_templates
+    from ..rbac import ROUTE_PERMISSIONS
+    if _core_plugin_templates[0] != len(ROUTE_PERMISSIONS):
+        compiled = []
+        for (m, tmpl), perm in list(ROUTE_PERMISSIONS.items()):
+            if tmpl.startswith("/api/plugins/{") and not perm.startswith("plugin."):
+                pattern = "^" + re.sub(r"\\{[^/]+?\\}", "[^/]+", re.escape(tmpl)) + "$"
+                compiled.append((m, re.compile(pattern), perm))
+        _core_plugin_templates = (len(ROUTE_PERMISSIONS), compiled)
+    for m, rx, perm in _core_plugin_templates[1]:
+        if m == method and rx.match(path):
+            return perm
+    return None
 
 
 def _check_plugin_route_permission(request: Request, method: str, path: str):

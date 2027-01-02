@@ -76,7 +76,7 @@ register_route("GET", "/api/dashboards/", "dashboards.read")
         403: {"model": RBACErrorDetail, "description": "Caller lacks the dashboards.read permission."},
     },
 )
-def list_dashboards(_: None = Depends(requires("dashboards.read"))):
+def list_dashboards(request: Request = None, _: None = Depends(requires("dashboards.read"))):
     with get_pg_conn() as conn:
         cur = conn.cursor()
         cur.execute("""
@@ -88,7 +88,27 @@ def list_dashboards(_: None = Depends(requires("dashboards.read"))):
         """)
         cols = [d[0] for d in cur.description]
         dashboards = [_serialize(dict(zip(cols, row))) for row in cur.fetchall()]
+
+    # B357: list only dashboards the user may open (the same per-dashboard
+    # ACL GET /api/dashboards/{slug} applies). Before, every dashboard's
+    # name, description and sources were listed to every viewer.
+    user = _current_user(request)
+    if user is not None:
+        from ..rbac.resource_acls import check_resource_access
+        dashboards = [d for d in dashboards
+                      if check_resource_access(user, "dashboards.read", "dashboard", d["slug"])]
     return {"dashboards": dashboards}
+
+
+def _current_user(request: Optional[Request]) -> Optional[dict]:
+    """The signed-in user, or None (no session: AUTH_REQUIRED off in development)."""
+    if request is None:
+        return None
+    from .auth import get_me
+    try:
+        return get_me(request)
+    except HTTPException:
+        return None
 
 
 # ── Get a single dashboard ───────────────────────────────────────────
@@ -158,7 +178,13 @@ def create_dashboard(
     request: Request,
     _: None = Depends(requires("dashboards.write")),
 ):
+    # B357: record the creator so the owner rule of the dashboard ACL
+    # applies. request.state.user_id was never set, so created_by was
+    # always NULL.
     user_id = getattr(request.state, "user_id", None)
+    if user_id is None:
+        user = _current_user(request)
+        user_id = user.get("id") if user else None
     with get_pg_conn() as conn:
         cur = conn.cursor()
         slug = _unique_slug(cur, _slugify(req.name))

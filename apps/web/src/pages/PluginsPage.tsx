@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import UninstallPluginModal from "@/components/plugins/UninstallPluginModal";
 import { useMarkBootReadyOnMount } from "@/components/layout/BootCoordinator";
+import { MANAGE_PLUGINS_HINT, useCanManagePlugins } from "@/hooks/useCanManagePlugins";
 
 interface UpdateStatus {
   source_class: string;
@@ -58,6 +59,8 @@ export const PLUGINS_QUERY_KEY = ["plugins", "list"] as const;
 export default function PluginsPage() {
   useMarkBootReadyOnMount();
   const queryClient = useQueryClient();
+  // Install, update, uninstall and trust all need plugins.install.
+  const canManage = useCanManagePlugins();
 
   // Mutation-side state (these are operator-visible action states, not data).
   const [uninstallTarget, setUninstallTarget] = useState<{ id: string; name: string } | null>(null);
@@ -180,7 +183,7 @@ export default function PluginsPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted-foreground font-body">
-            Manage your active plugins and configure settings.
+            {canManage ? "Manage your active plugins and configure settings." : `Plugins installed on this server. ${MANAGE_PLUGINS_HINT}`}
           </p>
         </div>
         <Link
@@ -292,7 +295,7 @@ export default function PluginsPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                {plugin.frontend && plugin.frontend.components.length > 0 && !plugin.frontend.trusted && (
+                {canManage && plugin.frontend && plugin.frontend.components.length > 0 && !plugin.frontend.trusted && (
                   <button
                     onClick={() => handleTrustFrontend(plugin.id)}
                     className="h-8 px-3 rounded-md text-xs bg-amber-500/20 hover:bg-amber-500/30 text-warning-foreground border border-amber-500/40 transition-colors"
@@ -301,7 +304,7 @@ export default function PluginsPage() {
                     Trust frontend
                   </button>
                 )}
-                {plugin.frontend && plugin.frontend.trusted && (
+                {canManage && plugin.frontend && plugin.frontend.trusted && (
                   <button
                     onClick={() => handleRevokeFrontend(plugin.id)}
                     className="h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
@@ -310,7 +313,7 @@ export default function PluginsPage() {
                     Revoke trust
                   </button>
                 )}
-                {plugin.update_status?.update_available && (
+                {canManage && plugin.update_status?.update_available && (
                   <button
                     onClick={() => handleUpdate(plugin.id, plugin.display_name || plugin.id)}
                     disabled={updatingId === plugin.id}
@@ -331,6 +334,7 @@ export default function PluginsPage() {
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> {plugin.type === "utility" ? "Configure" : "Details"}
                 </Link>
+                {canManage && (<>
                 <button
                   onClick={() => handleCheckUpdate(plugin.id, plugin.display_name || plugin.id)}
                   className="h-8 w-8 rounded-md bg-secondary hover:bg-secondary/80 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
@@ -345,6 +349,7 @@ export default function PluginsPage() {
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+                </>)}
               </div>
             </div>
           ))}

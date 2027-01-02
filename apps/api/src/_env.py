@@ -112,3 +112,34 @@ def _schedule_pm2_reload(delay_seconds: float = 2.0) -> None:
             logger.warning("pm2 reload api failed: %s", exc)
 
     threading.Thread(target=_reload, daemon=True, name="env-reload").start()
+
+
+def public_base_url(request=None) -> str:
+    """
+    The browser-facing URL of the web app, used in e-mailed links
+    (invites, password resets).
+
+    Never built from the request's Host / Origin / Referer headers: those are
+    chosen by the caller, so trusting them lets an attacker get a victim to
+    receive a link that points at a server the attacker controls (Host-header
+    poisoning), and in dev they pointed at the API port, which has no such page.
+
+    Order: ``NOUSVIZ_BASE_URL`` -> the first non-localhost entry of
+    ``CORS_ORIGINS`` (else its first entry) -> the local dev
+    default. ``request`` is accepted only so callers read naturally.
+    """
+    configured = os.environ.get("NOUSVIZ_BASE_URL", "").strip().rstrip("/")
+    if configured:
+        return configured
+    origins = [o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",")]
+    origins = [o for o in origins if o.startswith(("http://", "https://"))]
+    # Prefer a real (non-localhost) origin: setup scripts append the public
+    # domain after the localhost dev entries.
+    for origin in origins:
+        host = origin.split("://", 1)[1].split(":")[0]
+        if host not in ("localhost", "127.0.0.1", "::1"):
+            return origin
+    if origins:
+        return origins[0]
+    logger.warning("NOUSVIZ_BASE_URL and CORS_ORIGINS are unset; e-mailed links will point at localhost")
+    return f"http://localhost:{os.environ.get('WEB_PORT', '5173')}"

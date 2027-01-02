@@ -769,7 +769,8 @@ def get_driver(engine: str, *, connection_id: Optional[str] = None, pg_cursor=No
         raise ConnectionMissing(f"The connection '{name}' is {typ}, not {engine}.")
     if isinstance(cfg, str):
         cfg = json.loads(cfg or "{}")
-    return DRIVERS[engine](cfg or {}, label=name)
+    from .connection_secrets import reveal_config
+    return DRIVERS[engine](reveal_config(cfg), label=name)
 
 
 def engine_available(engine: str, pg_cursor) -> tuple[bool, str]:
