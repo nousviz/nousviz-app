@@ -54,6 +54,11 @@ jobs:
         working-directory: apps/web
         run: npx vitest run src/lib/background-jobs.test.ts src/components/layout/BackgroundJobsBanner.test.tsx
 
+      # P238: table cells holding https URLs render as safe links.
+      - name: Table link cells
+        working-directory: apps/web
+        run: npx vitest run src/widgets/TableWidget.test.tsx
+
   unit-tests:
     name: Unit Tests (offline — no DB)
     runs-on: ubuntu-latest

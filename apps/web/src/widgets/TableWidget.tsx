@@ -15,6 +15,18 @@ interface TableWidgetProps {
   loading?: boolean;
 }
 
+// P238: a cell whose string value is an https:// URL renders as a link.
+// https only — never http: or javascript: — so plugin SQL can't inject
+// an unexpected scheme into an anchor.
+export function isHttpsUrl(value: unknown): value is string {
+  return typeof value === "string" && value.trim().startsWith("https://");
+}
+
+// Display form: scheme and trailing slash stripped, so tables stay terse.
+export function linkDisplay(url: string): string {
+  return url.trim().replace(/^https:\/\//, "").replace(/\/$/, "");
+}
+
 function formatCell(value: unknown, format?: string, compact?: boolean): string {
   if (value == null) return "—";
   const num = typeof value === "number" ? value : Number(value);
@@ -86,7 +98,18 @@ export default function TableWidget({ title, columns, rows, loading }: TableWidg
                         : "text-foreground font-body"
                     )}
                   >
-                    {formatCell(row[col.field], col.format, compact)}
+                    {isHttpsUrl(row[col.field]) ? (
+                      <a
+                        href={(row[col.field] as string).trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        {linkDisplay(row[col.field] as string)} ↗
+                      </a>
+                    ) : (
+                      formatCell(row[col.field], col.format, compact)
+                    )}
                   </td>
                 ))}
               </tr>
