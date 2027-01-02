@@ -170,20 +170,20 @@ jobs:
           twine check --strict sdk/dist/*
           if [ -d packages/client-py/dist ]; then twine check packages/client-py/dist/*; fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sdk-dist
           path: sdk/dist/
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: "!startsWith(github.ref_name, 'sdk-v')"
         with:
           name: client-dist
           path: packages/client-py/dist/
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && startsWith(github.ref_name, 'sdk-v')
         with:
           name: sdk-release-notes
