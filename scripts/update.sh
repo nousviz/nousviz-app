@@ -173,12 +173,34 @@ fi
 echo ""
 echo "Verifying..."
 sleep 2
-HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/api/health)
-if [ "$HTTP_STATUS" = "200" ]; then
-    NEW_VERSION=$(cat VERSION 2>/dev/null || echo "unknown")
-    ok "Update complete: $NEW_VERSION"
-    echo ""
-    echo "  NousViz is running at $(hostname -I 2>/dev/null | awk '{print $1}' || echo 'your server')"
-else
+HEALTH_BODY=$(mktemp)
+trap 'rm -f "$HEALTH_BODY"' EXIT
+if ! HTTP_STATUS=$(curl -s --max-time 10 -o "$HEALTH_BODY" -w "%{http_code}" http://127.0.0.1:8000/api/health); then
+    fail "Health check request failed — check logs with: pm2 logs api"
+fi
+if [ "$HTTP_STATUS" != "200" ]; then
     fail "Health check failed (HTTP $HTTP_STATUS) — check logs with: pm2 logs api"
 fi
+
+if ! python3 - "$HEALTH_BODY" <<'PYTHON'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as response:
+        health = json.load(response)
+except ValueError:
+    sys.exit("Health check returned invalid JSON")
+
+status = health.get("status") if isinstance(health, dict) else None
+if status != "healthy":
+    sys.exit("API is degraded" if status == "degraded" else "Health check returned unexpected status")
+PYTHON
+then
+    fail "Health check failed — check logs with: pm2 logs api"
+fi
+
+NEW_VERSION=$(cat VERSION 2>/dev/null || echo "unknown")
+ok "Update complete: $NEW_VERSION"
+echo ""
+echo "  NousViz is running at $(hostname -I 2>/dev/null | awk '{print $1}' || echo 'your server')"
